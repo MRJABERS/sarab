@@ -1,0 +1,20 @@
+title: Hidden Character In User Agent
+id: 6cc6abd1-d1a9-4dc7-bf79-162ba8e64630
+status: experimental
+description: Detects hidden characters in a user agent. Real browsers do not send them.
+references:
+    - https://www.unicode.org/reports/tr36/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036
+logsource:
+    category: webserver
+detection:
+    selection:
+        # Zero-width and direction characters
+        cs-user-agent|re: "[\u00ad\u200b-\u200d\u2060\ufeff\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
+    condition: selection
+falsepositives:
+    - Broken or unusual clients
+level: high

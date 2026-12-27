@@ -1,0 +1,21 @@
+title: Arabic Mark Inside A Latin Word
+id: 5e922379-dc4b-4e27-af81-2abf458f1ca9
+status: experimental
+description: Detects tatweel or an Arabic vowel mark between two Latin letters, which breaks searches for the word.
+references:
+    - https://www.unicode.org/reports/tr36/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # U+0640, U+064B to U+065F, U+0670
+        CommandLine|re: "[A-Za-z][\u0640\u064b-\u065f\u0670]+[A-Za-z]"
+    condition: selection
+falsepositives:
+    - Decorated file names
+level: high

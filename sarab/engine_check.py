@@ -21,7 +21,7 @@ def flatten(event):
         return None
     if "NewProcessName" in data:                        # Windows' own process event uses other names
         data = {**data, "Image": data["NewProcessName"], "ParentImage": data.get("ParentProcessName")}
-    return {"category": category, **data}
+    return {"product": "windows", "category": category, **data}
 
 
 def sample_events(path):

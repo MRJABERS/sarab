@@ -1,64 +1,86 @@
-# LogMirage
+# Sarab سراب
 
-Can Arabic and right-to-left text hide an attack from a SOC analyst?
+Finds text in security logs that does not mean what it shows. *Sarab* is Arabic for mirage.
 
-Arabic is written right to left, and commands are written left to right. When a log mixes them, the screen
-can show things in a different order from what really ran. Hidden characters and Arabic digits can also stop
-detection rules from matching. LogMirage measures both problems and suggests fixes.
+A file called `invoice[U+202E]fdp.exe` appears on screen as `invoiceexe.pdf`. A hidden character inside
+`mimikatz.exe` looks like nothing, but a rule that searches for the name no longer matches. Sarab finds these
+tricks in your logs and shows what is really there. It is built with Arabic in mind, so normal Arabic text
+should not set it off.
 
-It works only on made-up log events. It contains no malware and runs none of the commands it shows.
+Everything runs on your own computer. Sarab does not send your logs anywhere.
 
-## Results
+## Start
 
-Tested on 27 December 2026 against 1,360 Windows process and file rules from
-[SigmaHQ](https://github.com/SigmaHQ/sigma) (commit `7e5653f`).
+**Windows, no commands:** install [Python](https://www.python.org/downloads/) 3.10 or newer, download this
+project (green **Code** button, then **Download ZIP**), unzip it, and double-click `start-windows.bat`.
 
-| Trick | Example | Rules that catch it plain | With the trick | Suggested rule catches it |
-|---|---|---|---|---|
-| Reversed file name (well known) | `invoice[U+202E]fdp.exe` | 1 | 1 | yes |
-| Arabic direction marks | `[U+2067]invoice.pdf[U+200F].exe` | 1 | **0** | yes |
-| Swapped folders | two Arabic folder names in a copy command | 0 | 0 | no, fix the viewer |
-| Hidden joiner in a tool name | `mimi[U+200C]katz.exe` | 1 | **0** | yes |
-| Arabic digit as a letter | `svch[U+0665]st.exe` | 6 | **0** | yes |
-| Port in Arabic digits | `--port` with 4444 in Arabic digits | 0 | 0 | yes |
-
-False alarms on 30 made-up normal events from an Arabic-speaking office: 0 from the public rules, 1 from the
-suggested rules (an Arabic installer whose name contains a direction mark).
-
-## Run it
-
-You need Python 3.10 or newer and Git.
+**With commands:**
 
 ```
-pip install -r requirements.txt
-git clone --depth 1 https://github.com/SigmaHQ/sigma
-python -m logmirage --sigma sigma
+pip install git+https://github.com/MRJABERS/sarab
+sarab web
 ```
 
-Then open `report.html`. It shows what you see next to what is really there. Your antivirus may block a few of
-Sigma's sample files, because they contain text from real attacks. That is expected.
+The page opens in your browser, in English or Arabic. Drop in a log file, or press **Try an example**.
 
-| Option | What it does |
+## Commands
+
+| Command | What it does |
 |---|---|
-| `--export events.jsonl` | writes the made-up events, to load into your own SIEM lab |
-| `--check-engine` | checks LogMirage's rule matcher on Sigma's own sample events |
+| `sarab web` | opens the web page on this computer |
+| `sarab scan FILE` | checks log files: Windows `.evtx`, JSON, CSV or plain text |
+| `sarab scan FILE --json` | the same, one JSON object per finding, for other tools |
+| `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
+| `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 
-## Suggested rules
+Sarab has 15 checks. It also decodes web addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux
+auditd uses.
 
-The four rules in `rules/` are normal Sigma files. They are experimental: test them on your own logs first.
+## Do public detection rules catch these tricks?
 
-Swapped folders can't be fixed with a rule, because normal commands look the same. The log viewer has to draw
-each part separately. The report does this with the HTML `<bdi>` tag.
+Tested on 27 December 2026 against 1,533 Windows, Linux and web rules from
+[SigmaHQ](https://github.com/SigmaHQ/sigma) (commit `7e5653f`). Each trick was compared with the same action
+written plainly.
+
+| Trick | Rules that catch it plain | With the trick |
+|---|---|---|
+| Arabic direction marks: `.exe` looks like `.pdf` | 1 | **0** |
+| Hidden joiner in a tool name | 1 | **0** |
+| Arabic digit used as a letter | 6 | **0** |
+| Arabic stretch mark in a tool name | 1 | **0** |
+| File ending pushed out of view | 2 | **0** |
+| Wide digits in an address | 1 | **0** |
+| Hidden character in a web visitor's name | 1 | **0** |
+| Reversed file name (well known) | 1 | 1 |
+| Cyrillic lookalike letter (well known) | 2 | 1 |
+| Long dash in PowerShell | 2 | 2 |
+| Command that erases itself on screen | 0 | 1 |
+| Swapped Arabic folder names | 0 | 0 |
+| Port number in Arabic digits | 0 | 0 |
+| Arabic direction marks on Linux | 0 | 0 |
+| Reversed name inside a web address | 0 | 0 |
+
+So 7 of the 15 tricks hid an attack completely. Sarab's scanner notices all 15.
+
+The 12 Sigma rules in [`sarab/rules`](sarab/rules) cover 13 of them. They are experimental: test them on your
+own logs first.
+
+## How well was it checked?
+
+- On 321 records from Sigma's real Windows event files, Sarab found the three files that use a reversed name
+  and raised no false alarms.
+- On 50 made-up normal events in Arabic, Persian, Russian, Greek and other languages, the scanner raised 2
+  false alarms and the 12 rules raised 1.
+- The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
 ## Limits
 
-- The events are made up, and the same person wrote the tricks, the normal events and the rules. Real false
-  alarm rates will be different.
-- LogMirage has its own rule matcher. It is not a real SIEM, and your SIEM may clean or draw text differently.
-- Only Windows process and file events are covered.
-- The hidden joiner only beats checks on the name. With Mimikatz's usual commands typed after it, the public
-  rule still matches.
-- The reversed file name trick is not new. It is [ATT&CK T1036.002](https://attack.mitre.org/techniques/T1036/002/).
+- "Nothing suspicious found" does not mean a log is safe. Sarab only looks for misleading text.
+- The tricks, normal events and checks were written by the same person. Real false alarm rates will differ.
+- It has not been tested in a real SIEM yet. Your SIEM may clean or draw text differently.
+- The hidden name tricks only beat checks on the name. With Mimikatz's usual commands typed after it, the
+  public rule still matches.
+- The wide digits trick depends on the program and on Windows language settings.
 
 ## Tests
 
@@ -68,9 +90,11 @@ python -m unittest discover tests
 
 ## Use it responsibly
 
-Use this to test and improve detections on systems you own or have permission to test.
+Use this to test and improve detections on systems you own or have permission to test. The events are made
+up. Sarab contains no malware and runs none of the commands it shows.
 
 ## License
 
-[MIT](LICENSE). Sigma rules are not included here. They have their own
-[license](https://github.com/SigmaHQ/Detection-Rule-License).
+Copyright (C) 2026 MRJABERS. [AGPL-3.0](LICENSE): you may use, change and share it, but you must keep the
+copyright notice, and share your source code under the same license if you share a changed version or run it
+as an online service. Sigma's own rules are not included here.

@@ -1,0 +1,136 @@
+"""
+The checks Sarab runs on every piece of text in a log. Each one looks for text that reads
+differently from what is stored. Normal Arabic, Persian and other languages should stay quiet.
+
+Log text can come from an attacker, so a pattern must never use an open-ended repeat that can restart
+at many places (such as "word.*x"): a long crafted line would freeze the scan. Use limits like {0,200}.
+"""
+import re
+from dataclasses import dataclass
+
+from .display import BLANK, DIRECTION, HIDDEN
+
+RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
+DIGITS = "\u0660-\u0669\u06f0-\u06f9"
+PROGRAM = (r"\.(?:exe|scr|com|pif|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|msi|msc|cpl|dll|jar|iso|img|"
+           r"sh|py|elf|run|apk|desktop)(?![A-Za-z0-9])")
+# Greek and Cyrillic letters that look the same as Latin ones.
+LOOKALIKE = ("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf"
+             "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
+             "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d")
+SEVERITIES = ("high", "medium", "low")
+
+
+@dataclass(frozen=True)
+class Check:
+    id: str
+    severity: str
+    title: str
+    why: str
+    title_ar: str
+    why_ar: str
+    pattern: str
+    unless: str = ""            # stay quiet if this is also found
+    needs: str = ""             # stay quiet unless this is also found
+    flags: int = 0
+
+    def find(self, text):
+        m = _compiled(self.pattern, self.flags).search(text)
+        if m and self.unless and _compiled(self.unless, 0).search(text):
+            return None
+        if m and self.needs and not _compiled(self.needs, re.I).search(text):
+            return None
+        return m
+
+
+_cache = {}
+
+
+def _compiled(pattern, flags):
+    if (pattern, flags) not in _cache:
+        _cache[pattern, flags] = re.compile(pattern, flags)
+    return _cache[pattern, flags]
+
+
+CHECKS = [
+    Check("direction-in-program", "high", "Direction character in a program name",
+          "A hidden character changes the order the name is drawn in, so a program can look like a document.",
+          "رمز اتجاه مخفي داخل اسم برنامج",
+          "رمز مخفي يغيّر ترتيب عرض الاسم، فقد يظهر البرنامج كأنه مستند.",
+          rf"[{DIRECTION}][^\\/\r\n\"]{{0,200}}{PROGRAM}", flags=re.I),
+    Check("override", "high", "Text forced to display backwards",
+          "U+202E or U+202D forces letters to be drawn in a chosen order. Normal Arabic typing does not need them.",
+          "نص مُجبَر على الظهور بالعكس",
+          "الرمزان U+202E و U+202D يفرضان ترتيبًا معيّنًا للحروف، والكتابة العربية العادية لا تحتاج إليهما.",
+          "[\u202d\u202e]"),
+    Check("hidden-in-word", "high", "Hidden character inside a word",
+          "An invisible character splits a Latin word. It looks normal, but searches and rules for the word miss it.",
+          "رمز مخفي داخل كلمة",
+          "رمز غير مرئي يقسم كلمة لاتينية. تبدو طبيعية، لكن البحث والقواعد لا تتعرّف عليها.",
+          rf"[A-Za-z0-9][{HIDDEN}\u061c\u200e\u200f]+[A-Za-z0-9]"),
+    Check("padded-extension", "high", "File ending pushed out of view",
+          "A long blank gap hides the real file ending, so only the harmless-looking part is visible.",
+          "امتداد الملف مدفوع خارج الشاشة",
+          "فراغ طويل يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.",
+          rf"(?:[ \u00a0\u2000-\u200a\u3000{BLANK}]{{10}}|[{BLANK}]{{2}}){PROGRAM}", flags=re.I),
+    Check("terminal-codes", "high", "Codes that rewrite the terminal",
+          "These codes can erase or hide part of the line when the log is viewed in a terminal.",
+          "رموز تعيد كتابة شاشة الطرفية",
+          "هذه الرموز قد تمسح جزءًا من السطر أو تخفيه عند عرض السجل في الطرفية.",
+          r"\x1b\[[0-9;]{0,40}[A-HJKSTfsu]|\x1b\[(?:[0-9;]{0,40};)?8m|\x1b\]|\x9b|\x08"),
+    Check("invisible-tags", "high", "Invisible message",
+          "Unicode tag characters can carry a whole hidden message. AI tools may read it even though people can't.",
+          "رسالة غير مرئية",
+          "رموز الوسوم في يونيكود قد تحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.",
+          "[\U000e0020-\U000e007e]{2}", unless="\U0001f3f4[\U000e0020-\U000e007f]"),
+    Check("lookalike-letters", "medium", "Lookalike letters from another alphabet",
+          "A Latin word contains a Greek or Cyrillic letter that looks the same.",
+          "حروف متشابهة من أبجدية أخرى",
+          "كلمة لاتينية تحتوي على حرف يوناني أو سيريلي له الشكل نفسه.",
+          rf"[A-Za-z][{LOOKALIKE}]|[{LOOKALIKE}][A-Za-z]"),
+    Check("digit-in-word", "medium", "Arabic digit inside a Latin word",
+          "Some Arabic digits look like letters, for example \u0665 and o.",
+          "رقم عربي داخل كلمة لاتينية",
+          "بعض الأرقام العربية تشبه الحروف اللاتينية، مثل \u0665 والحرف o.",
+          rf"[A-Za-z][{DIGITS}]+[A-Za-z]"),
+    Check("marks-in-word", "medium", "Arabic mark inside a Latin word",
+          "Tatweel or a vowel mark splits a Latin word, so searches and rules for the word miss it.",
+          "علامة عربية داخل كلمة لاتينية",
+          "تطويل أو حركة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
+          "[A-Za-z][\u0640\u064b-\u065f\u0670]+[A-Za-z]"),
+    Check("arabic-port", "medium", "Port or address in Arabic digits",
+          "Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.",
+          "منفذ أو عنوان بأرقام عربية",
+          "بعض البرامج تقرأ الأرقام العربية كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.",
+          rf"(?:^|\s)--?(?:l|r|local|remote)?-?p(?:ort)?[ =:]?[{DIGITS}]{{2,5}}(?!\S)"
+          rf"|(?<![{DIGITS}.])(?:[{DIGITS}]{{1,3}}\.){{3}}[{DIGITS}]{{1,3}}(?![{DIGITS}.])", flags=re.I),
+    Check("wide-characters", "medium", "Wide characters in a command or address",
+          "Some Windows programs quietly turn wide characters into normal ones. Rules see them as different.",
+          "حروف عريضة داخل أمر أو عنوان",
+          "بعض برامج ويندوز تحوّل الحروف العريضة إلى عادية دون تنبيه، بينما تراها القواعد مختلفة.",
+          "[\uff01-\uff5e]", unless="[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]"),
+    Check("odd-dash", "medium", "Unusual dash in a PowerShell command",
+          "PowerShell accepts long dashes as a normal dash. A rule that searches for the normal one can miss it.",
+          "شرطة غير معتادة في أمر PowerShell",
+          "يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.",
+          "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh"),
+    Check("direction-without-arabic", "medium", "Direction character with no Arabic text",
+          "Direction characters are normal next to Arabic or Hebrew. Here there is none, so it has no clear reason to be there.",
+          "رمز اتجاه دون نص عربي",
+          "رموز الاتجاه طبيعية مع العربية أو العبرية، لكن لا يوجد هنا نص منهما، فلا سبب واضح لوجودها.",
+          f"[{DIRECTION}]", unless=f"[{RTL.replace('\u0590-\u08ff', '\u0590-\u061b\u061d-\u08ff')}]"),
+    Check("overwritten-line", "medium", "Line that overwrites itself",
+          "A carriage return in the middle makes a terminal draw the end of the line over the beginning.",
+          "سطر يكتب فوق نفسه",
+          "رمز الرجوع في منتصف السطر يجعل الطرفية تعرض نهايته فوق بدايته.",
+          r"[^\r\n]\r[^\r\n]"),
+    Check("swapped-names", "low", "Names may appear swapped",
+          "Two Arabic names side by side are drawn right to left, so source and destination can look swapped. "
+          "This is often normal: check the real order.",
+          "قد تظهر الأسماء معكوسة",
+          "اسمان عربيان متجاوران يُعرضان من اليمين إلى اليسار، فقد يبدو المصدر والوجهة معكوسين. "
+          "هذا طبيعي غالبًا: تحقّق من الترتيب الحقيقي.",
+          rf"\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?\"?\s(?:[^\r\n]{{0,200}}?\s)??"
+          rf"[{RTL}][^\s\"A-Za-z]{{0,200}}\s{{1,20}}[{RTL}]", flags=re.I),
+]
+BY_ID = {c.id: c for c in CHECKS}

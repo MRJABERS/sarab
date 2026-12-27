@@ -1,0 +1,21 @@
+title: Terminal Erase Codes In Command
+id: 733eae01-1165-4060-8ca3-e393122be698
+status: experimental
+description: Detects codes that move the cursor or erase text, which can hide a command from someone reading logs in a terminal.
+references:
+    - https://attack.mitre.org/techniques/T1564/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1564
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection:
+        # ESC sequences for erase, cursor moves and hidden text. Colours do not match
+        CommandLine|re: "\\x1b\\[[0-9;]*[A-HJKSTfsu]|\\x1b\\[([0-9;]*;)?8m"
+    condition: selection
+falsepositives:
+    - Scripts that draw progress bars
+level: high

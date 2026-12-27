@@ -1,0 +1,21 @@
+title: Text Direction Character In Script Name
+id: 21f0939b-f267-49c8-8490-21c3f8ff809f
+status: experimental
+description: Detects a script or program name with a character that changes text direction.
+references:
+    - https://www.unicode.org/reports/tr9/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036.002
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection:
+        # U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069
+        CommandLine|re: "[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$)"
+    condition: selection
+falsepositives:
+    - Arabic, Persian or Hebrew script names typed with a direction mark
+level: high

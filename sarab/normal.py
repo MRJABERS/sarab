@@ -2,7 +2,7 @@
 Made-up everyday events from an Arabic-speaking office, used to count false alarms.
 Some are hard on purpose: normal Arabic typing really does contain direction marks and joiners.
 """
-from .tricks import process
+from .tricks import BROWSER, linux, process, proxy, web
 
 WORD = "C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE"
 EXCEL = "C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"
@@ -16,7 +16,7 @@ def _open(app, name):
 
 
 def _file(name, app=WORD):
-    return {"category": "file_event", "Image": app, "TargetFilename": DOCS + name, "User": "LAB\\huda"}
+    return {"product": "windows", "category": "file_event", "Image": app, "TargetFilename": DOCS + name, "User": "LAB\\huda"}
 
 
 NORMAL = [
@@ -50,4 +50,29 @@ NORMAL = [
     process("C:\\Program Files\\المحاسب\\المحاسب.exe"),
     process("C:\\Program Files\\Quran\\Quran٣٠.exe"),
     process("C:\\Users\\huda\\Downloads\\تثبيت الطابعة\u200f.exe"),
+    # other languages, symbols and emoji
+    _open(WORD, "отчёт за декабрь.docx"),
+    _open(WORD, "Résumé – final version.docx"),
+    _open(WORD, "Ελληνικά 2026.docx"),
+    _open(NOTEPAD, "family \U0001f468\u200d\U0001f469\u200d\U0001f467.txt"),
+    _open(EXCEL, "売上ＡＢＣ.xlsx"),
+    process("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+            'powershell.exe -Command "Write-Output \'التقرير – النهائي\'"'),
+    process("C:\\Windows\\System32\\curl.exe", "curl.exe https://example.com/تقرير.pdf -o تقرير.pdf"),
+    # Linux
+    linux("/usr/bin/cp", "cp /home/huda/تقرير.txt /backup/تقرير.txt"),
+    linux("/usr/bin/tar", "tar czf أرشيف.tar.gz المستندات"),
+    linux("/usr/bin/bash", "bash /home/huda/نسخ.sh"),
+    linux("/usr/bin/printf", "printf '\x1b[32mتم\x1b[0m'"),
+    linux("/usr/bin/python3", "python3 app.py --port 8080"),
+    # web
+    web(**{"cs-uri-query": "/search?q=%D8%AA%D9%82%D8%B1%D9%8A%D8%B1", "cs-user-agent": BROWSER}),
+    web(**{"cs-uri-query": "/بحث?q=أخبار", "cs-user-agent": BROWSER}),
+    web(**{"cs-uri-query": "/search?q=%D9%85%DB%8C%E2%80%8C%D8%AE%D9%88%D8%A7%D9%87%D9%85",
+           "cs-user-agent": BROWSER}),
+    web(**{"cs-uri-query": "/search?q=%E2%80%8F%D8%AA%D9%82%D8%B1%D9%8A%D8%B1+2026", "cs-user-agent": BROWSER}),
+    proxy("https://example.com/files/%D9%81%D8%A7%D8%AA%D9%88%D8%B1%D8%A9.pdf"),
+    proxy("https://example.com/%E2%80%AB%D8%AA%D9%82%D8%B1%D9%8A%D8%B1%E2%80%AC.pdf"),
+    proxy("https://example.com/caf%C3%A9/menu?id=10"),
+    proxy("https://example.com/setup-3.2.exe"),
 ]

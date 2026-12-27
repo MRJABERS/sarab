@@ -1,0 +1,21 @@
+title: Blank Characters Before Program File Ending
+id: be66daa7-32f6-479b-a626-9ff1bd1ba6de
+status: experimental
+description: Detects characters that look like empty space but are not spaces, right before a program file ending.
+references:
+    - https://www.unicode.org/reports/tr36/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036.007
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # U+3164, U+2800, U+FFA0, U+115F, U+1160
+        Image|re: "[\u3164\u2800\uffa0\u115f\u1160]{2,}\\.[A-Za-z0-9]+$"
+    condition: selection
+falsepositives:
+    - Unlikely
+level: high

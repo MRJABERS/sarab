@@ -1,0 +1,20 @@
+title: Coded Reversing Character In Web Address
+id: a31121ca-b3a1-4b0a-94a9-5335224e282b
+status: experimental
+description: Detects U+202E or U+202D in coded form in a web address, used to disguise file endings.
+references:
+    - https://www.unicode.org/reports/tr9/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036.002
+logsource:
+    category: proxy
+detection:
+    selection:
+        # U+202D and U+202E in UTF-8
+        c-uri|re: "(?i)%e2%80%a[de]"
+    condition: selection
+falsepositives:
+    - Unlikely
+level: high

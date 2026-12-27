@@ -5,3 +5,8 @@ report.html
 sigma/
 CLAUDE.local.md
 .env
+build/
+*.egg-info/
+dist/
+*.evtx
+*.jsonl

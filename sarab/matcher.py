@@ -108,7 +108,7 @@ def _evaluate(node, event):
 class Rule:
     def __init__(self, sigma, path):
         self.id, self.title, self.path = str(sigma.id), sigma.title, Path(path)
-        self.category = sigma.logsource.category
+        self.category, self.product = sigma.logsource.category, sigma.logsource.product
         self.level = str(sigma.level or "").lower()
         self.trees = [c.parsed for c in sigma.detection.parsed_condition]
 
@@ -116,14 +116,18 @@ class Rule:
         return any([_evaluate(t, event) for t in self.trees])
 
 
-def load_rules(folder, categories=("process_creation", "file_event"), product="windows"):
+CATEGORIES = ("process_creation", "file_event", "webserver", "proxy")
+PRODUCTS = (None, "windows", "linux")
+
+
+def load_rules(folder, categories=CATEGORIES, products=PRODUCTS):
     """Returns (rules, problems). Problems are files that could not be read as rules."""
     rules, problems = [], []
     for path in sorted(Path(folder).rglob("*.yml")):
         try:
             for doc in yaml.load_all(path.read_text(encoding="utf-8"), YAML_LOADER):
                 source = doc.get("logsource") if isinstance(doc, dict) else None
-                if source and source.get("category") in categories and source.get("product") in (None, product):
+                if source and source.get("category") in categories and source.get("product") in products:
                     rules.append(Rule(SigmaRule.from_dict(doc), path))
         except (SigmaError, yaml.YAMLError) as e:
             problems.append((path, str(e)))
@@ -134,7 +138,7 @@ def hits(rules, event):
     """Returns (matching rules, rules that could not be checked) for one event."""
     found, skipped = [], []
     for r in rules:
-        if r.category != event["category"]:
+        if r.category != event["category"] or r.product not in (None, event["product"]):
             continue
         try:
             if r.matches(event):

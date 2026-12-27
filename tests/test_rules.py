@@ -1,24 +1,22 @@
-"""Run with:  python -m unittest discover tests      (no internet and no Sigma download needed)"""
+"""The tricks, the suggested rules and the rule matcher. No internet or Sigma download needed."""
+import html
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
 import yaml
-
 from sigma.rule import SigmaRule
 
-from logmirage.display import on_screen, reveal
-from logmirage.engine_check import check
-from logmirage.matcher import Rule, hits, load_rules
-from logmirage.measure import false_alarms, measure
-from logmirage.report import build, true_order
-from logmirage.tricks import TRICKS, process
+import sarab
+from sarab.display import on_screen, reveal
+from sarab.engine_check import check
+from sarab.matcher import Rule, hits, load_rules
+from sarab.measure import false_alarms, measure
+from sarab.report import build, true_order
+from sarab.tricks import TRICKS, process
 
+RULES = Path(sarab.__file__).with_name("rules")
 TRICK = {t.id: t for t in TRICKS}
 RULE_ID = "11111111-2222-4333-8444-555555555555"
 
@@ -102,7 +100,7 @@ class EngineCheckTests(unittest.TestCase):
 class SuggestedRuleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rules, cls.problems = load_rules(ROOT / "rules")
+        cls.rules, cls.problems = load_rules(RULES)
 
     def test_every_rule_loads(self):
         self.assertEqual(self.problems, [])
@@ -115,9 +113,15 @@ class SuggestedRuleTests(unittest.TestCase):
                 self.assertEqual(hits(self.rules, t.plain)[0], [])
 
     def test_only_the_known_false_alarm(self):
-        alarms = false_alarms(self.rules)
-        self.assertEqual([(e["Image"][-5:], [r.path.name for r in rs]) for e, rs in alarms],
-                         [("\u200f.exe", ["direction_control_in_program_name.yml"])])
+        self.assertEqual([(e["Image"][-5:], names) for e, names in false_alarms(self.rules)],
+                         [("\u200f.exe", ["Text Direction Character In Program Name"])])
+
+    def test_every_trick_has_a_rule_or_a_reason(self):
+        for t in TRICKS:
+            self.assertTrue(bool(t.fix) != bool(t.no_rule), t.id)
+
+    def test_rule_ids_are_unique(self):
+        self.assertEqual(len({r.id for r in self.rules}), len(self.rules))
 
 
 class ReportTests(unittest.TestCase):
@@ -127,10 +131,10 @@ class ReportTests(unittest.TestCase):
         self.assertIn("U+202E", shown)
 
     def test_page_shows_every_trick(self):
-        ours, _ = load_rules(ROOT / "rules")
-        page = build(measure([], ours), 0, [], [])
+        ours, _ = load_rules(RULES)
+        page = build(measure([], ours), 0, [], [], [])
         for t in TRICKS:
-            self.assertIn(t.name, page)
+            self.assertIn(html.escape(t.name), page)
 
 
 if __name__ == "__main__":

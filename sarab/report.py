@@ -1,8 +1,8 @@
 """Writes one self-contained HTML page. No scripts, and nothing is loaded from the internet."""
 import html
-import re
 
-from .display import is_special, reveal, specials
+from .checks import BY_ID
+from .display import pieces, reveal, specials
 from .normal import NORMAL
 
 CSS = """
@@ -25,20 +25,8 @@ code{font:17px/1.6 Consolas,"Courier New",monospace;direction:ltr;overflow-wrap:
 def true_order(text):
     """The stored text in its real order. Each part gets its own <bdi>, so Arabic stays readable
     but can no longer change where its neighbours are drawn. Special characters are spelled out."""
-    out = []
-    for part in re.split(r"([\s\\/]+)", text):
-        run = ""
-        for ch in part:
-            if is_special(ch):
-                if run:
-                    out.append(f"<bdi>{html.escape(run)}</bdi>")
-                    run = ""
-                out.append(f'<span class="ch">U+{ord(ch):04X}</span>')
-            else:
-                run += ch
-        if run:
-            out.append(f"<bdi>{html.escape(run)}</bdi>" if run.strip() else html.escape(run))
-    return "".join(out)
+    return "".join(f'<span class="ch">{t}</span>' if special else f"<bdi>{html.escape(t)}</bdi>" if t.strip()
+                   else html.escape(t) for t, special in pieces(text))
 
 
 def _rules(rules):
@@ -50,8 +38,8 @@ def _rules(rules):
 def _section(r):
     t = r.trick
     good = "good" if r.verdict == "still caught" else "bad"
-    fix = (_rules(r.ours) if t.fix else "No rule: normal copies look the same. The fix is in the log viewer, "
-           "which should keep each part separate, as the second line above does.")
+    fix = _rules(r.ours) if t.fix else html.escape(t.no_rule)
+    found = ", ".join(html.escape(BY_ID[i].title) for i in r.found) or "nothing"
     chars = ", ".join(html.escape(c) for c in specials(t.show)) or "none"
     return f"""<section><h2>{html.escape(t.name)}</h2><p>{html.escape(t.how)}</p>
 <div class="row"><span>What you see</span><code dir="ltr"><bdi dir="ltr">{html.escape(t.show)}</bdi></code>
@@ -60,31 +48,40 @@ def _section(r):
 <div class="row"><span>Public rules, plain</span><div>{_rules(r.plain)}</div>
 <span>Public rules, with trick</span><div>{_rules(r.tricked)}</div>
 <span>Result</span><span class="{good}">{r.verdict}</span>
-<span>Suggested rule</span><div>{fix}</div></div></section>"""
+<span>Suggested rule</span><div>{fix}</div>
+<span>Sarab's scanner</span><div>{found}</div></div></section>"""
+
+
+def _main_text(event):
+    for name in ("TargetFilename", "CommandLine", "cs-uri-query", "c-uri"):
+        if name in event:
+            return event[name]
+    return ""
 
 
 def _alarms(found):
     if not found:
         return "none"
     return "<ul>" + "".join(
-        f"<li><code>{true_order(e.get('TargetFilename') or e['CommandLine'])}</code>: "
-        f"{html.escape(', '.join(r.title for r in rules))}</li>" for e, rules in found) + "</ul>"
+        f"<li><code>{true_order(_main_text(e))}</code>: {html.escape(', '.join(names))}</li>"
+        for e, names in found) + "</ul>"
 
 
-def build(results, public_count, public_alarms, our_alarms):
+def build(results, public_count, public_alarms, our_alarms, scan_alarms):
     hidden = sum(r.verdict == "hidden by the trick" for r in results)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>LogMirage report</title><style>{CSS}</style></head><body><main>
-<h1>LogMirage report</h1>
+<title>Sarab report</title><style>{CSS}</style></head><body><main>
+<h1>Sarab report</h1>
 <p>{len(results)} tricks tested against {public_count} public Sigma rules. {hidden} of them hid an attack
 that the rules catch when it is written plainly.</p>
 <p class="soft">All events are made up. Results depend on the rules, and on how your SIEM draws and cleans text.</p>
 {''.join(_section(r) for r in results)}
 <section><h2>False alarms</h2><p>Checked on {len(NORMAL)} made-up normal events from an Arabic-speaking office.</p>
 <div class="row"><span>Public rules</span><div>{_alarms(public_alarms)}</div>
-<span>Suggested rules</span><div>{_alarms(our_alarms)}</div></div></section>
+<span>Suggested rules</span><div>{_alarms(our_alarms)}</div>
+<span>Sarab's scanner</span><div>{_alarms(scan_alarms)}</div></div></section>
 </main></body></html>"""
 
 
@@ -93,5 +90,5 @@ def text_summary(results):
     for r in results:
         lines += [f"{r.trick.name}: {r.verdict}", f"    really there: {reveal(r.trick.show)}",
                   f"    public rules: {len(r.plain)} catch the plain version, {len(r.tricked)} with the trick",
-                  f"    suggested rules that catch it: {len(r.ours)}"]
+                  f"    suggested rules: {len(r.ours)}, Sarab's scanner: {'found' if r.found else 'missed'}"]
     return "\n".join(lines)

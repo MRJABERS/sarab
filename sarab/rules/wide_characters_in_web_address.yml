@@ -1,0 +1,21 @@
+title: Wide Characters In Web Address
+id: f4d2c616-4c11-4748-8650-bcd9d981b16d
+status: experimental
+description: Detects wide forms of normal characters in a web address. Windows turns them into normal characters for some programs.
+references:
+    - https://www.unicode.org/reports/tr36/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1027
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # U+FF01 to U+FF5E in the host part
+        CommandLine|re: "(?i)https?://[^/\\s]*[\uff01-\uff5e]"
+    condition: selection
+falsepositives:
+    - East Asian text typed into an address
+level: medium

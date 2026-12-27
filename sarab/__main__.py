@@ -1,0 +1,123 @@
+"""The commands: sarab scan, sarab web, sarab test, sarab export."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .checks import SEVERITIES
+from .engine_check import check
+from .matcher import load_rules
+from .measure import false_alarms, measure, scanner_alarms
+from .normal import NORMAL
+from .readers import ReadError, read
+from .report import build, text_summary
+from .scan import describe, scan
+from .tricks import TRICKS
+
+OUR_RULES = Path(__file__).with_name("rules")
+
+
+def cmd_scan(a):
+    status = 0
+    for name in a.files:
+        try:
+            with open(name, "rb") as f:
+                report = scan(read(f, name, a.encoding), limit=a.limit)
+        except (OSError, ReadError) as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            status = 2
+            continue
+        if a.json:
+            for f in report.findings:                   # ASCII only, so it is safe to print
+                print(json.dumps({"file": name, "check": f.check, "severity": f.severity, "where": f.where,
+                                  "field": f.field, "text": f.text, "decoded": f.decoded}))
+            continue
+        for f in report.findings:
+            print(describe(f) + "\n")
+        counts = ", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s]) or "nothing suspicious"
+        print(f"{name}: {report.records} records checked, {counts}")
+        if report.total > len(report.findings):
+            print(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
+    return status
+
+
+def cmd_web(a):
+    from .web import serve
+    try:
+        serve(a.port, not a.no_browser)
+    except OSError as e:
+        print(f"Could not start on port {a.port}: {e}. Try another one with --port.", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_export(a):
+    """All made-up events, one JSON object per line, to load into your own SIEM lab."""
+    rows = [{"sarab": f"{t.id}/{kind}", **e} for t in TRICKS for kind, e in (("plain", t.plain), ("tricked", t.tricked))]
+    rows += [{"sarab": "normal", **e} for e in NORMAL]
+    Path(a.file).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    print(f"{len(rows)} events written to {a.file}")
+    return 0
+
+
+def cmd_test(a):
+    folder = Path(a.sigma) / "rules"
+    if not folder.is_dir():
+        print(f"no 'rules' folder in {a.sigma}. Get one with: git clone --depth 1 https://github.com/SigmaHQ/sigma",
+              file=sys.stderr)
+        return 2
+    public, problems = load_rules(folder)
+    ours, _ = load_rules(OUR_RULES)
+    print(f"{len(public)} public rules loaded, {len(problems)} could not be read\n")
+    if a.check_engine:
+        good, bad, blocked = check(public, a.sigma)
+        print(f"Engine check: {good} of {good + len(bad)} sample events matched the right rule, "
+              f"{len(blocked)} were missing or blocked (antivirus can do this)")
+        for title, why in bad:
+            print(f"    {title}: {why}")
+        print()
+    results = measure(public, ours)
+    print(text_summary(results))
+    unchecked = max(r.unchecked for r in results)
+    if unchecked:
+        print(f"\n{unchecked} public rules use something Sarab can't check yet, so they were left out")
+    alarms = false_alarms(public), false_alarms(ours), scanner_alarms()
+    print(f"\nFalse alarms on {len(NORMAL)} normal events: public rules {len(alarms[0])}, "
+          f"suggested rules {len(alarms[1])}, Sarab's scanner {len(alarms[2])}")
+    Path(a.out).write_text(build(results, len(public), *alarms), encoding="utf-8")
+    print(f"Report: {Path(a.out).resolve()}")
+    return 0
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")      # Arabic in the Windows console
+    ap = argparse.ArgumentParser(prog="sarab", description="Finds text in security logs that does not mean what it shows.")
+    ap.add_argument("--version", action="version", version=f"sarab {__version__}")
+    sub = ap.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("scan", help="check log files (.evtx, JSON, CSV or text)")
+    s.add_argument("files", nargs="+")
+    s.add_argument("--json", action="store_true", help="one JSON object per finding")
+    s.add_argument("--limit", type=int, default=200, help="most findings to show per file (default 200)")
+    s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
+    s.set_defaults(run=cmd_scan)
+    s = sub.add_parser("web", help="open the web page on this computer")
+    s.add_argument("--port", type=int, default=8642)
+    s.add_argument("--no-browser", action="store_true")
+    s.set_defaults(run=cmd_web)
+    s = sub.add_parser("test", help="test the tricks against public Sigma rules")
+    s.add_argument("--sigma", required=True, help="folder with a copy of github.com/SigmaHQ/sigma")
+    s.add_argument("--out", default="report.html")
+    s.add_argument("--check-engine", action="store_true", help="check the rule matcher on Sigma's own sample events")
+    s.set_defaults(run=cmd_test)
+    s = sub.add_parser("export", help="write the made-up events for your own SIEM lab")
+    s.add_argument("file")
+    s.set_defaults(run=cmd_export)
+    a = ap.parse_args(argv)
+    return a.run(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
