@@ -1,0 +1,23 @@
+title: Text Direction Character In Program Name
+id: 5b8d6d0e-6c0f-4f6e-9a57-0c1f7d6b2a11
+status: experimental
+description: |
+    Detects a running program whose file name contains any character that changes text direction.
+    These can make a program look like a document. Wider than rules that look only for U+202E.
+references:
+    - https://www.unicode.org/reports/tr9/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036.002
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069, after the last backslash
+        Image|re: "[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069][^\\\\]*$"
+    condition: selection
+falsepositives:
+    - Arabic, Persian or Hebrew program names typed with a direction mark
+level: high

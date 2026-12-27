@@ -1,0 +1,24 @@
+title: Hidden Character Inside A Latin Word
+id: 0b7a3f52-3b0c-4f0a-8a3e-5d0b8f1c9e22
+status: experimental
+description: |
+    Detects zero-width characters between two Latin letters. Arabic and Persian use some of these
+    between their own letters, so those normal uses do not match.
+references:
+    - https://www.unicode.org/reports/tr36/
+author: MRJABERS
+date: 2026-12-27
+tags:
+    - attack.t1036
+    - attack.t1027
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # U+00AD, U+200B to U+200D, U+2060, U+FEFF
+        CommandLine|re: "[A-Za-z][\u00ad\u200b-\u200d\u2060\ufeff]+[A-Za-z]"
+    condition: selection
+falsepositives:
+    - Text copied from web pages
+level: high

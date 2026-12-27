@@ -1,0 +1,2 @@
+pysigma>=2.5,<3
+python-bidi>=0.6.12,<0.7
