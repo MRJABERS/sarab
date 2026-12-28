@@ -1,0 +1,14 @@
+metadata:
+  title: Hidden Character In User Agent
+  author: MRJABERS
+  description: Detects hidden characters in a user agent. Real browsers do not send
+    them.
+status: experimental
+level: high
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    user_agent.original|re: ".*[­​-‍⁠\uFEFF؜‎‏‪-‮⁦-⁩].*"

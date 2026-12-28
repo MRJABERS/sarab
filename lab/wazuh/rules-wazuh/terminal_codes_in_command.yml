@@ -1,0 +1,14 @@
+metadata:
+  title: Terminal Erase Codes In Command
+  author: MRJABERS
+  description: Detects codes that move the cursor or erase text, which can hide a
+    command from someone reading logs in a terminal.
+status: experimental
+level: high
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*\e.[0-9;]*[A-HJKSTfsu].*|.*\e.([0-9;]*;)?8m.*"

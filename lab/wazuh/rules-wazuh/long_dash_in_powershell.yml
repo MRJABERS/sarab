@@ -1,0 +1,15 @@
+metadata:
+  title: Long Dash In PowerShell Command
+  author: MRJABERS
+  description: Detects long dashes used as an option dash. PowerShell accepts them,
+    but rules that search for a normal dash can miss them.
+status: experimental
+level: medium
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*([pP][oO][wW][eE][rR][sS][hH][eE][lL][lL]|[pP][wW][sS][hH]).*[\
+      \ \t][–-―][A-Za-z].*"

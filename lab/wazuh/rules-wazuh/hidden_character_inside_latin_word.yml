@@ -1,0 +1,18 @@
+metadata:
+  title: Hidden Character Inside A Latin Word
+  author: MRJABERS
+  description: 'Detects zero-width characters between two Latin letters. Arabic and
+    Persian use some of these
+
+    between their own letters, so those normal uses do not match.
+
+    '
+status: experimental
+level: high
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*[A-Za-z][­​-‍⁠\uFEFF]+[A-Za-z].*"

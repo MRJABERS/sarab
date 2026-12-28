@@ -1,0 +1,14 @@
+metadata:
+  title: Wide Characters In Web Address
+  author: MRJABERS
+  description: Detects wide forms of normal characters in a web address. Windows turns
+    them into normal characters for some programs.
+status: experimental
+level: medium
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*[hH][tT][tT][pP][sS]?:..[^ \t]*[！-～].*"

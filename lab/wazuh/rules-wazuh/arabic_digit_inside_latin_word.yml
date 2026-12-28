@@ -1,0 +1,18 @@
+metadata:
+  title: Arabic Digit Inside A Latin Word
+  author: MRJABERS
+  description: 'Detects an Arabic digit with a Latin letter on both sides, such as
+    svch٥st.exe. Some Arabic
+
+    digits look like Latin letters and are not covered by common lookalike rules.
+
+    '
+status: experimental
+level: medium
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: .*[A-Za-z][٠-٩۰-۹]+[A-Za-z].*
