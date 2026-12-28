@@ -118,7 +118,7 @@ CHECKS = [
           "Direction characters are normal next to Arabic or Hebrew. Here there is none, so it has no clear reason to be there.",
           "رمز اتجاه دون نص عربي",
           "رموز الاتجاه طبيعية مع العربية أو العبرية، لكن لا يوجد هنا نص منهما، فلا سبب واضح لوجودها.",
-          f"[{DIRECTION}]", unless=f"[{RTL.replace('\u0590-\u08ff', '\u0590-\u061b\u061d-\u08ff')}]"),
+          f"[{DIRECTION}]", unless="[" + RTL.replace("\u0590-\u08ff", "\u0590-\u061b\u061d-\u08ff") + "]"),
     Check("overwritten-line", "medium", "Line that overwrites itself",
           "A carriage return in the middle makes a terminal draw the end of the line over the beginning.",
           "سطر يكتب فوق نفسه",
