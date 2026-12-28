@@ -69,3 +69,14 @@ class PackageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DocumentTests(unittest.TestCase):
+    def test_links_in_documents_point_to_real_files(self):
+        for doc in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "lab/wazuh/README.md"):
+            text = (ROOT / doc).read_text(encoding="utf-8")
+            for target in re.findall(r"\]\(([^)#]+)\)", text):
+                if "://" in target:
+                    continue
+                with self.subTest(doc=doc, link=target):
+                    self.assertTrue((ROOT / doc).parent.joinpath(target).exists())

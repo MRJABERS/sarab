@@ -1,5 +1,10 @@
 # Sarab سراب
 
+[![Tests](https://github.com/MRJABERS/sarab/actions/workflows/tests.yml/badge.svg)](https://github.com/MRJABERS/sarab/actions/workflows/tests.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![Tested in Wazuh 5](https://img.shields.io/badge/tested%20in-Wazuh%205.0.0-informational)](lab/wazuh)
+
 Finds text in security logs that does not mean what it shows. *Sarab* is Arabic for mirage.
 
 A file called `invoice[U+202E]fdp.exe` appears on screen as `invoiceexe.pdf`. A hidden character inside
@@ -8,6 +13,10 @@ tricks in your logs and shows what is really there. It is built with Arabic in m
 should not set it off.
 
 Everything runs on your own computer. Sarab does not send your logs anywhere.
+
+![Sarab's web page showing two file names that look like PDF documents but are programs](docs/web-en.png)
+
+The page also works in Arabic: [screenshot](docs/web-ar.png).
 
 ## Start
 
@@ -65,6 +74,22 @@ So 7 of the 15 tricks hid an attack completely. Sarab's scanner notices all 15.
 The 12 Sigma rules in [`sarab/rules`](sarab/rules) cover 13 of them. They are experimental: test them on your
 own logs first.
 
+## Does a real SIEM catch them?
+
+Tested on 28 December 2026 in [Wazuh](https://wazuh.com) 5.0.0, using its own log readers for Sysmon,
+auditd and Apache. The [Wazuh lab](lab/wazuh) lets you repeat every result on your own computer.
+
+| | Result |
+|---|---|
+| Wazuh's own 636 rules, plain attacks | caught 4 of 15 |
+| The same 4 attacks with Sarab's tricks | **all 4 hidden** |
+| Wazuh with Sarab's 12 rules added | caught **12 of 15** tricks |
+| False alarms on 50 normal events | Wazuh's rules 2, Sarab's rules 1 |
+
+The lab also found that Wazuh cannot read an Apache log line when the visitor's browser name contains a
+character Apache writes as `\xhh`: a hidden character, an accented letter, Arabic text or a tab. The line
+is left unclassified, so a SQL injection in it is missed. Normal Arabic visitors can cause this too.
+
 ## How well was it checked?
 
 - On 321 records from Sigma's real Windows event files, Sarab found the three files that use a reversed name
@@ -77,7 +102,8 @@ own logs first.
 
 - "Nothing suspicious found" does not mean a log is safe. Sarab only looks for misleading text.
 - The tricks, normal events and checks were written by the same person. Real false alarm rates will differ.
-- It has not been tested in a real SIEM yet. Your SIEM may clean or draw text differently.
+- It has been tested in Wazuh 5.0.0 only, with made-up events sent through Wazuh's rule tester, not
+  through real agents. Other SIEMs may clean or draw text differently.
 - The hidden name tricks only beat checks on the name. With Mimikatz's usual commands typed after it, the
   public rule still matches.
 - The wide digits trick depends on the program and on Windows language settings.
@@ -87,6 +113,11 @@ own logs first.
 ```
 python -m unittest discover tests
 ```
+
+## Contributing
+
+Bug reports, new tricks and false alarms on real logs are all welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Use it responsibly
 

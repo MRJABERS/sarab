@@ -1,0 +1,13 @@
+name: New trick or SIEM result
+description: A text trick Sarab should know about, or results from another SIEM
+body:
+  - type: textarea
+    attributes:
+      label: Describe it
+      description: How it works, and a short made-up example. No real malware.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Where does it matter?
+      description: Which logs, tools or rules it affects

@@ -1,0 +1,16 @@
+name: Bug or false alarm
+description: Sarab crashed, missed a trick, or flagged normal text
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Paste the command and what Sarab showed. Remove anything private from logs first.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What did you expect?
+  - type: input
+    attributes:
+      label: Versions
+      description: Output of `sarab --version`, your Python version and operating system

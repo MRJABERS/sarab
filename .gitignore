@@ -3,7 +3,6 @@ __pycache__/
 *.pyc
 report.html
 sigma/
-CLAUDE.local.md
 .env
 build/
 *.egg-info/
