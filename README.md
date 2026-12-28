@@ -11,7 +11,7 @@ Everything runs on your own computer. Sarab does not send your logs anywhere.
 
 ## Start
 
-**Windows, no commands:** install [Python](https://www.python.org/downloads/) 3.10 or newer, download this
+**Windows, no commands:** install [Python](https://www.python.org/downloads/) 3.11 or newer, download this
 project (green **Code** button, then **Download ZIP**), unzip it, and double-click `start-windows.bat`.
 
 **With commands:**
