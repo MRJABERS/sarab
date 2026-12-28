@@ -1,0 +1,15 @@
+metadata:
+  title: Port Number Written In Arabic Digits
+  author: MRJABERS
+  description: Detects a port option whose value uses Arabic digits, which hides it
+    from rules that search for the number.
+status: experimental
+level: medium
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*[ \t]--?([lL][oO][cC][aA][lL]|[rR][eE][mM][oO][tT][eE]|[lLrR])?-?[pP]([oO][rR][tT])?[\
+      \ =:]?[٠-٩۰-۹]{2,5}([ \t].*)?"

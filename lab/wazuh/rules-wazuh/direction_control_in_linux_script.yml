@@ -1,0 +1,14 @@
+metadata:
+  title: Text Direction Character In Script Name
+  author: MRJABERS
+  description: Detects a script or program name with a character that changes text
+    direction.
+status: experimental
+level: high
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*[؜‎‏‪-‮⁦-⁩][^ \t]*[.](sh|py|pl|elf|run|bin)([ \t].*)?"

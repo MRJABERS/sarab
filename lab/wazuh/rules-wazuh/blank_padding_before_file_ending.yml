@@ -1,0 +1,14 @@
+metadata:
+  title: Blank Characters Before Program File Ending
+  author: MRJABERS
+  description: Detects characters that look like empty space but are not spaces, right
+    before a program file ending.
+status: experimental
+level: high
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.name|re: .*[ㅤ⠀ﾠᅟᅠ]{2,}[.][A-Za-z0-9]+

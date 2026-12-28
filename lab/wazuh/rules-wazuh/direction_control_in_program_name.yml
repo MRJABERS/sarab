@@ -1,0 +1,19 @@
+metadata:
+  title: Text Direction Character In Program Name
+  author: MRJABERS
+  description: 'Detects a running program whose file name contains any character that
+    changes text direction.
+
+    These can make a program look like a document. Wider than rules that look only
+    for U+202E.
+
+    '
+status: experimental
+level: high
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.name|re: .*[؜‎‏‪-‮⁦-⁩].*
