@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 0.4.0 (29 December 2026)
 
 - `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.

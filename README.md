@@ -15,6 +15,15 @@ should not set it off.
 
 Everything runs on your own computer. Sarab does not send your logs anywhere.
 
+**What you get**
+
+- **16 log checks** for Windows `.evtx`, JSON, CSV and plain text, including lookalike web addresses (`xn--`).
+- **A source code check** for Trojan Source (CVE-2021-42574), with a GitHub Action for pull requests.
+- **Rules for your SIEM**, ready to paste: Splunk, Elastic, Microsoft Defender and Sentinel, IBM QRadar.
+- **Advice in every finding**: what to do next and the MITRE ATT&CK technique, in English and Arabic.
+- **Output for pipelines and people**: SARIF, JSON, CSV, an HTML report, exit codes, and allow files.
+- **Tested in real SIEMs**: Wazuh 5 and Elastic 9 labs you can run yourself.
+
 ![Sarab's web page showing two file names that look like PDF documents but are programs](docs/web-en.png)
 
 The page also works in Arabic: [screenshot](docs/web-ar.png).
