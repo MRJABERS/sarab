@@ -1,0 +1,6 @@
+- id: sarab-code
+  name: Sarab code check
+  description: Stops a commit that has Trojan Source or other hidden characters in it.
+  entry: sarab code --fail-on high
+  language: python
+  types: [text]

@@ -77,7 +77,8 @@ def load(path):
             raise AllowError(f"{where}: say what to allow (check, text, field, file or where)")
         rules.append(Rule(checks, *(str(entry.get(k, "")) for k in ("text", "field", "file", "where", "reason"))))
     if set(data) - {"allow"}:
-        raise AllowError(f"{path}: only [[allow]] entries are understood, not {', '.join(sorted(set(data) - {'allow'}))}")
+        other = ", ".join(sorted(set(data) - {"allow"}))
+        raise AllowError(f"{path}: only [[allow]] entries are understood, not {other}")
     return rules
 
 
@@ -94,13 +95,14 @@ def baseline(results):
     lines = ["# Made by sarab scan --baseline. Check each entry and write in the reason why it is safe.", ""]
     seen = set()
     today = date.today().isoformat()
-    for file, report in results:
+    for _file, report in results:
         for f in report.findings:
             key = (f.check, f.field, reveal(f.text))
             if key in seen:
                 continue
             seen.add(key)
-            lines += ["[[allow]]", f"check = {json.dumps(f.check)}", f"field = {json.dumps(f.field, ensure_ascii=False)}",
+            lines += ["[[allow]]", f"check = {json.dumps(f.check)}",
+                      f"field = {json.dumps(f.field, ensure_ascii=False)}",
                       f"text = {json.dumps(reveal(f.text), ensure_ascii=False)}",
                       f"reason = {json.dumps(f'Already there on {today}: check it, then say why it is safe')}", ""]
     return "\n".join(lines)

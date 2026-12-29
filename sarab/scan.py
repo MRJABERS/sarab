@@ -121,4 +121,5 @@ def describe(finding):
     c = BY_ID[finding.check]
     return (f"[{finding.severity.upper()}] {c.title}\n    where:  {reveal(finding.where)}, {reveal(finding.field)}"
             f"{' (was stored in coded form)' if finding.decoded else ''}\n    stored: {reveal(finding.text)}\n"
-            f"    why:    {c.why}\n    do:     {ADVICE[c.id].todo}\n    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}")
+            f"    why:    {c.why}\n    do:     {ADVICE[c.id].todo}\n"
+            f"    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}")

@@ -119,7 +119,8 @@ CHECKS = [
           "يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.",
           "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh"),
     Check("direction-without-arabic", "medium", "Direction character with no Arabic text",
-          "Direction characters are normal next to Arabic or Hebrew. Here there is none, so it has no clear reason to be there.",
+          "Direction characters are normal next to Arabic or Hebrew. Here there is none, "
+          "so it has no clear reason to be there.",
           "رمز اتجاه دون نص عربي",
           "رموز الاتجاه طبيعية مع العربية أو العبرية، لكن لا يوجد هنا نص منهما، فلا سبب واضح لوجودها.",
           f"[{DIRECTION}]", unless="[" + RTL.replace("\u0590-\u08ff", "\u0590-\u061b\u061d-\u08ff") + "]"),

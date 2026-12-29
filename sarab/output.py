@@ -28,7 +28,8 @@ def json_lines(results):
     out = []
     for name, report in results:
         for f in report.findings:
-            out.append(json.dumps({"file": name, "check": f.check, "severity": f.severity, "title": BY_ID[f.check].title,
+            out.append(json.dumps({"file": name, "check": f.check, "severity": f.severity,
+                                   "title": BY_ID[f.check].title,
                                    "where": f.where, "field": f.field, "text": f.text, "real": reveal(f.text),
                                    "decoded": f.decoded, "technique": ADVICE[f.check].technique,
                                    "todo": ADVICE[f.check].todo}))
@@ -44,7 +45,8 @@ def csv_text(results):
         for f in report.findings:
             row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
                    "yes" if f.decoded else "no", ADVICE[f.check].technique, ADVICE[f.check].todo]
-            w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])  # no spreadsheet formulas
+            # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
+            w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
     return buffer.getvalue()
 
 
@@ -59,10 +61,12 @@ def artifact(name):
 def sarif(results, checks=CHECKS):
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
               "fullDescription": {"text": c.why},
-              "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}"},
+              "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n"
+                               f"{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}"},
               "helpUri": ADVICE[c.id].url,
               "defaultConfiguration": {"level": SARIF_LEVEL[c.severity]},
-              "properties": {"security-severity": SCORE[c.severity], "tags": ["security", "unicode", "external/mitre/attack/" + ADVICE[c.id].technique]}}
+              "properties": {"security-severity": SCORE[c.severity],
+                             "tags": ["security", "unicode", "external/mitre/attack/" + ADVICE[c.id].technique]}}
              for c in checks]
     index = {c.id: i for i, c in enumerate(checks)}
     findings = []

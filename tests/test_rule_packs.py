@@ -68,7 +68,8 @@ def fires(target, event):
 
 class PackTests(unittest.TestCase):
     def test_every_pack_has_every_rule(self):
-        self.assertEqual(packs.targets(), ["defender", "elastic-eql", "elastic-lucene", "qradar", "sentinel-web", "splunk"])
+        self.assertEqual(packs.targets(),
+                         ["defender", "elastic-eql", "elastic-lucene", "qradar", "sentinel-web", "splunk"])
         for target in packs.targets():
             files = [r["file"] for r in packs.load(target)["rules"]]
             web = ["coded_direction_control_in_web_address.yml", "hidden_character_in_user_agent.yml"]

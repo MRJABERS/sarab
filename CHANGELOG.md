@@ -8,6 +8,8 @@
   checks with advice and an ATT&CK technique. `sarab code --exclude` skips files such as `*.min.js`.
 - `sarab watch`: follows a growing log, survives rotation, and sends each finding to the screen, to a SIEM
   as CEF over syslog, or to a chat webhook (rate-limited). `sarab scan --format cef` for files.
+- A pre-commit hook (`sarab-code`). Quality gates on GitHub: ruff with security rules, at least 85% test
+  coverage, pip-audit, CodeQL and Dependabot.
 - `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
 - `sarab scan` for pipelines: `--format json|csv|sarif`, `--out`, `--fail-on`, and `-` to read standard input.

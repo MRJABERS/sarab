@@ -81,10 +81,12 @@ def qradar():
 
 TARGETS = {
     "splunk": (splunk, "Splunk SPL", "Windows rules use Sysmon field names; web rules use CIM (http_user_agent, url)."),
-    "elastic-eql": (lambda: elastic("EqlBackend"), "Elastic EQL", "ECS fields, as written by Elastic Defend and Elastic Agent."),
+    "elastic-eql": (lambda: elastic("EqlBackend"), "Elastic EQL",
+                    "ECS fields, as written by Elastic Defend and Elastic Agent."),
     "elastic-lucene": (lambda: elastic("LuceneBackend"), "Elastic Lucene (Kibana search)", "ECS fields."),
     "defender": (defender, "Microsoft Defender XDR and Sentinel KQL",
-                 "Advanced hunting tables (DeviceProcessEvents). Sentinel has them through the Defender XDR connector."),
+                 "Advanced hunting tables (DeviceProcessEvents). "
+                 "Sentinel has them through the Defender XDR connector."),
     "sentinel-web": (sentinel_web, "Microsoft Sentinel KQL, web logs (ASIM)", "ASIM imWebSession. Only the web rules."),
     "qradar": (qradar, "IBM QRadar AQL", "QRadar's default field names and log source types."),
 }

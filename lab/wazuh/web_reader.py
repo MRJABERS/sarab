@@ -28,7 +28,8 @@ def check(api, apache_http, agent):
                          {"space": "standard", "queue": 1, "location": "/var/log/apache2/access.log",
                           "event": line, "integration": apache_http})
     message = answer.get("message", {})
-    category = message.get("normalization", {}).get("output", {}).get("wazuh", {}).get("integration", {}).get("category")
+    output = message.get("normalization", {}).get("output", {})
+    category = output.get("wazuh", {}).get("integration", {}).get("category")
     return category, sorted(m["rule"]["title"] for m in message.get("detection", {}).get("matches", []))
 
 

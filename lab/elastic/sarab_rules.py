@@ -38,7 +38,8 @@ def main():
             print(f"{'':42} ALSO FIRED ON THE PLAIN VERSION: {plain}")
         caught |= set(tricks)
         alarms |= set(normal)
-        print(f"{path.stem:42} caught {', '.join(tricks) or 'NOTHING'}" + (f"; false alarms {normal}" if normal else ""))
+        alarms = f"; false alarms {normal}" if normal else ""
+        print(f"{path.stem:42} caught {', '.join(tricks) or 'NOTHING'}{alarms}")
     total = sum(k.startswith("tricked:") for k in events)
     print(f"\nSarab's rules, converted for Elastic, caught {len(caught)} of {total} tricks, "
           f"with {len(alarms)} false alarms on {sum(k.startswith('normal:') for k in events)} normal events.")

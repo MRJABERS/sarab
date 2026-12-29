@@ -110,7 +110,8 @@ def load(path):
         raise ConfigError(f"The settings file {path} is not valid TOML: {e}") from e
     unknown = set(data) - set(OPTIONS) - {"check"}
     if unknown:
-        raise ConfigError(f"{path}: unknown section {', '.join(sorted(unknown))}. Use [scan], [code], [watch] or [[check]]")
+        raise ConfigError(f"{path}: unknown section {', '.join(sorted(unknown))}. "
+                          "Use [scan], [code], [watch] or [[check]]")
     config = Config()
     for command, allowed in OPTIONS.items():
         section = data.get(command, {})

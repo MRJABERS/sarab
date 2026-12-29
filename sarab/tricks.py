@@ -23,7 +23,8 @@ class Trick:
 
 
 def process(image, command=None, parent="C:\\Windows\\explorer.exe", **extra):
-    return {"product": "windows", "category": "process_creation", "Image": image, "CommandLine": command or f'"{image}"',
+    return {"product": "windows", "category": "process_creation", "Image": image,
+            "CommandLine": command or f'"{image}"',
             "ParentImage": parent, "User": "LAB\\huda", **extra}
 
 

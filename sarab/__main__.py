@@ -43,7 +43,8 @@ def cmd_scan(a):
         results.append((name, report))
         if form == "text":
             text += [describe(f) + "\n" for f in report.findings]
-            counts = ", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s]) or "nothing suspicious"
+            counts = (", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s])
+                      or "nothing suspicious")
             allowed = f" ({report.allowed_count} more allowed by {a.allow})" if report.allowed_count else ""
             text.append(f"{name}: {report.records} records checked, {counts}{allowed}")
             if report.total > len(report.findings):
@@ -120,7 +121,8 @@ def cmd_code(a):
     if missing:
         print(f"Not found: {', '.join(missing)}", file=sys.stderr)
         return 2
-    results, read = code.scan_code(a.paths, exclude=a.exclude, allow=(lambda f, name: allow.reason(rules, f, name)) if rules else None)
+    allowed = (lambda f, name: allow.reason(rules, f, name)) if rules else None
+    results, read = code.scan_code(a.paths, exclude=a.exclude, allow=allowed)
     if a.format == "text":
         lines = [f"{name}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
                  + describe(f).split("\n", 2)[2] + "\n" for name, r in results for f in r.findings]
@@ -159,7 +161,8 @@ def cmd_web(a):
 
 def cmd_export(a):
     """All made-up events, one JSON object per line, to load into your own SIEM lab."""
-    rows = [{"sarab": f"{t.id}/{kind}", **e} for t in TRICKS for kind, e in (("plain", t.plain), ("tricked", t.tricked))]
+    rows = [{"sarab": f"{t.id}/{kind}", **e}
+            for t in TRICKS for kind, e in (("plain", t.plain), ("tricked", t.tricked))]
     rows += [{"sarab": "normal", **e} for e in NORMAL]
     Path(a.file).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     print(f"{len(rows)} events written to {a.file}")
@@ -219,7 +222,8 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")      # Arabic in the Windows console
-    ap = argparse.ArgumentParser(prog="sarab", description="Finds text in security logs that does not mean what it shows.")
+    ap = argparse.ArgumentParser(prog="sarab",
+                                 description="Finds text in security logs that does not mean what it shows.")
     ap.add_argument("--version", action="version", version=f"sarab {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
     s = sub.add_parser("watch", help="follow a growing log and report findings as they happen")
@@ -274,7 +278,8 @@ def main(argv=None):
     s.add_argument("--config", help="a settings file with default options")
     s.set_defaults(run=cmd_code)
     subs["code"] = s
-    s = sub.add_parser("rules", help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, or QRadar")
+    s = sub.add_parser("rules",
+                       help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, or QRadar")
     s.add_argument("--to", help="the SIEM: " + ", ".join(packs.targets()))
     s.add_argument("--out", help="a folder: one file per rule, instead of printing them")
     s.set_defaults(run=cmd_rules)

@@ -16,7 +16,8 @@ def _open(app, name):
 
 
 def _file(name, app=WORD):
-    return {"product": "windows", "category": "file_event", "Image": app, "TargetFilename": DOCS + name, "User": "LAB\\huda"}
+    return {"product": "windows", "category": "file_event", "Image": app, "TargetFilename": DOCS + name,
+            "User": "LAB\\huda"}
 
 
 NORMAL = [

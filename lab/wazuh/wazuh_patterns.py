@@ -29,7 +29,8 @@ PATTERNS = {
     "long_dash_in_powershell.yml": (
         "process.command_line", f".*({anycase('powershell')}|{anycase('pwsh')}).*[ \t][\u2013-\u2015][A-Za-z].*"),
     "blank_padding_before_file_ending.yml": ("process.name", ".*[\u3164\u2800\uffa0\u115f\u1160]{2,}[.][A-Za-z0-9]+"),
-    "wide_characters_in_web_address.yml": ("process.command_line", f".*{anycase('http')}[sS]?:..[^ \t]*[\uff01-\uff5e].*"),
+    "wide_characters_in_web_address.yml": ("process.command_line",
+                                           f".*{anycase('http')}[sS]?:..[^ \t]*[\uff01-\uff5e].*"),
     "terminal_codes_in_command.yml": (
         "process.command_line", ".*\u001b.[0-9;]*[A-HJKSTfsu].*|.*\u001b.([0-9;]*;)?8m.*"),
     "direction_control_in_linux_script.yml": (

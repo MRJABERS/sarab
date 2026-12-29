@@ -125,6 +125,16 @@ jobs:
 
 The last step puts the findings in the repository's Security tab, with the line marked in the pull request.
 
+Or before every commit, with [pre-commit](https://pre-commit.com):
+
+```yaml
+repos:
+  - repo: https://github.com/MRJABERS/sarab
+    rev: main
+    hooks:
+      - id: sarab-code
+```
+
 ## Silence what you have checked
 
 Some findings are honest: an Arabic program name can really end in a right-to-left mark. Write those in an
@@ -187,6 +197,18 @@ sarab scan logs/ --config sarab.toml
 
 Options typed on the command line win over the file. Your checks appear in every output, SARIF included,
 and allow files can name them. They are regular expressions run on every value, so keep them simple.
+
+## How Sarab is checked
+
+Every change runs on GitHub before it is merged:
+
+- the tests on Windows and Linux, with the oldest and newest Python Sarab supports, and at least 85% of the
+  code covered by tests;
+- `ruff` for mistakes and security problems in the code, CodeQL for deeper security analysis, and
+  `pip-audit` for known vulnerabilities in the packages Sarab uses;
+- Sarab's own code check on its own code, the GitHub Action, and the Docker image.
+
+Dependabot proposes updates for the packages and actions every week.
 
 ## Use the rules in your SIEM
 

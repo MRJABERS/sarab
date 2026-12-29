@@ -28,7 +28,8 @@ def render(pack):
     """The whole pack as text: each rule's query with its title and level above it."""
     t = pack["target"]
     lines = [comment(t, f"Sarab rules for {pack['title']}. {pack['fields']}"),
-             comment(t, f"Converted with {pack['converter']} on {pack['built']}. Test them on your own logs first."), ""]
+             comment(t, f"Converted with {pack['converter']} on {pack['built']}. "
+                        "Test them on your own logs first."), ""]
     for rule in pack["rules"]:
         lines.append(comment(t, f"{rule['title']} ({rule['level']}, Sigma id {rule['id']})"))
         lines.append(rule["query"] if "query" in rule else comment(t, f"Not converted: {rule['error']}"))

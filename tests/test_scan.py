@@ -95,10 +95,12 @@ class ReaderTests(unittest.TestCase):
         want = {"Event.Data.Image": "a.exe", "Event.Data.Tags[0]": "x", "Event.Data.Tags[1]": "y"}
         self.assertEqual(records(json.dumps(nested) + "\n" + json.dumps(nested), "a.jsonl"),
                          [("line 1", want), ("line 2", want)])
-        self.assertEqual(records(json.dumps([nested, nested], indent=2), "a.json"), [("event 1", want), ("event 2", want)])
+        self.assertEqual(records(json.dumps([nested, nested], indent=2), "a.json"),
+                         [("event 1", want), ("event 2", want)])
         self.assertEqual(records(json.dumps([nested, nested]), "a.json"), [("line 1", want), ("line 1", want)])
         self.assertEqual(records("user,cmd\r\nhuda,ls\r\n", "a.csv"), [("row 2", {"user": "huda", "cmd": "ls"})])
-        self.assertEqual(records("one\r\n\r\n{not json\n", "a.log"), [("line 1", {"line": "one"}), ("line 3", {"line": "{not json"})])
+        self.assertEqual(records("one\r\n\r\n{not json\n", "a.log"),
+                         [("line 1", {"line": "one"}), ("line 3", {"line": "{not json"})])
 
     def test_encodings(self):
         self.assertEqual(records("سجل".encode("utf-16"), "a.txt"), [("line 1", {"line": "سجل"})])

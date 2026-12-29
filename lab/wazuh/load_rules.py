@@ -43,7 +43,8 @@ def load(api):
     for path in sorted(RULES.glob("*.yml")):
         rule = translate(path)
         (OUT / path.name).write_text(yaml.safe_dump(rule, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        status, answer = api("POST", "/_plugins/_content_manager/rules", {"integration": INTEGRATION_ID, "resource": rule})
+        status, answer = api("POST", "/_plugins/_content_manager/rules",
+                             {"integration": INTEGRATION_ID, "resource": rule})
         if status not in (200, 201):
             sys.exit(f"{path.name}: {answer}")
         added.append(answer["message"])
@@ -74,7 +75,7 @@ def draft_rules(api):
 
 def promote(api, rule_ids):
     """Copies every change waiting in the draft space to the test space, as Wazuh previews it."""
-    for attempt in range(5):                            # the preview can lag a moment behind a change
+    for _attempt in range(5):                            # the preview can lag a moment behind a change
         changes = api("GET", "/_plugins/_content_manager/promote?space=draft")[1]["changes"]
         status, answer = api("POST", "/_plugins/_content_manager/promote", {"space": "draft", "changes": changes})
         if status != 400:
@@ -87,7 +88,8 @@ def promote(api, rule_ids):
 def rules_in_test(api):
     query = {"query": {"bool": {"must": [{"term": {"space.name": "test"}},
                                          {"term": {"document.logsource.product": INTEGRATION}}]}}}
-    return api("POST", "/wazuh-threatintel-rules/_search?size=0", query)[1].get("hits", {}).get("total", {}).get("value", 0)
+    answer = api("POST", "/wazuh-threatintel-rules/_search?size=0", query)[1]
+    return answer.get("hits", {}).get("total", {}).get("value", 0)
 
 
 def tested(api, event):

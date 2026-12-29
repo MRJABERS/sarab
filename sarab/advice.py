@@ -30,7 +30,8 @@ ADVICE = {
     "direction-in-program": Advice(*RTLO,
         "Treat the file as a program, not a document. Find where it came from (email, download), check its hash, "
         "and look for other files with the same name.",
-        "تعامل مع الملف كبرنامج لا كمستند. ابحث عن مصدره (بريد أو تنزيل)، وافحص بصمته، وابحث عن ملفات أخرى بالاسم نفسه."),
+        "تعامل مع الملف كبرنامج لا كمستند. ابحث عن مصدره (بريد أو تنزيل)، وافحص بصمته، "
+        "وابحث عن ملفات أخرى بالاسم نفسه."),
     "override": Advice(*RTLO,
         "Read the text in its stored order (the [U+...] view). Ask who wrote it: normal typing does not produce this.",
         "اقرأ النص بترتيبه المخزّن (عرض [U+...]). اسأل من كتبه: الكتابة العادية لا تنتج هذا."),
@@ -45,7 +46,8 @@ ADVICE = {
         "Do not trust what the terminal showed. Read the line with Sarab or a hex viewer to see the whole command.",
         "لا تثق بما عرضته الطرفية. اقرأ السطر بسراب أو بعارض سداسي عشري لترى الأمر كاملًا."),
     "invisible-tags": Advice(*PROMPT,
-        "Decode the hidden message before any AI tool reads this text. Check whether an AI assistant already acted on it.",
+        "Decode the hidden message before any AI tool reads this text. "
+        "Check whether an AI assistant already acted on it.",
         "فكّ الرسالة المخفية قبل أن تقرأ أي أداة ذكاء اصطناعي هذا النص، وتحقّق إن كان مساعد ذكي قد نفّذ ما فيها."),
     "lookalike-letters": Advice(*MASQUERADE,
         "Compare the name with the real one letter by letter. A lookalike name of a system program or domain is a "
@@ -75,11 +77,13 @@ ADVICE = {
     "fake-domain": Advice(*_attack("T1583.001", "Acquire Infrastructure: Domains"),
         "Decode the name (the finding shows how it reads) and compare it with the real one. Block it at the proxy "
         "or DNS, and find who else visited it.",
-        "فكّ ترميز الاسم (تُظهر النتيجة كيف يُقرأ) وقارنه بالاسم الحقيقي، واحظره في البروكسي أو DNS، وابحث عمّن زاره أيضًا."),
+        "فكّ ترميز الاسم (تُظهر النتيجة كيف يُقرأ) وقارنه بالاسم الحقيقي، "
+        "واحظره في البروكسي أو DNS، وابحث عمّن زاره أيضًا."),
     "code-direction-control": Advice(*SUPPLY,
         "Open the file in an editor that shows hidden characters (VS Code does) and read the line in its stored "
         "order. Do not merge it until the character is removed or clearly explained.",
-        "افتح الملف في محرر يُظهر الرموز المخفية (مثل VS Code) واقرأ السطر بترتيبه المخزّن، ولا تدمجه حتى يُحذف الرمز أو يُشرح سببه بوضوح."),
+        "افتح الملف في محرر يُظهر الرموز المخفية (مثل VS Code) واقرأ السطر بترتيبه المخزّن، "
+        "ولا تدمجه حتى يُحذف الرمز أو يُشرح سببه بوضوح."),
     "code-invisible": Advice(*SUPPLY,
         "Remove the character, then search the project for names that only differ by it. Check who added the line.",
         "احذف الرمز، ثم ابحث في المشروع عن أسماء لا تختلف إلا به، وتحقّق ممن أضاف السطر."),
@@ -89,7 +93,8 @@ ADVICE = {
     "code-hidden-message": Advice(*PROMPT,
         "Decode the hidden text before an AI assistant reads the file. Remove it, and check what assistants did "
         "in this project since it was added.",
-        "فكّ النص المخفي قبل أن يقرأ مساعد ذكاء اصطناعي الملف، واحذفه، وتحقّق مما فعلته المساعدات في المشروع منذ إضافته."),
+        "فكّ النص المخفي قبل أن يقرأ مساعد ذكاء اصطناعي الملف، واحذفه، "
+        "وتحقّق مما فعلته المساعدات في المشروع منذ إضافته."),
     "code-terminal-codes": Advice(*HIDE,
         "View the file with a hex viewer or Sarab, not in a terminal. Write the escape as \\x1b or \\033 instead "
         "of the raw character.",

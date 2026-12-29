@@ -84,10 +84,11 @@ class Webhook:
         self.held = 0
         text = (f"Sarab {c.severity.upper()}: {c.title} in {reveal(name)}, {reveal(finding.where)}, "
                 f"{reveal(finding.field)}: {reveal(finding.text)[:300]}{more}")
-        request = urllib.request.Request(self.url, json.dumps({"text": text}).encode(),
+        # The address was checked to be http or https in __init__.
+        request = urllib.request.Request(self.url, json.dumps({"text": text}).encode(),  # noqa: S310
                                          {"Content-Type": "application/json"})
         try:
-            urllib.request.urlopen(request, timeout=5).close()
+            urllib.request.urlopen(request, timeout=5).close()  # noqa: S310
         except OSError as e:
             print(f"The webhook did not answer: {e}", file=sys.stderr)
 
