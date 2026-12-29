@@ -54,7 +54,8 @@ so none of its web rules check it.
 python load_rules.py
 ```
 
-This loads Sarab's 12 rules into Wazuh and sends the tricked attacks again.
+This loads Sarab's 14 rules and a small Apache decoder into Wazuh's test space, sends the tricked attacks
+again, and then 300 other variants of them. It takes about 1 minute.
 
 **4. Look at them in the dashboard.** Open Ruleset management, switch the space selector to
 Test, and find the `sarab` integration.
@@ -75,12 +76,11 @@ attacks. The trick hid all 4:
 
 The other 11 attacks were not caught even when written plainly, so their tricks had nothing to hide.
 
-**With Sarab's 12 rules added**, Wazuh caught **12 of the 15** tricked attacks. It missed:
+**With Sarab's 14 rules and its Apache decoder** (29 December 2026), Wazuh caught **15 of the 15**
+tricked attacks, and 300 of 300 other variants of them. Without the decoder it is 14 of 15: Wazuh cannot
+read the line with the hidden browser name at all (see below).
 
-- swapped Arabic folder names, and the Cyrillic lookalike letter: Sarab has no rule for these
-- the hidden character in a browser name: Wazuh could not read that line at all (see below)
-
-**False alarms on Sarab's 50 normal events.** Wazuh's own rules fired on 2 (7-Zip and tar
+**False alarms on Sarab's normal events.** Wazuh's own rules fired on 2 (7-Zip and tar
 making archives: low-level notices, not attack alerts). Sarab's rules fired on 1: an Arabic
 program name ending in an invisible right-to-left mark before `.exe`. Some Arabic keyboards
 type that mark, so this alarm can happen on honest files. Sarab's own scanner has the same one.
@@ -89,6 +89,12 @@ type that mark, so this alarm can happen on honest files. Sarab's own scanner ha
 When the browser name in the same line had a hidden character, an accented letter, an
 Arabic word or a tab, Wazuh could not read the line and caught nothing. That is not only
 an attack trick: an Arabic app name in a real visitor's browser name would do it too.
+
+A rule cannot fix this. Wazuh's rules cannot look at the original line (`event.original` never matched), and
+Wazuh's default settings do not keep unread lines (`index_unclassified_events` is off). The cause is that
+Wazuh's Apache decoder treats `\` as an escape sign and does not know `\x`. The two decoders in
+[`decoders.py`](decoders.py) read the same line without that. They are made for this lab: they read Apache's
+common line format only, and set fewer fields than Wazuh's own decoder.
 
 ## What Wazuh's rule patterns support
 
@@ -102,6 +108,7 @@ copies in `wazuh_patterns.py`.
 | `\.` `\[` `\x1b` | yes | no: write `[.]`, or the real character |
 | `[[]` | yes | refused when the rule is loaded |
 | `/` anywhere | yes | the rule never matches |
+| `[ -@]` a range from a space | yes | refused: Wazuh writes a space as `_ws_` first |
 | `$`, `{2,5}`, ranges | yes | yes |
 
 Because of the `/` limit, two Wazuh rules are a little wider than Sarab's own: the web

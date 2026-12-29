@@ -1,5 +1,5 @@
 """
-Builds Sarab's ready-made rule packs: its 12 Sigma rules converted for each SIEM with pySigma.
+Builds Sarab's ready-made rule packs: its 14 Sigma rules converted for each SIEM with pySigma.
 The converters need different pySigma versions, so each runs in its own environment:
 
     pip install "pysigma==2.5.0" pysigma-backend-splunk==3.3.0 pysigma-backend-elasticsearch==2.3.0

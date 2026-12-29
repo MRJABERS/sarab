@@ -16,6 +16,7 @@ import tomllib
 from dataclasses import dataclass
 from datetime import date
 from fnmatch import fnmatchcase
+from glob import escape
 
 from . import code  # noqa: F401  (adds the source code checks to BY_ID)
 from .checks import BY_ID
@@ -40,7 +41,8 @@ class Rule:
     def matches(self, finding, file):
         if self.checks and finding.check not in self.checks:
             return False
-        if self.field and not fnmatchcase(finding.field, self.field):
+        if self.field and not fnmatchcase(finding.field, self.field) \
+                and not fnmatchcase(reveal(finding.field), self.field):
             return False
         if self.file and not fnmatchcase(file.replace("\\", "/"), self.file) \
                 and not fnmatchcase(file.replace("\\", "/").rsplit("/", 1)[-1], self.file):
@@ -56,10 +58,13 @@ def load(path):
             data = tomllib.load(f)
     except OSError as e:
         raise AllowError(f"Could not open the allow file {path}: {e}") from e
-    except tomllib.TOMLDecodeError as e:
+    except ValueError as e:                             # not TOML, or not UTF-8
         raise AllowError(f"The allow file {path} is not valid TOML: {e}") from e
     rules = []
-    for n, entry in enumerate(data.get("allow", []), 1):
+    entries = data.get("allow", [])
+    if not isinstance(entries, list):
+        raise AllowError(f"{path}: write each entry under its own [[allow]] line")
+    for n, entry in enumerate(entries, 1):
         where = f"{path}, entry {n}"
         if not isinstance(entry, dict):
             raise AllowError(f"{where}: each entry must be an [[allow]] table")
@@ -68,10 +73,10 @@ def load(path):
             raise AllowError(f"{where}: unknown key {', '.join(sorted(unknown))}. Use: {', '.join(sorted(KEYS))}")
         if not str(entry.get("reason", "")).strip():
             raise AllowError(f"{where}: add a reason, so the next person knows why this is allowed")
-        checks = entry.get("check", ())
-        checks = (checks,) if isinstance(checks, str) else tuple(checks)
+        checks = entry.get("check", [])
+        checks = (checks,) if isinstance(checks, str) else tuple(checks) if isinstance(checks, list) else (checks,)
         for c in checks:
-            if c not in BY_ID:
+            if checks and (not isinstance(c, str) or c not in BY_ID):
                 raise AllowError(f"{where}: there is no check called {c!r}")
         if not (checks or entry.get("text") or entry.get("field") or entry.get("file") or entry.get("where")):
             raise AllowError(f"{where}: say what to allow (check, text, field, file or where)")
@@ -102,7 +107,8 @@ def baseline(results):
                 continue
             seen.add(key)
             lines += ["[[allow]]", f"check = {json.dumps(f.check)}",
-                      f"field = {json.dumps(f.field, ensure_ascii=False)}",
+                      # a [0] in a name must not be read as a pattern
+                      f"field = {json.dumps(escape(reveal(f.field)), ensure_ascii=False)}",
                       f"text = {json.dumps(reveal(f.text), ensure_ascii=False)}",
                       f"reason = {json.dumps(f'Already there on {today}: check it, then say why it is safe')}", ""]
     return "\n".join(lines)

@@ -11,3 +11,4 @@ dist/
 *.jsonl
 lab/wazuh/files/
 lab/elastic/files/
+.coverage

@@ -1,0 +1,18 @@
+metadata:
+  title: Swapped Names In A Copy That Deletes
+  author: MRJABERS
+  description: Detects a robocopy that deletes files (/MIR, /PURGE, /MOV, /MOVE) between
+    two Arabic or Hebrew names side by side. They are drawn right to left, so source
+    and destination look swapped. Ordinary copies do not match.
+status: experimental
+level: low
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: ".*[rR][oO][bB][oO][cC][oO][pP][yY]([.][eE][xX][eE])?\"\
+      ?[ \t]+(\"[^\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\"A-Za-z]*\"|[^ \t\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\
+      \ \t\"A-Za-z]*)[ \t]+\"?[^ \t\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ].*[ \t].([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)([\
+      \ \t].*)?"

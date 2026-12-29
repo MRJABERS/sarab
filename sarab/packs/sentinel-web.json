@@ -17,7 +17,7 @@
    "title": "Hidden Character In User Agent",
    "id": "6cc6abd1-d1a9-4dc7-bf79-162ba8e64630",
    "level": "high",
-   "query": "imWebSession\n| where HttpUserAgent matches regex \"[­​-‍⁠﻿؜‎‏‪-‮⁦-⁩]\""
+   "query": "imWebSession\n| where HttpUserAgent matches regex \"[­​-‍⁠﻿؜‎‏‪-‮⁦-⁩]|\\\\\\\\x([eE]2\\\\\\\\x80\\\\\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\\\\\x81\\\\\\\\x[aA][06-9]|[cC]2\\\\\\\\x[aA][dD]|[dD]8\\\\\\\\x9[cC]|[eE][fF]\\\\\\\\x[bB][bB]\\\\\\\\x[bB][fF])\""
   }
  ]
 }

@@ -116,9 +116,9 @@ class SuggestedRuleTests(unittest.TestCase):
         self.assertEqual([(e["Image"][-5:], names) for e, names in false_alarms(self.rules)],
                          [("\u200f.exe", ["Text Direction Character In Program Name"])])
 
-    def test_every_trick_has_a_rule_or_a_reason(self):
+    def test_every_trick_has_a_rule(self):
         for t in TRICKS:
-            self.assertTrue(bool(t.fix) != bool(t.no_rule), t.id)
+            self.assertTrue((RULES / t.fix).is_file(), t.id)
 
     def test_rule_ids_are_unique(self):
         self.assertEqual(len({r.id for r in self.rules}), len(self.rules))

@@ -17,7 +17,7 @@ logsource:
 detection:
     selection:
         # U+00AD, U+200B to U+200D, U+2060, U+FEFF
-        CommandLine|re: "[A-Za-z][\u00ad\u200b-\u200d\u2060\ufeff]+[A-Za-z]"
+        CommandLine|re: "[A-Za-z0-9][\u00ad\u200b-\u200d\u2060\ufeff]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\"-])[\u00ad\u200b-\u200d\u2060\ufeff]+[A-Za-z0-9]"
     condition: selection
 falsepositives:
     - Text copied from web pages

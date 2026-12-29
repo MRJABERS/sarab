@@ -1,0 +1,22 @@
+title: Swapped Names In A Copy That Deletes
+id: beebf8e3-303e-400f-8ab4-56fa71e04ff8
+status: experimental
+description: Detects a robocopy that deletes files (/MIR, /PURGE, /MOV, /MOVE) between two Arabic or Hebrew names side by side. They are drawn right to left, so source and destination look swapped. Ordinary copies do not match.
+references:
+    - https://www.unicode.org/reports/tr9/
+author: MRJABERS
+date: 2026-12-29
+tags:
+    - attack.t1036
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # robocopy's first two values, source and destination, both right-to-left with no Latin letter
+        # between them. A drive letter or a Latin folder name keeps the order on screen, so those stay quiet.
+        CommandLine|re: "[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\"?\\s+(\"[^\"A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc][^\"A-Za-z]*\"|[^\\s\"A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc][^\\s\"A-Za-z]*)\\s+\"?[^\\s\"A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$)"
+    condition: selection
+falsepositives:
+    - An honest mirror between two folders with Arabic names, given without a drive or path
+level: low

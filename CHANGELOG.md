@@ -2,6 +2,38 @@
 
 ## 0.4.0 (29 December 2026)
 
+**Catches more**
+
+- Two new rules (14 in all), for lookalike letters and for swapped Arabic names in a copy that deletes. With them
+  Sarab's rules catch 15 of 15 tricks in Elastic, and in Wazuh with the lab's new Apache decoder. It was 13 and 12.
+- Tested on 4,535 variants of the tricks (`tools/variants.py`) instead of one example each. The first run missed
+  280 with the rules and 2,380 of 18,140 log forms with the scanner. Fixed: hidden characters before a file
+  ending or in front of a name, marks next to digits, port numbers in quotes, swapped names in quotes.
+- The scanner reads more coded text: Apache and nginx `\xe2\x80\x8c`, `&#x202E;`, text coded twice (`%25E2`), and
+  Linux audit commands split into `a0= a1= a2=`.
+
+**Fewer false alarms, and faster**
+
+- Tested on about 2 million records from two public collections of real logs. The first run raised 147 false alarms, because
+  Windows writes invisible direction marks in its own dates, and because of odd line ends in scripts. Fixed.
+- Scanning is about 4 times faster on Windows event logs saved as JSON (2 to 8 MB a second for one process on a
+  laptop): text with only English letters skips the checks that need a special character.
+
+**Harder to stop or fool**
+
+- One zero byte in a web log no longer makes Sarab call the whole log binary.
+- Repeated JSON names, extra CSV columns and very deep JSON are checked instead of being dropped.
+- A damaged `.evtx`, `.gz`, JSON or CSV file keeps everything found in its good part, and says what was damaged.
+  One failing file no longer stops the others.
+- `sarab watch` keeps going when the network fails, and reads the last lines written before a log is rotated.
+  Slack commands such as `<!channel>` in log text are made harmless.
+- `--baseline` entries for list fields such as `args[0]` now match, and strange field names no longer break the file.
+- Folder scans find `syslog`, `access_log`, `app.log-20261229` and similar names. `sarab code` reads UTF-16 files,
+  says how many files it skipped, and its line numbers match an editor's.
+- File names are cleaned before they are printed, so a name cannot control the terminal.
+
+**New**
+
 - `sarab scan` takes folders, wildcards and gzip-compressed or rotated logs (`app.log.2.gz`), and scans
   several files at once (`--jobs`). A final line totals all files.
 - Settings files (`--config`): default options for `scan` and `code`, and a team's own regular-expression

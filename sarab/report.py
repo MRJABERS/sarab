@@ -38,7 +38,7 @@ def _rules(rules):
 def _section(r):
     t = r.trick
     good = "good" if r.verdict == "still caught" else "bad"
-    fix = _rules(r.ours) if t.fix else html.escape(t.no_rule)
+    fix = _rules(r.ours)
     found = ", ".join(html.escape(BY_ID[i].title) for i in r.found) or "nothing"
     chars = ", ".join(html.escape(c) for c in specials(t.show)) or "none"
     return f"""<section><h2>{html.escape(t.name)}</h2><p>{html.escape(t.how)}</p>

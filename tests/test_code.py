@@ -56,7 +56,7 @@ class CodeCheckTests(unittest.TestCase):
             self.assertIn(c.id, ADVICE)
 
     def test_sarab_itself_is_clean(self):
-        results, read = code.scan_code([ROOT / "sarab" / "__main__.py", ROOT / "sarab" / "checks.py",
+        results, read, _ = code.scan_code([ROOT / "sarab" / "__main__.py", ROOT / "sarab" / "checks.py",
                                         ROOT / "sarab" / "code.py", Path(__file__)])
         self.assertEqual(read, 4)
         self.assertEqual(results, [])
@@ -83,7 +83,7 @@ class FolderTests(unittest.TestCase):
         return code_, out.getvalue()
 
     def test_folder_scan(self):
-        results, read = code.scan_code([self.root])
+        results, read, _ = code.scan_code([self.root])
         self.assertEqual(read, 2)
         self.assertEqual([Path(name).name for name, _ in results], ["a.py"])
 

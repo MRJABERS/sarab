@@ -16,7 +16,7 @@ logsource:
 detection:
     selection:
         # U+0660 to U+0669 and U+06F0 to U+06F9
-        CommandLine|re: "[A-Za-z][\u0660-\u0669\u06f0-\u06f9]+[A-Za-z]"
+        CommandLine|re: "[A-Za-z][\u0660-\u0669\u06f0-\u06f9]+[A-Za-z0-9]|[0-9][\u0660-\u0669\u06f0-\u06f9]+[A-Za-z]"
     condition: selection
 falsepositives:
     - Mixed Arabic and English file names without spaces

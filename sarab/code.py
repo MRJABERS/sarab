@@ -9,6 +9,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .checks import BY_ID, RTL, Check
+from .readers import NOT_LOGS
 from .scan import Finding, Report
 
 LATIN = "A-Za-z"
@@ -87,58 +88,60 @@ def _walk(paths):
 
 
 def read_text(path):
-    """The file as text, or None for binary, empty or too big files."""
+    """The file as text, or None for binary or too big files."""
     try:
         if path.stat().st_size > MAX_BYTES:
             return None
         data = path.read_bytes()
     except OSError:
         return None
-    if not data or b"\x00" in data[:8192]:
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        text = data.decode("utf-16", "replace")
+    elif data.startswith(NOT_LOGS) or data.count(0) > len(data) * 0.02:
         return None
-    text = data.decode("utf-8", "replace")
+    else:                                               # one stray zero byte does not make code binary
+        text = data.decode("utf-8", "replace")
     return text[1:] if text.startswith("\ufeff") else text      # a BOM at the start is normal
 
 
-def check_file(text, limit=2000):
+def check_file(text, limit=2000, allow=None):
+    """allow(finding) gives a reason to leave a finding out, or None."""
     report = Report(records=1)
-    for number, line in enumerate(text.splitlines(), 1):
+    # Only \n, \r\n and \r end a line, as in an editor. splitlines() also ends it at rarer characters,
+    # which would make every line number after them wrong.
+    for number, line in enumerate(text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         for c in CODE_CHECKS:
             m = c.find(line)
             if not m:
                 continue
             a, b = max(0, m.start() - CONTEXT), min(len(line), m.end() + CONTEXT)
             around = ("…" if a else "") + line[a:b] + ("…" if b < len(line) else "")
+            finding = Finding(c.id, c.severity, f"line {number}", f"column {m.start() + 1}", around, False)
+            why = allow(finding) if allow else None
+            if why is not None:
+                report.allowed_count += 1
+                if len(report.allowed) < limit:
+                    report.allowed.append((finding, why))
+                continue
             report.counts[c.severity] += 1
             report.checks[c.id] += 1
             if len(report.findings) < limit:
-                report.findings.append(Finding(c.id, c.severity, f"line {number}", f"column {m.start() + 1}",
-                                               around, False))
+                report.findings.append(finding)
     return report
 
 
 def scan_code(paths, limit=2000, allow=None, exclude=()):
-    """[(file name, Report)] for every text file that has findings, and how many files were read."""
-    results, read = [], 0
+    """[(file name, Report)] for every text file that has findings, how many files were read, and the
+    names of files that were skipped because they are binary or too big."""
+    results, read, skipped = [], 0, []
     for path in files(paths, exclude):
         text = read_text(path)
         if text is None:
+            skipped.append(path.as_posix())
             continue
         read += 1
         name = path.as_posix()
-        report = check_file(text, limit)
-        if allow:
-            kept = Report(records=1)
-            for f in report.findings:
-                why = allow(f, name)
-                if why is None:
-                    kept.findings.append(f)
-                    kept.counts[f.severity] += 1
-                    kept.checks[f.check] += 1
-                else:
-                    kept.allowed_count += 1
-                    kept.allowed.append((f, why))
-            report = kept
+        report = check_file(text, limit, (lambda f, name=name: allow(f, name)) if allow else None)
         if report.findings or report.allowed:
             results.append((name, report))
-    return results, read
+    return results, read, skipped

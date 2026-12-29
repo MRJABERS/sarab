@@ -214,7 +214,7 @@ Dependabot proposes updates for the packages and actions every week.
 
 ## Use the rules in your SIEM
 
-Sarab's 12 Sigma rules come ready-made for the main SIEMs, so you do not need a converter:
+Sarab's 14 Sigma rules come ready-made for the main SIEMs, so you do not need a converter:
 
 ```
 sarab rules                       lists the packs
@@ -224,12 +224,12 @@ sarab rules --to defender --out rules/   one file per rule
 
 | Pack | For | Rules |
 |---|---|---|
-| `splunk` | Splunk SPL: Sysmon fields, web rules on CIM fields | 12 of 12 |
-| `elastic-eql` | Elastic Security EQL, ECS fields | 12 of 12 |
-| `elastic-lucene` | Kibana search, ECS fields | 12 of 12 |
-| `defender` | Microsoft Defender XDR and Sentinel KQL (DeviceProcessEvents) | 10 of 12 |
+| `splunk` | Splunk SPL: Sysmon fields, web rules on CIM fields | 14 of 14 |
+| `elastic-eql` | Elastic Security EQL, ECS fields | 14 of 14 |
+| `elastic-lucene` | Kibana search, ECS fields | 14 of 14 |
+| `defender` | Microsoft Defender XDR and Sentinel KQL (DeviceProcessEvents) | 12 of 14 |
 | `sentinel-web` | Microsoft Sentinel KQL on web logs (ASIM) | the 2 web rules |
-| `qradar` | IBM QRadar AQL | 11 of 12 |
+| `qradar` | IBM QRadar AQL | 13 of 14 |
 
 Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. QRadar's converter
 refused the coded web address rule. Every pack is tested with Python's regex against Sarab's tricks and normal
@@ -263,7 +263,7 @@ written plainly.
 
 So 7 of the 15 tricks hid an attack completely. Sarab's scanner notices all 15.
 
-The 12 Sigma rules in [`sarab/rules`](sarab/rules) cover 13 of them. They are experimental: test them on your
+The 14 Sigma rules in [`sarab/rules`](sarab/rules) cover all 15. They are experimental: test them on your
 own logs first.
 
 ## Does a real SIEM catch them?
@@ -275,8 +275,9 @@ Tested in two SIEMs on 28 and 29 December 2026. The [Wazuh lab](lab/wazuh) and t
 |---|---|---|
 | The SIEM's own rules, plain attacks | caught 4 of 15 | caught 4 of 15 |
 | The same attacks with Sarab's tricks | **all 4 hidden** | **3 of 4 hidden** |
-| With Sarab's 12 rules added | caught **12 of 15** tricks | caught **13 of 15** tricks |
-| False alarms on 50 normal events | own rules 2, Sarab's 1 | own rules 1, Sarab's 1 |
+| With Sarab's 14 rules added | caught **15 of 15** tricks (one needs Sarab's log decoder) | caught **15 of 15** tricks |
+| Other variants of the tricks | caught **300 of 300** | caught **4,535 of 4,535** |
+| False alarms on normal events | own rules 2 of 50, Sarab's 1 of 51 | own rules 1 of 50, Sarab's 1 of 51 |
 
 Wazuh was tested with its own rules (636) and log readers for Sysmon, auditd and Apache. Elastic was
 tested with its 786 EQL rules for Windows, Linux and all systems, and Sarab's rules converted with
@@ -284,22 +285,44 @@ pySigma. Elastic has its own rule for the reversed-name character, so that one t
 
 The lab also found that Wazuh cannot read an Apache log line when the visitor's browser name contains a
 character Apache writes as `\xhh`: a hidden character, an accented letter, Arabic text or a tab. The line
-is left unclassified, so a SQL injection in it is missed. Normal Arabic visitors can cause this too.
-Elastic reads those lines, but keeps the hidden character as the text `\xe2\x80\x8c`, so a rule
-looking for the character itself does not find it.
+is left unclassified, so a SQL injection in it is missed. Normal Arabic visitors can cause this too. The lab
+has a small [decoder](lab/wazuh/decoders.py) that reads these lines.
+Elastic reads those lines, but keeps the hidden character as the text `\xe2\x80\x8c`, so Sarab's rule looks
+for that text too.
 
 ## How well was it checked?
 
+One example of each trick proves little: Sarab once passed all 15 and still missed 280 of 4,535 variants. So:
+
+- **4,535 variants of the 15 tricks** (other tools, characters, positions, file endings), each in 4 log forms:
+  the rules catch all of them, and the scanner notices all 18,140.
+- **1,746 made-up harmless events** in 11 languages, in the same 4 forms: no false alarms from either.
+- **2,103,546 real records** (5.4 GB) from two public collections recorded in attack labs,
+  [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) and
+  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms. The first run had 147, and
+  they were fixed, so this is not a blind test. Another 20 files could not be read, because antivirus blocked them.
+- **Damaged and hostile input:** random text, broken files, cut-off archives and lines made to be slow, on
+  every test run. This found real mistakes, now fixed: one zero byte used to hide a whole log.
+
+You can repeat it: `python tools/variants.py`, and `python -m unittest tests.test_robust`.
+
+Smaller checks from earlier versions:
+
 - On 321 records from Sigma's real Windows event files, Sarab found the three files that use a reversed name
   and raised no false alarms.
-- On 50 made-up normal events in Arabic, Persian, Russian, Greek and other languages, the scanner raised 2
-  false alarms and the 12 rules raised 1.
+- On 51 harder normal events, chosen because they look close to a trick, the scanner raises 2 false alarms and
+  the rules raise 1.
 - The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
 ## Limits
 
 - "Nothing suspicious found" does not mean a log is safe. Sarab only looks for misleading text.
-- The tricks, normal events and checks were written by the same person. Real false alarm rates will differ.
+- Catching every variant here does not mean catching everything. The tricks, variants, normal events and checks
+  were written by the same person, so a trick nobody here thought of can still get through. If you find one,
+  please open an issue.
+- The real logs above are mostly in English, so they say little about false alarms on real Arabic logs.
+- The swapped folders rule only looks at `robocopy` with an option that deletes. An ordinary copy between two
+  Arabic folders looks the same on screen but is normal, so only the scanner mentions it, as low.
 - It has been tested in Wazuh 5.0.0 and Elastic 9.6.0 only, with made-up events sent through Wazuh's
   rule tester and loaded straight into Elasticsearch, not through real agents. Other SIEMs may clean or
   draw text differently.

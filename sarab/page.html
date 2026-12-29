@@ -74,6 +74,7 @@ function draw() {
   if (!data) return;
   status.textContent = data.total ? fill(t("some"), {n: data.total, r: data.records}) +
     (data.total > data.findings.length ? fill(t("cut"), {s: data.findings.length}) : "") : fill(t("none"), {r: data.records});
+  if (data.problem) { status.textContent += " " + data.problem; status.className = "error"; }
   for (const s of ["all", "high", "medium", "low"]) {
     const n = s === "all" ? data.total : data.counts[s] || 0;
     if (!n) continue;

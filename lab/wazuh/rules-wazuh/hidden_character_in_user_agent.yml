@@ -11,4 +11,4 @@ enabled: true
 detection:
   condition: selection
   selection:
-    user_agent.original|re: ".*[­​-‍⁠\uFEFF؜‎‏‪-‮⁦-⁩].*"
+    user_agent.original|re: ".*[­​-‍⁠\uFEFF؜‎‏‪-‮⁦-⁩].*|.*(.x[eE]2.x80.x(8[b-fB-F]|[aA][a-eA-E])|.x[eE]2.x81.x[aA][06-9]|.x[cC]2.x[aA][dD]|.x[dD]8.x9[cC]|.x[eE][fF].x[bB][bB].x[bB][fF]).*"

@@ -12,8 +12,8 @@ logsource:
     category: webserver
 detection:
     selection:
-        # Zero-width and direction characters
-        cs-user-agent|re: "[\u00ad\u200b-\u200d\u2060\ufeff\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
+        # Zero-width and direction characters, or their bytes as Apache and nginx write them: \xe2\x80\x8c
+        cs-user-agent|re: "[\u00ad\u200b-\u200d\u2060\ufeff\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]|\\\\x([eE]2\\\\x80\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\x81\\\\x[aA][06-9]|[cC]2\\\\x[aA][dD]|[dD]8\\\\x9[cC]|[eE][fF]\\\\x[bB][bB]\\\\x[bB][fF])"
     condition: selection
 falsepositives:
     - Broken or unusual clients

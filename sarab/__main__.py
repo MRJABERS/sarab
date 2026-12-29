@@ -1,6 +1,7 @@
 """The commands: sarab scan, sarab web, sarab test, sarab export, sarab rules."""
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 
 from . import __version__, allow, batch, code, config, output, packs
 from .checks import SEVERITIES
+from .display import reveal
 from .engine_check import check
 from .matcher import load_rules
 from .measure import false_alarms, measure, scanner_alarms
@@ -36,17 +38,19 @@ def cmd_scan(a):
     jobs = a.jobs if a.jobs else batch.default_jobs()
     custom = (a.settings.checks, a.settings.advice) if a.settings and a.settings.checks else None
     for name, report, error in batch.scan_files(names, a.encoding, a.limit, rules, jobs, custom):
+        shown = reveal(name)                            # a file name can hold tricks too
         if error:
-            print(f"{name}: {error}", file=sys.stderr)
+            print(f"{shown}: {error}", file=sys.stderr)
             status = 2
-            continue
+            if report is None:
+                continue
         results.append((name, report))
         if form == "text":
             text += [describe(f) + "\n" for f in report.findings]
             counts = (", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s])
                       or "nothing suspicious")
             allowed = f" ({report.allowed_count} more allowed by {a.allow})" if report.allowed_count else ""
-            text.append(f"{name}: {report.records} records checked, {counts}{allowed}")
+            text.append(f"{shown}: {report.records} records checked, {counts}{allowed}")
             if report.total > len(report.findings):
                 text.append(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
     if form == "text" and len(results) > 1:
@@ -122,14 +126,15 @@ def cmd_code(a):
         print(f"Not found: {', '.join(missing)}", file=sys.stderr)
         return 2
     allowed = (lambda f, name: allow.reason(rules, f, name)) if rules else None
-    results, read = code.scan_code(a.paths, exclude=a.exclude, allow=allowed)
+    results, read, skipped = code.scan_code(a.paths, exclude=a.exclude, allow=allowed)
     if a.format == "text":
-        lines = [f"{name}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
+        lines = [f"{reveal(name)}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
                  + describe(f).split("\n", 2)[2] + "\n" for name, r in results for f in r.findings]
         total = sum(r.counts[s] for _, r in results for s in SEVERITIES)
         allowed = sum(r.allowed_count for _, r in results)
         lines.append(f"{read} files checked, {total or 'nothing suspicious'} found"
-                     + (f" ({allowed} more allowed by {a.allow})" if allowed else ""))
+                     + (f" ({allowed} more allowed by {a.allow})" if allowed else "")
+                     + (f"; {len(skipped)} binary or very big files skipped" if skipped else ""))
         result = "\n".join(lines) + "\n"
     elif a.format == "sarif":
         result = output.sarif(results, code.CODE_CHECKS)
@@ -219,6 +224,21 @@ def cmd_rules(a):
 
 
 def main(argv=None):
+    """Runs one command. Problems outside Sarab, such as a full disk, give a message and exit code 2."""
+    try:
+        return _main(argv)
+    except BrokenPipeError:                             # the reader of a pipe stopped, as in: sarab scan x | head
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        return 0
+    except KeyboardInterrupt:
+        print("Stopped.", file=sys.stderr)
+        return 130
+    except OSError as e:
+        print(f"sarab: {e}", file=sys.stderr)
+        return 2
+
+
+def _main(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")      # Arabic in the Windows console

@@ -3,6 +3,7 @@ sarab watch: follows a growing log, like tail -f, and reports each finding as so
 Findings can also go to a SIEM as CEF over syslog, or to a chat webhook (Slack, Teams and similar).
 Handles log rotation: when the file is replaced or shrinks, it starts again from the top.
 """
+import http.client
 import io
 import json
 import os
@@ -60,7 +61,10 @@ class Syslog:
         priority = 8 + {"high": 2, "medium": 4, "low": 5}[severity]          # facility user, critical/warning/notice
         stamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         message = f"<{priority}>1 {stamp} {self.host} sarab - - - {line}"
-        self.sock.sendto(message.encode("utf-8")[:65000], self.target)
+        try:
+            self.sock.sendto(message.encode("utf-8", "replace")[:65000], self.target)
+        except OSError as e:                            # the network is down for a moment: keep watching
+            print(f"The syslog server could not be reached: {e}", file=sys.stderr)
 
 
 class Webhook:
@@ -84,12 +88,14 @@ class Webhook:
         self.held = 0
         text = (f"Sarab {c.severity.upper()}: {c.title} in {reveal(name)}, {reveal(finding.where)}, "
                 f"{reveal(finding.field)}: {reveal(finding.text)[:300]}{more}")
+        # Slack reads <!channel> as a command and tells everyone, so text from a log must not contain it.
+        text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         # The address was checked to be http or https in __init__.
         request = urllib.request.Request(self.url, json.dumps({"text": text}).encode(),  # noqa: S310
                                          {"Content-Type": "application/json"})
         try:
             urllib.request.urlopen(request, timeout=5).close()  # noqa: S310
-        except OSError as e:
+        except (OSError, http.client.HTTPException, ValueError) as e:
             print(f"The webhook did not answer: {e}", file=sys.stderr)
 
 
@@ -101,9 +107,10 @@ class Follower:
         self._open(from_start)
 
     def _open(self, from_start):
+        new = open(self.path, "rb")                     # if this fails, the old file stays in use
         if self.file:
             self.file.close()
-        self.file = open(self.path, "rb")
+        self.file = new
         stat = os.fstat(self.file.fileno())
         self.id = (stat.st_dev, stat.st_ino)
         if not from_start:
@@ -118,10 +125,19 @@ class Follower:
 
     def lines(self):
         if self._rotated():
-            self._open(from_start=True)
+            yield from self._added(last=True)           # lines written just before the file was replaced
+            try:
+                self._open(from_start=True)
+            except OSError:
+                return                                  # not there yet, or not readable: try again next time
             self.partial, self.number = b"", 0
+        yield from self._added()
+
+    def _added(self, last=False):
         data = self.partial + self.file.read()
         *complete, self.partial = data.split(b"\n")
+        if last:                                        # the old file will not grow, so its last line is complete
+            complete, self.partial = [*complete, self.partial], b""
         if len(self.partial) > MAX_LINE:
             complete.append(self.partial)
             self.partial = b""
@@ -143,6 +159,11 @@ def check_line(name, number, line, encoding=None):
 
 def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None):
     """Calls emit(finding) for every finding in lines added to path, until stop() is true."""
+    with open(path, "rb") as f:
+        start = f.read(2)
+    wide = (encoding or "").lower()
+    if start in (b"\xff\xfe", b"\xfe\xff") or wide.startswith(("utf-16", "utf16", "utf-32", "utf32")):
+        raise OSError("watch cannot follow UTF-16 logs, because their lines end differently. Use sarab scan.")
     follower = Follower(path, from_start)
     try:
         while not stop():

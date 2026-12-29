@@ -117,7 +117,7 @@ class CommandTests(unittest.TestCase):
         code, out = self.run_sarab("rules")
         self.assertEqual(code, 0)
         self.assertIn("splunk", out)
-        self.assertIn("12 of 12", out)
+        self.assertIn("14 of 14", out)
 
     def test_prints_a_pack_with_titles(self):
         code, out = self.run_sarab("rules", "--to", "defender")
@@ -131,7 +131,7 @@ class CommandTests(unittest.TestCase):
             code, _ = self.run_sarab("rules", "--to", "qradar", "--out", folder)
             files = sorted(p.name for p in Path(folder).iterdir())
         self.assertEqual(code, 0)
-        self.assertEqual(len(files), 11)
+        self.assertEqual(len(files), 13)
         self.assertTrue(all(f.endswith(".aql") for f in files))
 
     def test_unknown_pack(self):

@@ -1,5 +1,5 @@
 """
-Loads Sarab's 12 rules into the lab's Wazuh, translated to Wazuh's field names, and
+Loads Sarab's 14 rules and its Apache decoder into the lab's Wazuh, translated to Wazuh's field names, and
 reports whether Wazuh then catches each trick. Run: python load_rules.py
 
 Wazuh renames log fields when it reads them (CommandLine becomes process.command_line),
@@ -7,6 +7,7 @@ so the same rule needs Wazuh's names. The detection patterns are Sarab's own, un
 """
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from api import Api
+from decoders import APACHE, MESSAGE
 from raw import raw
 from sarab.normal import NORMAL
 from sarab.tricks import TRICKS
@@ -66,6 +68,29 @@ def ensure_integration(api):
     return answer["message"]
 
 
+def load_decoders(api):
+    """Puts Sarab's two decoders in the draft space and makes the first one the place every line starts."""
+    query = {"query": {"bool": {"must": [{"term": {"space.name": "draft"}}]}}}
+    policy = api("POST", "/wazuh-threatintel-policies/_search", query)[1]["hits"]["hits"][0]["_source"]["document"]
+    if policy.get("root_decoder"):                      # a decoder in use cannot be deleted
+        api("PUT", "/_plugins/_content_manager/policy/draft", {"resource": {**policy, "root_decoder": None}})
+    for old in api("POST", "/wazuh-threatintel-decoders/_search?size=50", query)[1]["hits"]["hits"]:
+        document = old["_source"]["document"]
+        if document["name"].startswith("decoder/sarab-"):
+            api("DELETE", f"/_plugins/_content_manager/decoders/{document['id']}")
+    ids = []
+    for decoder in (MESSAGE, APACHE):
+        status, answer = api("POST", "/_plugins/_content_manager/decoders",
+                             {"integration": INTEGRATION_ID, "resource": decoder})
+        if status not in (200, 201):
+            sys.exit(f"{decoder['name']}: {answer}")
+        ids.append(answer["message"])
+    status, answer = api("PUT", "/_plugins/_content_manager/policy/draft",
+                         {"resource": {**policy, "root_decoder": ids[0]}})
+    if status not in (200, 201):
+        sys.exit(f"the decoder could not be made the first one: {answer}")
+
+
 def draft_rules(api):
     query = {"query": {"bool": {"must": [{"term": {"space.name": "draft"}},
                                          {"term": {"document.logsource.product": INTEGRATION}}]}}}
@@ -73,7 +98,7 @@ def draft_rules(api):
     return [h["_source"]["document"]["id"] for h in hits]
 
 
-def promote(api, rule_ids):
+def promote(api):
     """Copies every change waiting in the draft space to the test space, as Wazuh previews it."""
     for _attempt in range(5):                            # the preview can lag a moment behind a change
         changes = api("GET", "/_plugins/_content_manager/promote?space=draft")[1]["changes"]
@@ -92,21 +117,48 @@ def rules_in_test(api):
     return answer.get("hits", {}).get("total", {}).get("value", 0)
 
 
+def ask(api, path, body):
+    """The answer from Wazuh's log test. A busy Wazuh sometimes refuses; that must not count as a miss."""
+    for wait in (0, 1, 3, 10, 20):
+        time.sleep(wait)
+        status, answer = api("POST", f"/_plugins/_content_manager/logtest/{path}", body)
+        message = answer.get("message")
+        if status == 200 and isinstance(message, dict) and (path == "detection" or message.get("output")):
+            return message
+    sys.exit(f"Wazuh did not answer: {status} {answer}")
+
+
 def tested(api, event):
-    """Wazuh's standard readers turn the line into fields; then only Sarab's rules are checked.
-    The test space holds rules but no readers, so it cannot read raw lines by itself."""
+    """(who read the line, rules that fired). Wazuh's standard decoders turn the line into fields. If they
+    cannot, Sarab's Apache decoder tries. Then only Sarab's rules are checked."""
     location, line = raw(event)
-    status, answer = api("POST", "/_plugins/_content_manager/logtest/normalization",
-                         {"space": "standard", "queue": 1, "location": location, "event": line})
-    output = answer.get("message", answer).get("output", {})
-    parsed = output.get("wazuh", {}).get("integration", {}).get("category") not in (None, "unclassified")
-    status, answer = api("POST", "/_plugins/_content_manager/logtest/detection",
-                         {"space": "test", "integration": INTEGRATION_ID, "input": output})
-    if status != 200:
-        sys.exit(f"detection failed: {answer}")
-    detection = answer.get("message", answer)
+    for space in ("standard", "test"):
+        reader = "Wazuh" if space == "standard" else "Sarab"
+        output = ask(api, "normalization", {"space": space, "queue": 1, "location": location, "event": line})["output"]
+        if space == "standard" and output.get("wazuh", {}).get("integration", {}).get("category") \
+                not in (None, "unclassified"):
+            break
+    if not any(name in output for name in ("process", "url", "file")):
+        reader = "nobody"
+    detection = ask(api, "detection", {"space": "test", "integration": INTEGRATION_ID, "input": output})
     titles = sorted(m["rule"]["title"] for m in detection.get("matches", []))
-    return parsed, titles
+    return reader, titles
+
+
+def variants(api, each=20):
+    """A spread of the thousands of variants in tools/variants.py: about 20 of every trick."""
+    sys.path.insert(0, str(HERE.parent.parent / "tools"))
+    from variants import VARIANTS
+    jobs = []
+    for trick in TRICKS:
+        events = list(VARIANTS[trick.id]())
+        jobs += [(trick.id, e) for e in events[::max(1, len(events) // each)][:each]]
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda job: tested(api, job[1])[1], jobs))
+    missed = [(name, raw(e)[1][-90:]) for (name, e), titles in zip(jobs, results, strict=True) if not titles]
+    print(f"Variants: caught {len(jobs) - len(missed)} of {len(jobs)}.")
+    for name, line in missed[:20]:
+        print(f"    missed {name}: {ascii(line)}")
 
 
 def main():
@@ -114,18 +166,23 @@ def main():
     api = Api()
     INTEGRATION_ID = ensure_integration(api)
     if "--reload" in sys.argv or not rules_in_test(api):
-        promote(api, load(api))
+        load(api)
+        load_decoders(api)
+        promote(api)
     caught = 0
-    for trick in TRICKS:
-        parsed, titles = tested(api, trick.tricked)
+    with ThreadPoolExecutor(4) as pool:
+        tricked = list(pool.map(lambda t: tested(api, t.tricked), TRICKS))
+        untouched = list(pool.map(lambda t: tested(api, t.plain)[1], TRICKS))
+        normal = list(pool.map(lambda e: tested(api, e)[1], NORMAL))
+    for trick, (reader, titles), plain in zip(TRICKS, tricked, untouched, strict=True):
         got = bool(titles)
         caught += got
-        note = "" if parsed else "   (Wazuh could not read the line, so no rule can see it)"
-        _, plain = tested(api, trick.plain)
+        note = "" if reader == "Wazuh" else f"   (read by: {reader})"
         print(f"{'CAUGHT ' if got else 'missed '} {trick.id:18} {titles}{note}"
               + (f"   plain version also fires: {plain}" if plain else ""))
     print(f"\nSarab's rules, inside Wazuh, caught {caught} of {len(TRICKS)} tricks.")
-    alarms = [(e, t) for e in NORMAL for t in [tested(api, e)[1]] if t]
+    variants(api)
+    alarms = [(e, t) for e, t in zip(NORMAL, normal, strict=True) if t]
     print(f"They fired on {len(alarms)} of {len(NORMAL)} normal events.")
     for event, titles in alarms:
         print("   ", ascii(event.get("Image") or event.get("c-uri") or event.get("cs-uri-query"))[-50:], titles)

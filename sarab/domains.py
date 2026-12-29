@@ -12,28 +12,13 @@ because they use letters that do not imitate Latin ones.
 """
 import re
 import unicodedata
-from dataclasses import dataclass
 
-from .checks import LOOKALIKE, PROGRAM
+from .checks import LOOKALIKE, PROGRAM, Span
 
 # A host name: up to 10 labels of up to 63 characters, with a top-level part. Limits keep it fast.
 _HOST = re.compile(r"(?<![\w.-])(?:[\w-]{1,63}\.){1,10}[A-Za-z\u00c0-\uffff][\w-]{1,62}(?![\w-])")
 _LOOKS_LATIN = set(LOOKALIKE)
 _PROGRAM = re.compile(PROGRAM + "$", re.I)
-
-
-@dataclass(frozen=True)
-class Span:
-    """Behaves like a regex match for the scanner, with what the name really reads as."""
-    a: int
-    b: int
-    note: str
-
-    def start(self):
-        return self.a
-
-    def end(self):
-        return self.b
 
 
 def _script(ch):
@@ -73,10 +58,11 @@ def find(text):
         host = m.group()
         punycode = "xn--" in host.lower()
         # Written in real letters, a name only counts as a web address after :// or as the whole field,
-        # so a file such as p\u043ewershell.exe is left to the lookalike-letters check.
-        program = _PROGRAM.search(host) and not host.lower().endswith(".com")    # .com is a web address here
-        if not punycode and (program or not (text[max(0, m.start() - 3):m.start()] == "://"
-                                                           or text.strip() == host)):
+        # so a file such as p\u043ewershell.exe is left to the lookalike-letters check. Some endings are
+        # both (.com, .sh, .pl): after :// it is always an address.
+        address = text[max(0, m.start() - 3):m.start()] == "://"
+        program = _PROGRAM.search(host) and not host.lower().endswith(".com")
+        if not punycode and not address and (program or text.strip() != host):
             continue
         labels = [_decode(label) for label in host.split(".")]
         if None in labels:

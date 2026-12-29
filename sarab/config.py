@@ -106,7 +106,7 @@ def load(path):
             data = tomllib.load(f)
     except OSError as e:
         raise ConfigError(f"Could not open the settings file {path}: {e}") from e
-    except tomllib.TOMLDecodeError as e:
+    except ValueError as e:                             # not TOML, or not UTF-8
         raise ConfigError(f"The settings file {path} is not valid TOML: {e}") from e
     unknown = set(data) - set(OPTIONS) - {"check"}
     if unknown:
@@ -122,9 +122,14 @@ def load(path):
                 raise ConfigError(f"{path}, [{command}]: unknown option {key}. Use: {', '.join(allowed)}")
             if not isinstance(value, allowed[key]) or isinstance(value, bool):
                 raise ConfigError(f"{path}, [{command}]: {key} must be {allowed[key].__name__}")
+            if isinstance(value, list) and not all(isinstance(v, str) for v in value):
+                raise ConfigError(f"{path}, [{command}]: {key} must be a list of texts")
         config.options[command] = {key.replace("-", "_"): value for key, value in section.items()}
     seen = set()
-    for n, entry in enumerate(data.get("check", []), 1):
+    entries = data.get("check", [])
+    if not isinstance(entries, list):
+        raise ConfigError(f"{path}: write each check under its own [[check]] line")
+    for n, entry in enumerate(entries, 1):
         if not isinstance(entry, dict):
             raise ConfigError(f"{path}: each [[check]] must be a table")
         check, advice = _check(entry, f"{path}, check {n}")
