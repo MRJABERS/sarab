@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote
 
 from .advice import ADVICE
-from .checks import BY_ID, CHECKS
+from .checks import BY_ID, CHECKS, PLAIN
 from .display import on_screen, pieces, reveal, specials
 
 CONTEXT = 120                   # characters shown on each side of a finding
@@ -72,12 +72,14 @@ def _plain(text):
 def check_text(text):
     """[(check, text around it, decoded?)] for one piece of text, at most one of each check."""
     out, seen = [], set()
-    if _plain(text) and "%" not in text and "=" not in text and "\\u" not in text and "xn--" not in text.lower():
-        return out
-    for decoded, version in [(False, text), *((True, d) for d in decodings(text))]:
-        if _plain(version) and "xn--" not in version.lower():
-            continue
-        for c in CHECKS:
+    if _plain(text) and "%" not in text and "=" not in text and "\\u" not in text:
+        if not PLAIN:
+            return out
+        versions = [(False, text)]                      # nothing coded: only the plain-text checks can match
+    else:
+        versions = [(False, text), *((True, d) for d in decodings(text))]
+    for decoded, version in versions:
+        for c in PLAIN if _plain(version) else CHECKS:
             if c.id in seen:
                 continue
             m = c.find(version)

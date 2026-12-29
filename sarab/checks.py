@@ -34,6 +34,7 @@ class Check:
     needs: str = ""             # stay quiet unless this is also found
     flags: int = 0
     finder: object = None       # a function used instead of the pattern (see domains.py)
+    plain: bool = False         # also run on plain English text (most checks look for special characters)
 
     def find(self, text):
         if self.finder:
@@ -149,5 +150,16 @@ CHECKS.append(Check("fake-domain", "medium", "Web address that imitates another 
                     "عنوان ويب يقلّد عنوانًا آخر",
                     "يخلط الاسم حروفًا لاتينية بحروف يونانية أو سيريلية، أو يستخدم حروفًا تشبه اللاتينية فقط. "
                     "تخزّنه السجلات غالبًا بصيغة xn--، فيبدو عاديًا حتى يُفك ترميزه.",
-                    "", finder=_fake_domain))
+                    "", finder=_fake_domain, plain=True))
 BY_ID = {c.id: c for c in CHECKS}
+PLAIN = [c for c in CHECKS if c.plain]          # the checks that also run on plain text
+
+
+def register(checks):
+    """Adds a team's own checks (see config.py). Safe to call more than once."""
+    for c in checks:
+        if c.id not in BY_ID:
+            CHECKS.append(c)
+            BY_ID[c.id] = c
+            if c.plain:
+                PLAIN.append(c)

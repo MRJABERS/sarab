@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, allow, batch, code, output, packs
+from . import __version__, allow, batch, code, config, output, packs
 from .checks import SEVERITIES
 from .engine_check import check
 from .matcher import load_rules
@@ -32,7 +32,8 @@ def cmd_scan(a):
         print("No log files found there.", file=sys.stderr)
         return 2
     jobs = a.jobs if a.jobs else batch.default_jobs()
-    for name, report, error in batch.scan_files(names, a.encoding, a.limit, rules, jobs):
+    custom = (a.settings.checks, a.settings.advice) if a.settings and a.settings.checks else None
+    for name, report, error in batch.scan_files(names, a.encoding, a.limit, rules, jobs, custom):
         if error:
             print(f"{name}: {error}", file=sys.stderr)
             status = 2
@@ -80,7 +81,7 @@ def cmd_code(a):
     if missing:
         print(f"Not found: {', '.join(missing)}", file=sys.stderr)
         return 2
-    results, read = code.scan_code(a.paths, allow=(lambda f, name: allow.reason(rules, f, name)) if rules else None)
+    results, read = code.scan_code(a.paths, exclude=a.exclude, allow=(lambda f, name: allow.reason(rules, f, name)) if rules else None)
     if a.format == "text":
         lines = [f"{name}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
                  + describe(f).split("\n", 2)[2] + "\n" for name, r in results for f in r.findings]
@@ -195,7 +196,9 @@ def main(argv=None):
     s.add_argument("--baseline", help="write an allow file with every finding of this scan, to start from")
     s.add_argument("--limit", type=int, default=200, help="most findings to show per file (default 200)")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
+    s.add_argument("--config", help="a settings file with default options and your own checks")
     s.set_defaults(run=cmd_scan)
+    subs = {"scan": s}
     s = sub.add_parser("web", help="open the web page on this computer")
     s.add_argument("--port", type=int, default=8642)
     s.add_argument("--no-browser", action="store_true")
@@ -216,12 +219,33 @@ def main(argv=None):
                    help="exit with code 1 if anything this serious or worse is found")
     s.add_argument("--allow", help="a TOML file of findings you checked and decided are safe")
     s.add_argument("--baseline", help="write an allow file with every finding, to start from")
+    s.add_argument("--exclude", action="append", default=[], help="skip files matching this pattern, e.g. '*.min.js'")
+    s.add_argument("--config", help="a settings file with default options")
     s.set_defaults(run=cmd_code)
+    subs["code"] = s
     s = sub.add_parser("rules", help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, or QRadar")
     s.add_argument("--to", help="the SIEM: " + ", ".join(packs.targets()))
     s.add_argument("--out", help="a folder: one file per rule, instead of printing them")
     s.set_defaults(run=cmd_rules)
     a = ap.parse_args(argv)
+    a.settings = None
+    if getattr(a, "config", None):
+        try:
+            a.settings = config.load(a.config)
+        except config.ConfigError as e:
+            print(e, file=sys.stderr)
+            return 2
+        options = a.settings.options.get(a.command, {})
+        for action in subs[a.command]._actions:
+            if action.dest in options and action.choices and options[action.dest] not in action.choices:
+                print(f"{a.config}: {action.dest.replace('_', '-')} must be one of "
+                      f"{', '.join(action.choices)}", file=sys.stderr)
+                return 2
+        subs[a.command].set_defaults(**options)         # the command line still wins
+        settings = a.settings
+        a = ap.parse_args(argv)
+        a.settings = settings
+        settings.apply()
     return a.run(a)
 
 

@@ -10,7 +10,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import allow
+from . import allow, config
 from .readers import ReadError, read
 from .scan import scan
 
@@ -54,8 +54,11 @@ def open_log(name):
     return open(name, "rb"), name
 
 
-def scan_file(name, encoding=None, limit=200, rules=None):
-    """(name, report, None) or (name, None, error message). Runs in a worker process."""
+def scan_file(name, encoding=None, limit=200, rules=None, custom=None):
+    """(name, report, None) or (name, None, error message). Runs in a worker process.
+    custom: a team's own (checks, advice), added here because a new process starts without them."""
+    if custom:
+        config.install(*custom)
     try:
         stream, kind = open_log(name)
         with stream:
@@ -66,13 +69,13 @@ def scan_file(name, encoding=None, limit=200, rules=None):
         return name, None, str(e)
 
 
-def scan_files(names, encoding=None, limit=200, rules=None, jobs=1):
+def scan_files(names, encoding=None, limit=200, rules=None, jobs=1, custom=None):
     """Scans every file, in parallel when jobs > 1, and gives the results in the order of names."""
     if jobs <= 1 or len(names) < 2 or "-" in names:
-        return [scan_file(n, encoding, limit, rules) for n in names]
+        return [scan_file(n, encoding, limit, rules, custom) for n in names]
     with ProcessPoolExecutor(max_workers=min(jobs, len(names))) as pool:
         return list(pool.map(scan_file, names, [encoding] * len(names), [limit] * len(names),
-                             [rules] * len(names)))
+                             [rules] * len(names), [custom] * len(names)))
 
 
 def default_jobs():

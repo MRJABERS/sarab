@@ -145,6 +145,35 @@ sarab scan logs.jsonl --baseline sarab.toml     starts a file with every finding
 An entry can match on `check`, `text`, `field`, `file` and `where`; `field` and `file` take `*` and `?`.
 Sarab only reads an allow file when you name it, so nobody can silence it by dropping a file in a folder.
 
+## Team settings and your own checks
+
+Keep a team's options in one file, and add checks of your own, such as Tor addresses or internal host names:
+
+```toml
+[scan]
+fail-on = "high"
+allow = "sarab-allow.toml"
+
+[code]
+exclude = ["tests/fixtures/*", "*.min.js"]
+
+[[check]]
+id = "tor-address"
+severity = "medium"
+title = "Tor hidden service address"
+why = "Traffic to .onion addresses goes through Tor and is hard to trace."
+pattern = '[a-z2-7]{56}\.onion\b'
+todo = "Find which machine made the request and why it uses Tor."
+technique = "T1090.003"
+```
+
+```
+sarab scan logs/ --config sarab.toml
+```
+
+Options typed on the command line win over the file. Your checks appear in every output, SARIF included,
+and allow files can name them. They are regular expressions run on every value, so keep them simple.
+
 ## Use the rules in your SIEM
 
 Sarab's 12 Sigma rules come ready-made for the main SIEMs, so you do not need a converter:

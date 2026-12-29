@@ -5,6 +5,7 @@ tag text meant for AI coding assistants, and raw terminal codes. Findings use th
 so every output format, allow files and --fail-on work the same way.
 """
 import os
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .checks import BY_ID, RTL, Check
@@ -59,8 +60,21 @@ MAX_BYTES = 5 * 1024 * 1024
 CONTEXT = 80
 
 
-def files(paths):
+def excluded(path, patterns):
+    """True if the path, or its name, matches one of the patterns (* and ? work)."""
+    text = Path(path).as_posix()
+    return any(fnmatchcase(text, p) or fnmatchcase(Path(path).name, p) or fnmatchcase(text, "*/" + p)
+               for p in patterns)
+
+
+def files(paths, exclude=()):
     """Every file under the given paths, in a fixed order, without tool and dependency folders."""
+    for path in _walk(paths):
+        if not excluded(path, exclude):
+            yield path
+
+
+def _walk(paths):
     for path in paths:
         path = Path(path)
         if path.is_file():
@@ -103,10 +117,10 @@ def check_file(text, limit=2000):
     return report
 
 
-def scan_code(paths, limit=2000, allow=None):
+def scan_code(paths, limit=2000, allow=None, exclude=()):
     """[(file name, Report)] for every text file that has findings, and how many files were read."""
     results, read = [], 0
-    for path in files(paths):
+    for path in files(paths, exclude):
         text = read_text(path)
         if text is None:
             continue

@@ -4,6 +4,8 @@
 
 - `sarab scan` takes folders, wildcards and gzip-compressed or rotated logs (`app.log.2.gz`), and scans
   several files at once (`--jobs`). A final line totals all files.
+- Settings files (`--config`): default options for `scan` and `code`, and a team's own regular-expression
+  checks with advice and an ATT&CK technique. `sarab code --exclude` skips files such as `*.min.js`.
 - `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
 - `sarab scan` for pipelines: `--format json|csv|sarif`, `--out`, `--fail-on`, and `-` to read standard input.
