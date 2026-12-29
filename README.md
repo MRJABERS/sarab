@@ -115,11 +115,11 @@ jobs:
   sarab:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: MRJABERS/sarab@main
         with:
           fail-on: high          # or medium, low, never
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: sarab.sarif

@@ -69,16 +69,25 @@ class FollowTests(unittest.TestCase):
         self.assertEqual(len(list(follower.lines())), 1)
         follower.file.close()
 
-    def test_rotation(self):
+    def test_rotation_by_truncation(self):
+        self.add(TRICK * 2)
+        follower = watch.Follower(self.log, from_start=True)
+        self.assertEqual(len(list(follower.lines())), 3)
+        # copytruncate: the file is emptied and starts again. The new content is shorter than what was read,
+        # which is how Sarab notices. (If it grows past that between two checks, no tool can tell, tail -F
+        # neither: keep --interval short, or rotate by renaming.)
+        with open(self.log, "w", encoding="utf-8", newline="") as f:
+            f.write(TRICK)
+        self.assertEqual([n for n, _ in follower.lines()], [1])
+        follower.file.close()
+
+    @unittest.skipIf(os.name == "nt", "Windows cannot rename a file another program has open")
+    def test_rotation_by_renaming(self):
         follower = watch.Follower(self.log, from_start=True)
         list(follower.lines())
-        follower.file.close()                               # Windows cannot replace an open file
-        follower.file = open(self.log, "rb")
-        follower.file.seek(0, os.SEEK_END)
-        self.log.write_text("", encoding="utf-8")           # truncated, like copytruncate rotation
-        self.add(TRICK)
-        found = list(follower.lines())
-        self.assertEqual([n for n, _ in found], [1])
+        self.log.rename(self.log.with_suffix(".log.1"))
+        self.log.write_text(TRICK * 3, encoding="utf-8")       # a new file with the same name
+        self.assertEqual([n for n, _ in follower.lines()], [1, 2, 3])
         follower.file.close()
 
     def test_check_line(self):
