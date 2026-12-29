@@ -1,6 +1,6 @@
 # Changes
 
-## 0.5.0 (not released yet)
+## 0.5.0 (29 December 2026)
 
 **Finds tricks nobody listed**
 
