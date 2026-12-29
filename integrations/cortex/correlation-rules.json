@@ -1,0 +1,375 @@
+[
+  {
+    "name": "Sarab: Arabic Digit Inside A Latin Word",
+    "description": "Detects an Arabic digit with a Latin letter on both sides, such as svch\u0665st.exe. Some Arabic digits look like Latin letters and are not covered by common lookalike rules. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_030_MEDIUM",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z0-9]|[0-9][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z]\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Arabic Digit Inside A Latin Word",
+    "alert_category": "EVASION",
+    "alert_description": "Detects an Arabic digit with a Latin letter on both sides, such as svch\u0665st.exe. Some Arabic digits look like Latin letters and are not covered by common lookalike rules.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036 - Masquerading"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Port Number Written In Arabic Digits",
+    "description": "Detects a port option whose value uses Arabic digits, which hides it from rules that search for the number. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_030_MEDIUM",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"(?i)\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\\x22']?[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]{2,5}([\\x22'\\s]|$)\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Port Number Written In Arabic Digits",
+    "alert_category": "EVASION",
+    "alert_description": "Detects a port option whose value uses Arabic digits, which hides it from rules that search for the number.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1027 - Obfuscated Files or Information"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Arabic Mark Inside A Latin Word",
+    "description": "Detects tatweel or an Arabic vowel mark between two Latin letters, which breaks searches for the word. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_040_HIGH",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z0-9][\\x{0640}\\x{064B}-\\x{065F}\\x{0670}]+[A-Za-z0-9]\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Arabic Mark Inside A Latin Word",
+    "alert_category": "EVASION",
+    "alert_description": "Detects tatweel or an Arabic vowel mark between two Latin letters, which breaks searches for the word.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036 - Masquerading"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Blank Characters Before Program File Ending",
+    "description": "Detects characters that look like empty space but are not spaces, right before a program file ending. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_040_HIGH",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_path ~= \"[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Blank Characters Before Program File Ending",
+    "alert_category": "EVASION",
+    "alert_description": "Detects characters that look like empty space but are not spaces, right before a program file ending.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036.007 - Masquerading: Double File Extension"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Text Direction Character In Script Name",
+    "description": "Detects a script or program name with a character that changes text direction. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_040_HIGH",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_LINUX and action_process_image_command_line ~= \"[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$)\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Text Direction Character In Script Name",
+    "alert_category": "EVASION",
+    "alert_description": "Detects a script or program name with a character that changes text direction.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036.002 - Masquerading: Right-to-Left Override"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Text Direction Character In Program Name",
+    "description": "Detects a running program whose file name contains any character that changes text direction. These can make a program look like a document. Wider than rules that look only for U+202E. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_040_HIGH",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_path ~= \"[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Text Direction Character In Program Name",
+    "alert_category": "EVASION",
+    "alert_description": "Detects a running program whose file name contains any character that changes text direction. These can make a program look like a document. Wider than rules that look only for U+202E.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036.002 - Masquerading: Right-to-Left Override"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Hidden Character Inside A Latin Word",
+    "description": "Detects zero-width characters between two Latin letters. Arabic and Persian use some of these between their own letters, so those normal uses do not match. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_040_HIGH",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z0-9][\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\\x22-])[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9]\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Hidden Character Inside A Latin Word",
+    "alert_category": "EVASION",
+    "alert_description": "Detects zero-width characters between two Latin letters. Arabic and Persian use some of these between their own letters, so those normal uses do not match.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036 - Masquerading",
+        "T1027 - Obfuscated Files or Information"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Long Dash In PowerShell Command",
+    "description": "Detects long dashes used as an option dash. PowerShell accepts them, but rules that search for a normal dash can miss them. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_030_MEDIUM",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"(?i)(powershell|pwsh).*\\s[\\x{2013}-\\x{2015}][A-Za-z]\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Long Dash In PowerShell Command",
+    "alert_category": "EVASION",
+    "alert_description": "Detects long dashes used as an option dash. PowerShell accepts them, but rules that search for a normal dash can miss them.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0002 - Execution": [
+        "T1059.001 - Command and Scripting Interpreter: PowerShell"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Lookalike Letter Inside A Latin Word",
+    "description": "Detects a Greek or Cyrillic letter that looks like a Latin one, next to a Latin letter. The word reads as normal, but a search for it does not match. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_030_MEDIUM",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z][\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}]|[\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}][A-Za-z]\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Lookalike Letter Inside A Latin Word",
+    "alert_category": "EVASION",
+    "alert_description": "Detects a Greek or Cyrillic letter that looks like a Latin one, next to a Latin letter. The word reads as normal, but a search for it does not match.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036 - Masquerading"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Swapped Names In A Copy That Deletes",
+    "description": "Detects a robocopy that deletes files (/MIR, /PURGE, /MOV, /MOVE) between two Arabic or Hebrew names side by side. They are drawn right to left, so source and destination look swapped. Ordinary copies do not match. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_020_LOW",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\\x22?\\s+(\\x22[^\\x22A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\\x22A-Za-z]*\\x22|[^\\s\\x22A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\\s\\x22A-Za-z]*)\\s+\\x22?[^\\s\\x22A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$)\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Swapped Names In A Copy That Deletes",
+    "alert_category": "EVASION",
+    "alert_description": "Detects a robocopy that deletes files (/MIR, /PURGE, /MOV, /MOVE) between two Arabic or Hebrew names side by side. They are drawn right to left, so source and destination look swapped. Ordinary copies do not match.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1036 - Masquerading"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Terminal Erase Codes In Command",
+    "description": "Detects codes that move the cursor or erase text, which can hide a command from someone reading logs in a terminal. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_040_HIGH",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_LINUX and action_process_image_command_line ~= \"\\x{001B}\\[[0-9;]*[A-HJKSTfsu]|\\x{001B}\\[([0-9;]*;)?8m\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Terminal Erase Codes In Command",
+    "alert_category": "EVASION",
+    "alert_description": "Detects codes that move the cursor or erase text, which can hide a command from someone reading logs in a terminal.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1564 - Hide Artifacts"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  },
+  {
+    "name": "Sarab: Wide Characters In Web Address",
+    "description": "Detects wide forms of normal characters in a web address. Windows turns them into normal characters for some programs. https://github.com/MRJABERS/sarab",
+    "severity": "SEV_030_MEDIUM",
+    "xql_query": "config case_sensitive = false\n| preset=xdr_process\n| filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[hH][tT][tT][pP][sS]?://[^/\\s]*[\\x{FF01}-\\x{FF5E}]\")",
+    "is_enabled": true,
+    "dataset": "alerts",
+    "action": "ALERTS",
+    "alert_name": "Sarab: Wide Characters In Web Address",
+    "alert_category": "EVASION",
+    "alert_description": "Detects wide forms of normal characters in a web address. Windows turns them into normal characters for some programs.",
+    "alert_fields": {},
+    "mapping_strategy": "AUTO",
+    "execution_mode": "SCHEDULED",
+    "search_window": "10 minutes",
+    "simple_schedule": "10 minutes",
+    "timezone": "UTC",
+    "crontab": "*/10 * * * *",
+    "suppression_enabled": false,
+    "suppression_duration": null,
+    "suppression_fields": null,
+    "user_defined_severity": null,
+    "user_defined_category": null,
+    "mitre_defs": {
+      "TA0005 - Defense Evasion": [
+        "T1027 - Obfuscated Files or Information"
+      ]
+    },
+    "investigation_query_link": "",
+    "drilldown_query_timeframe": "ALERT"
+  }
+]

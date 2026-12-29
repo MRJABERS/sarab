@@ -9,34 +9,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from .advice import ADVICE
-from .checks import CHECKS
 from .readers import ReadError, read
-from .scan import scan
-from .tricks import TRICKS
+from .view import example, result
 
 MAX_UPLOAD = 100 * 1024 * 1024
 PAGE = Path(__file__).with_name("page.html")
 HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                                       "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
-
-
-def result(records):
-    report = scan(records, limit=500)
-    used = {f.check for f in report.findings}
-    return {"problem": report.problem, "records": report.records, "total": report.total, "counts": dict(report.counts),
-            "findings": [f.as_dict() for f in report.findings],
-            "checks": {c.id: {"title": c.title, "why": c.why, "title_ar": c.title_ar, "why_ar": c.why_ar,
-                           "todo": ADVICE[c.id].todo, "todo_ar": ADVICE[c.id].todo_ar,
-                           "technique": f"{ADVICE[c.id].technique} {ADVICE[c.id].name}", "url": ADVICE[c.id].url}
-                       for c in CHECKS if c.id in used}}
-
-
-def example():
-    for i, t in enumerate(TRICKS, 1):
-        yield f"line {i}", {k: v for k, v in t.tricked.items()
-                            if k in ("CommandLine", "cs-user-agent", "c-uri")}
 
 
 class Handler(BaseHTTPRequestHandler):

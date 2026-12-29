@@ -1,0 +1,1541 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Sarab's detection rules for Microsoft Sentinel. https://github.com/MRJABERS/sarab"
+  },
+  "parameters": {
+    "workspace": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the Log Analytics workspace that has Microsoft Sentinel"
+      }
+    },
+    "processEvents": {
+      "type": "string",
+      "defaultValue": "defender",
+      "allowedValues": [
+        "defender",
+        "security",
+        "none"
+      ],
+      "metadata": {
+        "description": "Where your process events are. defender: DeviceProcessEvents, from the Defender XDR connector. security: SecurityEvent 4688, with command lines switched on."
+      }
+    },
+    "includeWebRules": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Rules for web logs, through Sentinel's built-in _Im_WebSession parser"
+      }
+    },
+    "includeScannerFindings": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Alerts for findings sent by sarab watch --syslog (needs the CEF connector)"
+      }
+    }
+  },
+  "resources": [
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/a49f067d-d784-5f51-84b2-83567ef2276b')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Arabic Digit Inside A Latin Word",
+        "description": "Detects an Arabic digit with a Latin letter on both sides, such as svch\u0665st.exe. Some Arabic digits look like Latin letters and are not covered by common lookalike rules.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[A-Za-z][\\\\x{0660}-\\\\x{0669}\\\\x{06F0}-\\\\x{06F9}]+[A-Za-z0-9]|[0-9][\\\\x{0660}-\\\\x{0669}\\\\x{06F0}-\\\\x{06F9}]+[A-Za-z]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/c1b51725-e06e-54c5-9d56-05dd428360c3')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Arabic Digit Inside A Latin Word",
+        "description": "Detects an Arabic digit with a Latin letter on both sides, such as svch\u0665st.exe. Some Arabic digits look like Latin letters and are not covered by common lookalike rules.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"[A-Za-z][\\\\x{0660}-\\\\x{0669}\\\\x{06F0}-\\\\x{06F9}]+[A-Za-z0-9]|[0-9][\\\\x{0660}-\\\\x{0669}\\\\x{06F0}-\\\\x{06F9}]+[A-Za-z]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/9053d9d5-7fc6-5cb0-834d-05e6f4021305')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Port Number Written In Arabic Digits",
+        "description": "Detects a port option whose value uses Arabic digits, which hides it from rules that search for the number.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"(?i)\\\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\\\"']?[\\\\x{0660}-\\\\x{0669}\\\\x{06F0}-\\\\x{06F9}]{2,5}([\\\"'\\\\s]|$)\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1027"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/cbf56985-e113-57f1-ab78-ae98e97cdfa0')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Port Number Written In Arabic Digits",
+        "description": "Detects a port option whose value uses Arabic digits, which hides it from rules that search for the number.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"(?i)\\\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\\\"']?[\\\\x{0660}-\\\\x{0669}\\\\x{06F0}-\\\\x{06F9}]{2,5}([\\\"'\\\\s]|$)\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1027"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/3fd9927b-c880-57e3-945c-0cf8bb7a3305')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Arabic Mark Inside A Latin Word",
+        "description": "Detects tatweel or an Arabic vowel mark between two Latin letters, which breaks searches for the word.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[A-Za-z0-9][\\\\x{0640}\\\\x{064B}-\\\\x{065F}\\\\x{0670}]+[A-Za-z0-9]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/c60ed09b-1824-519c-b199-45aec909d2f3')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Arabic Mark Inside A Latin Word",
+        "description": "Detects tatweel or an Arabic vowel mark between two Latin letters, which breaks searches for the word.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"[A-Za-z0-9][\\\\x{0640}\\\\x{064B}-\\\\x{065F}\\\\x{0670}]+[A-Za-z0-9]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/cc41dcbc-4b2b-57fe-8018-70a2232230b5')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Blank Characters Before Program File Ending",
+        "description": "Detects characters that look like empty space but are not spaces, right before a program file ending.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where FolderPath matches regex \"[\\\\x{3164}\\\\x{2800}\\\\x{FFA0}\\\\x{115F}\\\\x{1160}]{2,}\\\\.[A-Za-z0-9]+$\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/9c3913c9-c6f3-5994-bd15-d8dd7d1744f1')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Blank Characters Before Program File Ending",
+        "description": "Detects characters that look like empty space but are not spaces, right before a program file ending.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where NewProcessName matches regex \"[\\\\x{3164}\\\\x{2800}\\\\x{FFA0}\\\\x{115F}\\\\x{1160}]{2,}\\\\.[A-Za-z0-9]+$\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/8df706f0-e599-5bae-8044-8535d8398f6c')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Text Direction Character In Script Name",
+        "description": "Detects a script or program name with a character that changes text direction.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[\\\\x{061C}\\\\x{200E}\\\\x{200F}\\\\x{202A}-\\\\x{202E}\\\\x{2066}-\\\\x{2069}][^/\\\\s]*\\\\.(sh|py|pl|elf|run|bin)(\\\\s|$)\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/72afd7ea-3deb-5a21-8366-9d18d90594c2')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Text Direction Character In Program Name",
+        "description": "Detects a running program whose file name contains any character that changes text direction. These can make a program look like a document. Wider than rules that look only for U+202E.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where FolderPath matches regex \"[\\\\x{061C}\\\\x{200E}\\\\x{200F}\\\\x{202A}-\\\\x{202E}\\\\x{2066}-\\\\x{2069}][^\\\\\\\\]*$\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/7fdd6fad-b6ac-52b5-93e4-25f8c3915a82')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Text Direction Character In Program Name",
+        "description": "Detects a running program whose file name contains any character that changes text direction. These can make a program look like a document. Wider than rules that look only for U+202E.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where NewProcessName matches regex \"[\\\\x{061C}\\\\x{200E}\\\\x{200F}\\\\x{202A}-\\\\x{202E}\\\\x{2066}-\\\\x{2069}][^\\\\\\\\]*$\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/ac842f1e-cb0f-537f-afe1-e871c8cb68a7')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Hidden Character Inside A Latin Word",
+        "description": "Detects zero-width characters between two Latin letters. Arabic and Persian use some of these between their own letters, so those normal uses do not match.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[A-Za-z0-9][\\\\x{00AD}\\\\x{200B}-\\\\x{200D}\\\\x{2060}\\\\x{FEFF}]+[A-Za-z0-9./\\\\\\\\_:@=+-]|(^|[ ./\\\\\\\\_:@=+(\\\"-])[\\\\x{00AD}\\\\x{200B}-\\\\x{200D}\\\\x{2060}\\\\x{FEFF}]+[A-Za-z0-9]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1027",
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/eb85140e-b3a3-54cd-b06c-0f941cfc55bd')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Hidden Character Inside A Latin Word",
+        "description": "Detects zero-width characters between two Latin letters. Arabic and Persian use some of these between their own letters, so those normal uses do not match.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"[A-Za-z0-9][\\\\x{00AD}\\\\x{200B}-\\\\x{200D}\\\\x{2060}\\\\x{FEFF}]+[A-Za-z0-9./\\\\\\\\_:@=+-]|(^|[ ./\\\\\\\\_:@=+(\\\"-])[\\\\x{00AD}\\\\x{200B}-\\\\x{200D}\\\\x{2060}\\\\x{FEFF}]+[A-Za-z0-9]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1027",
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/d9915e0a-6c88-50a2-91f3-89ce63409462')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Long Dash In PowerShell Command",
+        "description": "Detects long dashes used as an option dash. PowerShell accepts them, but rules that search for a normal dash can miss them.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"(?i)(powershell|pwsh).*\\\\s[\\\\x{2013}-\\\\x{2015}][A-Za-z]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Execution"
+        ],
+        "techniques": [
+          "T1059"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/96be25b2-973a-5166-97f2-18b8709fd5c9')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Long Dash In PowerShell Command",
+        "description": "Detects long dashes used as an option dash. PowerShell accepts them, but rules that search for a normal dash can miss them.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"(?i)(powershell|pwsh).*\\\\s[\\\\x{2013}-\\\\x{2015}][A-Za-z]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Execution"
+        ],
+        "techniques": [
+          "T1059"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/5d566183-af36-57f7-a384-15fc0d7d9ce7')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Lookalike Letter Inside A Latin Word",
+        "description": "Detects a Greek or Cyrillic letter that looks like a Latin one, next to a Latin letter. The word reads as normal, but a search for it does not match.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[A-Za-z][\\\\x{0391}\\\\x{0392}\\\\x{0395}\\\\x{0396}\\\\x{0397}\\\\x{0399}\\\\x{039A}\\\\x{039C}\\\\x{039D}\\\\x{039F}\\\\x{03A1}\\\\x{03A4}\\\\x{03A5}\\\\x{03A7}\\\\x{03BF}\\\\x{0405}\\\\x{0406}\\\\x{0408}\\\\x{0410}\\\\x{0412}\\\\x{0415}\\\\x{041A}\\\\x{041C}\\\\x{041D}\\\\x{041E}\\\\x{0420}\\\\x{0421}\\\\x{0422}\\\\x{0425}\\\\x{0430}\\\\x{0435}\\\\x{043E}\\\\x{0440}\\\\x{0441}\\\\x{0443}\\\\x{0445}\\\\x{0455}\\\\x{0456}\\\\x{0458}\\\\x{04BB}\\\\x{04CF}\\\\x{0501}\\\\x{051B}\\\\x{051D}]|[\\\\x{0391}\\\\x{0392}\\\\x{0395}\\\\x{0396}\\\\x{0397}\\\\x{0399}\\\\x{039A}\\\\x{039C}\\\\x{039D}\\\\x{039F}\\\\x{03A1}\\\\x{03A4}\\\\x{03A5}\\\\x{03A7}\\\\x{03BF}\\\\x{0405}\\\\x{0406}\\\\x{0408}\\\\x{0410}\\\\x{0412}\\\\x{0415}\\\\x{041A}\\\\x{041C}\\\\x{041D}\\\\x{041E}\\\\x{0420}\\\\x{0421}\\\\x{0422}\\\\x{0425}\\\\x{0430}\\\\x{0435}\\\\x{043E}\\\\x{0440}\\\\x{0441}\\\\x{0443}\\\\x{0445}\\\\x{0455}\\\\x{0456}\\\\x{0458}\\\\x{04BB}\\\\x{04CF}\\\\x{0501}\\\\x{051B}\\\\x{051D}][A-Za-z]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/c043dc47-e1d3-51ca-9a04-4515edf91b5c')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Lookalike Letter Inside A Latin Word",
+        "description": "Detects a Greek or Cyrillic letter that looks like a Latin one, next to a Latin letter. The word reads as normal, but a search for it does not match.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"[A-Za-z][\\\\x{0391}\\\\x{0392}\\\\x{0395}\\\\x{0396}\\\\x{0397}\\\\x{0399}\\\\x{039A}\\\\x{039C}\\\\x{039D}\\\\x{039F}\\\\x{03A1}\\\\x{03A4}\\\\x{03A5}\\\\x{03A7}\\\\x{03BF}\\\\x{0405}\\\\x{0406}\\\\x{0408}\\\\x{0410}\\\\x{0412}\\\\x{0415}\\\\x{041A}\\\\x{041C}\\\\x{041D}\\\\x{041E}\\\\x{0420}\\\\x{0421}\\\\x{0422}\\\\x{0425}\\\\x{0430}\\\\x{0435}\\\\x{043E}\\\\x{0440}\\\\x{0441}\\\\x{0443}\\\\x{0445}\\\\x{0455}\\\\x{0456}\\\\x{0458}\\\\x{04BB}\\\\x{04CF}\\\\x{0501}\\\\x{051B}\\\\x{051D}]|[\\\\x{0391}\\\\x{0392}\\\\x{0395}\\\\x{0396}\\\\x{0397}\\\\x{0399}\\\\x{039A}\\\\x{039C}\\\\x{039D}\\\\x{039F}\\\\x{03A1}\\\\x{03A4}\\\\x{03A5}\\\\x{03A7}\\\\x{03BF}\\\\x{0405}\\\\x{0406}\\\\x{0408}\\\\x{0410}\\\\x{0412}\\\\x{0415}\\\\x{041A}\\\\x{041C}\\\\x{041D}\\\\x{041E}\\\\x{0420}\\\\x{0421}\\\\x{0422}\\\\x{0425}\\\\x{0430}\\\\x{0435}\\\\x{043E}\\\\x{0440}\\\\x{0441}\\\\x{0443}\\\\x{0445}\\\\x{0455}\\\\x{0456}\\\\x{0458}\\\\x{04BB}\\\\x{04CF}\\\\x{0501}\\\\x{051B}\\\\x{051D}][A-Za-z]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/8dde9c3e-ee66-5694-83d9-4a546fe5b301')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Swapped Names In A Copy That Deletes",
+        "description": "Detects a robocopy that deletes files (/MIR, /PURGE, /MOV, /MOVE) between two Arabic or Hebrew names side by side. They are drawn right to left, so source and destination look swapped. Ordinary copies do not match.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Low",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[rR][oO][bB][oO][cC][oO][pP][yY](\\\\.[eE][xX][eE])?\\\"?\\\\s+(\\\"[^\\\"A-Za-z\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}]*[\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}][^\\\"A-Za-z]*\\\"|[^\\\\s\\\"A-Za-z\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}]*[\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}][^\\\\s\\\"A-Za-z]*)\\\\s+\\\"?[^\\\\s\\\"A-Za-z\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}]*[\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}].*\\\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\\\s|$)\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/8d8244fe-9166-5040-8f55-fcac8dcf0f17')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Swapped Names In A Copy That Deletes",
+        "description": "Detects a robocopy that deletes files (/MIR, /PURGE, /MOV, /MOVE) between two Arabic or Hebrew names side by side. They are drawn right to left, so source and destination look swapped. Ordinary copies do not match.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Low",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"[rR][oO][bB][oO][cC][oO][pP][yY](\\\\.[eE][xX][eE])?\\\"?\\\\s+(\\\"[^\\\"A-Za-z\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}]*[\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}][^\\\"A-Za-z]*\\\"|[^\\\\s\\\"A-Za-z\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}]*[\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}][^\\\\s\\\"A-Za-z]*)\\\\s+\\\"?[^\\\\s\\\"A-Za-z\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}]*[\\\\x{0590}-\\\\x{08FF}\\\\x{FB1D}-\\\\x{FDFF}\\\\x{FE70}-\\\\x{FEFC}].*\\\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\\\s|$)\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/30038153-06df-50bc-a9c8-46c2582b772e')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Terminal Erase Codes In Command",
+        "description": "Detects codes that move the cursor or erase text, which can hide a command from someone reading logs in a terminal.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"\\\\x{001B}\\\\[[0-9;]*[A-HJKSTfsu]|\\\\x{001B}\\\\[([0-9;]*;)?8m\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1564"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'defender')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/4be88566-c631-5645-a576-f7d3d2889e65')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Wide Characters In Web Address",
+        "description": "Detects wide forms of normal characters in a web address. Windows turns them into normal characters for some programs.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "DeviceProcessEvents\n| where ProcessCommandLine matches regex \"[hH][tT][tT][pP][sS]?://[^/\\\\s]*[\\\\x{FF01}-\\\\x{FF5E}]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1027"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "AccountName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "ProcessCommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Folder": "FolderPath"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[equals(parameters('processEvents'), 'security')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/fe28a574-8d0f-5779-84a5-528b3508b539')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Wide Characters In Web Address",
+        "description": "Detects wide forms of normal characters in a web address. Windows turns them into normal characters for some programs.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "SecurityEvent\n| where EventID == 4688\n| where CommandLine matches regex \"[hH][tT][tT][pP][sS]?://[^/\\\\s]*[\\\\x{FF01}-\\\\x{FF5E}]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1027"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "Name",
+                "columnName": "SubjectUserName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "CommandLine"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Program": "NewProcessName"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[parameters('includeWebRules')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/cddc20c0-ede0-5409-b6cd-fc1149f962cd')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Coded Reversing Character In Web Address",
+        "description": "Detects U+202E or U+202D in coded form in a web address, used to disguise file endings.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "_Im_WebSession()\n| where Url matches regex \"(?i)%e2%80%a[de]\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "SrcIpAddr"
+              }
+            ]
+          },
+          {
+            "entityType": "URL",
+            "fieldMappings": [
+              {
+                "identifier": "Url",
+                "columnName": "Url"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "UserAgent": "HttpUserAgent"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[parameters('includeWebRules')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/9f55d943-2408-5897-a35c-034cf1b690be')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: Hidden Character In User Agent",
+        "description": "Detects hidden characters in a user agent. Real browsers do not send them.\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "High",
+        "enabled": true,
+        "query": "_Im_WebSession()\n| where HttpUserAgent matches regex \"[\\\\x{00AD}\\\\x{200B}-\\\\x{200D}\\\\x{2060}\\\\x{FEFF}\\\\x{061C}\\\\x{200E}\\\\x{200F}\\\\x{202A}-\\\\x{202E}\\\\x{2066}-\\\\x{2069}]|\\\\\\\\x([eE]2\\\\\\\\x80\\\\\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\\\\\x81\\\\\\\\x[aA][06-9]|[cC]2\\\\\\\\x[aA][dD]|[dD]8\\\\\\\\x9[cC]|[eE][fF]\\\\\\\\x[bB][bB]\\\\\\\\x[bB][fF])\"",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "SrcIpAddr"
+              }
+            ]
+          },
+          {
+            "entityType": "URL",
+            "fieldMappings": [
+              {
+                "identifier": "Url",
+                "columnName": "Url"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "UserAgent": "HttpUserAgent"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        }
+      }
+    },
+    {
+      "condition": "[parameters('includeScannerFindings')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "apiVersion": "2023-02-01",
+      "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/11133c96-de3a-5f15-ac3e-69305c3e4fc6')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "Sarab: misleading text found by the scanner",
+        "description": "Sarab's scanner found text that does not mean what it shows. Send its findings with: sarab watch FILE --syslog YOUR-CEF-FORWARDER:514\n\nhttps://github.com/MRJABERS/sarab",
+        "severity": "Medium",
+        "enabled": true,
+        "query": "CommonSecurityLog\n| where DeviceVendor == \"MRJABERS\" and DeviceProduct == \"Sarab\"\n| extend SarabSeverity = case(LogSeverity == \"8\", \"High\", LogSeverity == \"5\", \"Medium\", \"Low\"),\n         Technique = DeviceCustomString3, WhatToDo = DeviceCustomString4, LogFile = FileName",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "DefenseEvasion"
+        ],
+        "techniques": [
+          "T1036"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "Computer"
+              }
+            ]
+          }
+        ],
+        "customDetails": {
+          "Technique": "Technique",
+          "WhatToDo": "WhatToDo",
+          "LogFile": "LogFile"
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "AlertPerResult"
+        },
+        "alertDetailsOverride": {
+          "alertDisplayNameFormat": "Sarab: {{Activity}}",
+          "alertDescriptionFormat": "{{Message}}",
+          "alertSeverityColumnName": "SarabSeverity"
+        }
+      }
+    }
+  ]
+}

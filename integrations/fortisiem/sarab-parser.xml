@@ -1,0 +1,31 @@
+<!-- FortiSIEM parser for the findings that "sarab watch" sends over syslog (CEF).
+     Sarab writes = inside a value as \= so the text of a log cannot imitate the next field. -->
+<eventParser name="SarabParser">
+  <deviceType>
+    <Vendor>MRJABERS</Vendor>
+    <Model>Sarab</Model>
+    <Version>ANY</Version>
+  </deviceType>
+  <patternDefinitions>
+    <pattern name="patHeader"><![CDATA[[^|]*]]></pattern>
+    <pattern name="patValue"><![CDATA[(?:[^=\\]|\\.)*]]></pattern>
+  </patternDefinitions>
+  <eventFormatRecognizer><![CDATA[sarab - - - CEF:0\|MRJABERS\|Sarab\|]]></eventFormatRecognizer>
+  <parsingInstructions>
+    <collectFieldsByRegex src="$_rawmsg">
+      <regex><![CDATA[^<:gPatSyslogPRI>1 <:gPatStr> <hostName:gPatStr> sarab - - - CEF:0\|MRJABERS\|Sarab\|<:patHeader>\|<_check:patHeader>\|<_title:patHeader>\|<_severity:gPatInt>\|msg=<msg:patValue> fname=<fileName:patValue> cs1Label=field ]]></regex>
+    </collectFieldsByRegex>
+    <setEventAttribute attr="eventType">combineMsgId("Sarab-", $_check)</setEventAttribute>
+    <choose>
+      <when test="$_severity = '8'">
+        <setEventAttribute attr="eventSeverity">9</setEventAttribute>
+      </when>
+      <when test="$_severity = '5'">
+        <setEventAttribute attr="eventSeverity">6</setEventAttribute>
+      </when>
+      <otherwise>
+        <setEventAttribute attr="eventSeverity">3</setEventAttribute>
+      </otherwise>
+    </choose>
+  </parsingInstructions>
+</eventParser>

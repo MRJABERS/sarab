@@ -1,5 +1,18 @@
 # Changes
 
+## 0.6.0 (29 December 2026)
+
+- **Windows app**: `sarab.exe` opens Sarab in its own window. No Python and no installation. `sarab-cli.exe` in the
+  same zip has every command.
+- **A page to try Sarab in the browser**, with nothing to download. Python runs inside the page, and the page's
+  own security policy stops it from sending the log anywhere. It cannot read `.evtx` files.
+- **Paste a few log lines** into the web page instead of choosing a file.
+- **Packages for Microsoft Sentinel, Palo Alto Cortex and Fortinet FortiSIEM**, in `integrations/`. They have not
+  been run in those products yet.
+- New rule pack: `sarab rules --to cortex`. Quotes inside its patterns are written as `\x22`, because the public
+  converter left them in a form that broke the query.
+- `sarab web --window` opens the page as an app window.
+
 ## 0.5.0 (29 December 2026)
 
 **Finds tricks nobody listed**
