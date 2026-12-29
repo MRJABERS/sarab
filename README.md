@@ -39,13 +39,28 @@ The page opens in your browser, in English or Arabic. Drop in a log file, or pre
 |---|---|
 | `sarab web` | opens the web page on this computer |
 | `sarab scan FILE` | checks log files: Windows `.evtx`, JSON, CSV or plain text |
-| `sarab scan FILE --json` | the same, one JSON object per finding, for other tools |
+| `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
+| `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
 
 Sarab has 15 checks. It also decodes web addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux
 auditd uses.
+
+## Use it in a pipeline
+
+```
+sarab scan logs/*.jsonl --format sarif --out sarab.sarif --fail-on high
+some-tool | sarab scan - --format json
+```
+
+- `--format json` writes one JSON object per finding, `csv` a table, and `sarif` the standard format that
+  GitHub code scanning and many security dashboards read.
+- `--fail-on high` (or `medium`, `low`) makes Sarab exit with code 1 when it finds something that serious,
+  so a pipeline can stop. Exit code 2 means a file could not be read.
+- In every format, hidden and terminal characters are written as visible codes like `[U+202E]`, and CSV
+  cells cannot start a spreadsheet formula.
 
 ## Use the rules in your SIEM
 

@@ -4,6 +4,8 @@
 
 - `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
+- `sarab scan` for pipelines: `--format json|csv|sarif`, `--out`, `--fail-on`, and `-` to read standard input.
+  The SARIF output passes the official SARIF 2.1.0 schema.
 
 ## 0.3.0 (29 December 2026)
 

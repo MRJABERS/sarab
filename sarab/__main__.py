@@ -1,10 +1,11 @@
 """The commands: sarab scan, sarab web, sarab test, sarab export, sarab rules."""
 import argparse
+import io
 import json
 import sys
 from pathlib import Path
 
-from . import __version__, packs
+from . import __version__, output, packs
 from .checks import SEVERITIES
 from .engine_check import check
 from .matcher import load_rules
@@ -18,27 +19,42 @@ from .tricks import TRICKS
 OUR_RULES = Path(__file__).with_name("rules")
 
 
+def open_log(name):
+    """A seekable binary stream. "-" is standard input, read whole."""
+    if name == "-":
+        return io.BytesIO(sys.stdin.buffer.read())
+    return open(name, "rb")
+
+
 def cmd_scan(a):
-    status = 0
+    status, results, text = 0, [], []
+    form = "json" if a.json else a.format
     for name in a.files:
         try:
-            with open(name, "rb") as f:
-                report = scan(read(f, name, a.encoding), limit=a.limit)
+            with open_log(name) as f:
+                report = scan(read(f, "stdin" if name == "-" else name, a.encoding), limit=a.limit)
         except (OSError, ReadError) as e:
             print(f"{name}: {e}", file=sys.stderr)
             status = 2
             continue
-        if a.json:
-            for f in report.findings:                   # ASCII only, so it is safe to print
-                print(json.dumps({"file": name, "check": f.check, "severity": f.severity, "where": f.where,
-                                  "field": f.field, "text": f.text, "decoded": f.decoded}))
-            continue
-        for f in report.findings:
-            print(describe(f) + "\n")
-        counts = ", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s]) or "nothing suspicious"
-        print(f"{name}: {report.records} records checked, {counts}")
-        if report.total > len(report.findings):
-            print(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
+        results.append((name, report))
+        if form == "text":
+            text += [describe(f) + "\n" for f in report.findings]
+            counts = ", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s]) or "nothing suspicious"
+            text.append(f"{name}: {report.records} records checked, {counts}")
+            if report.total > len(report.findings):
+                text.append(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
+    if form == "text":
+        result = "\n".join(text) + "\n" if text else ""
+    else:
+        result = {"json": output.json_lines, "csv": output.csv_text, "sarif": output.sarif}[form](results)
+    if a.out:
+        Path(a.out).write_text(result, encoding="utf-8", newline="")
+        print(f"Saved to {Path(a.out).resolve()}", file=sys.stderr)
+    else:
+        sys.stdout.write(result)
+    if status == 0 and any(output.at_least(s, a.fail_on) for _, r in results for s in SEVERITIES if r.counts[s]):
+        status = 1
     return status
 
 
@@ -118,8 +134,13 @@ def main(argv=None):
     ap.add_argument("--version", action="version", version=f"sarab {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
     s = sub.add_parser("scan", help="check log files (.evtx, JSON, CSV or text)")
-    s.add_argument("files", nargs="+")
-    s.add_argument("--json", action="store_true", help="one JSON object per finding")
+    s.add_argument("files", nargs="+", help="log files, or - to read standard input")
+    s.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text",
+                   help="json: one object per finding; sarif: for GitHub and security dashboards")
+    s.add_argument("--json", action="store_true", help="the same as --format json")
+    s.add_argument("--out", help="save the results to this file")
+    s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
+                   help="exit with code 1 if anything this serious or worse is found (for pipelines)")
     s.add_argument("--limit", type=int, default=200, help="most findings to show per file (default 200)")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.set_defaults(run=cmd_scan)
