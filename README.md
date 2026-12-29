@@ -42,9 +42,35 @@ The page opens in your browser, in English or Arabic. Drop in a log file, or pre
 | `sarab scan FILE --json` | the same, one JSON object per finding, for other tools |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
+| `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
 
 Sarab has 15 checks. It also decodes web addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux
 auditd uses.
+
+## Use the rules in your SIEM
+
+Sarab's 12 Sigma rules come ready-made for the main SIEMs, so you do not need a converter:
+
+```
+sarab rules                       lists the packs
+sarab rules --to splunk           prints the Splunk searches
+sarab rules --to defender --out rules/   one file per rule
+```
+
+| Pack | For | Rules |
+|---|---|---|
+| `splunk` | Splunk SPL: Sysmon fields, web rules on CIM fields | 12 of 12 |
+| `elastic-eql` | Elastic Security EQL, ECS fields | 12 of 12 |
+| `elastic-lucene` | Kibana search, ECS fields | 12 of 12 |
+| `defender` | Microsoft Defender XDR and Sentinel KQL (DeviceProcessEvents) | 10 of 12 |
+| `sentinel-web` | Microsoft Sentinel KQL on web logs (ASIM) | the 2 web rules |
+| `qradar` | IBM QRadar AQL | 11 of 12 |
+
+Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. QRadar's converter
+refused the coded web address rule. Every pack is tested with Python's regex against Sarab's tricks and normal
+events, and the Elastic queries were also run in a real Elasticsearch (see the [Elastic lab](lab/elastic)).
+The Splunk, Microsoft and QRadar queries have not been run in those products yet: field names differ between
+setups, so check them on your own logs first. The packs are built with [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
 ## Do public detection rules catch these tricks?
 

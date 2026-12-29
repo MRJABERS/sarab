@@ -1,5 +1,10 @@
 # Changes
 
+## Next version
+
+- `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
+  Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
+
 ## 0.3.0 (29 December 2026)
 
 - An Elastic 9.6.0 lab: runs Elastic's own 786 EQL rules on Sarab's events, converts Sarab's rules with

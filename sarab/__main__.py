@@ -1,10 +1,10 @@
-"""The commands: sarab scan, sarab web, sarab test, sarab export."""
+"""The commands: sarab scan, sarab web, sarab test, sarab export, sarab rules."""
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __version__, packs
 from .checks import SEVERITIES
 from .engine_check import check
 from .matcher import load_rules
@@ -90,6 +90,26 @@ def cmd_test(a):
     return 0
 
 
+def cmd_rules(a):
+    if not a.to:
+        print("Ready-made rule packs. Show one with: sarab rules --to NAME\n")
+        for name in packs.targets():
+            pack = packs.load(name)
+            done = sum("query" in r for r in pack["rules"])
+            print(f"  {name:15} {pack['title']} ({done} of {len(pack['rules'])} rules)")
+        return 0
+    try:
+        pack = packs.load(a.to)
+    except KeyError:
+        print(f"No pack called {a.to}. Choose one of: {', '.join(packs.targets())}", file=sys.stderr)
+        return 2
+    if a.out:
+        print(f"{packs.write(pack, a.out)} rules written to {Path(a.out).resolve()}")
+    else:
+        print(packs.render(pack))
+    return 0
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -115,6 +135,10 @@ def main(argv=None):
     s = sub.add_parser("export", help="write the made-up events for your own SIEM lab")
     s.add_argument("file")
     s.set_defaults(run=cmd_export)
+    s = sub.add_parser("rules", help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, or QRadar")
+    s.add_argument("--to", help="the SIEM: " + ", ".join(packs.targets()))
+    s.add_argument("--out", help="a folder: one file per rule, instead of printing them")
+    s.set_defaults(run=cmd_rules)
     a = ap.parse_args(argv)
     return a.run(a)
 
