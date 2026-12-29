@@ -1,0 +1,14 @@
+metadata:
+  title: Lookalike Letter Inside A Latin Word
+  author: MRJABERS
+  description: Detects a Greek or Cyrillic letter that looks like a Latin one, next
+    to a Latin letter. The word reads as normal, but a search for it does not match.
+status: experimental
+level: medium
+logsource:
+  product: sarab
+enabled: true
+detection:
+  condition: selection
+  selection:
+    process.command_line|re: .*[A-Za-z][ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ].*|.*[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ][A-Za-z].*

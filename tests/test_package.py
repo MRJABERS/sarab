@@ -53,7 +53,8 @@ class PackageTests(unittest.TestCase):
 
     def test_readme_and_automatic_tests_agree(self):
         self.assertIn(f"3.{self.promised} or newer", (ROOT / "README.md").read_text(encoding="utf-8"))
-        self.assertIn(f'python: ["3.{self.promised}"', (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8"))
+        workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        self.assertIn(f'python: ["3.{self.promised}"', workflow)
 
     @unittest.skipUnless(hasattr(tokenize, "FSTRING_START"), "older Python finds these by itself")
     def test_code_can_be_read_by_the_promised_python(self):

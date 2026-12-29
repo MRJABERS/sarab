@@ -13,7 +13,7 @@ from .display import BLANK, DIRECTION, HIDDEN
 RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
 DIGITS = "\u0660-\u0669\u06f0-\u06f9"
 PROGRAM = (r"\.(?:exe|scr|com|pif|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|msi|msc|cpl|dll|jar|iso|img|"
-           r"sh|py|elf|run|apk|desktop)(?![A-Za-z0-9])")
+           r"sh|py|pl|rb|elf|bin|run|apk|desktop)(?![A-Za-z0-9])")
 # Greek and Cyrillic letters that look the same as Latin ones.
 LOOKALIKE = ("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf"
              "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
@@ -33,8 +33,12 @@ class Check:
     unless: str = ""            # stay quiet if this is also found
     needs: str = ""             # stay quiet unless this is also found
     flags: int = 0
+    finder: object = None       # a function used instead of the pattern (see domains.py)
+    plain: bool = False         # also run on plain English text (most checks look for special characters)
 
     def find(self, text):
+        if self.finder:
+            return self.finder(text)
         m = _compiled(self.pattern, self.flags).search(text)
         if m and self.unless and _compiled(self.unless, 0).search(text):
             return None
@@ -67,7 +71,11 @@ CHECKS = [
           "An invisible character splits a Latin word. It looks normal, but searches and rules for the word miss it.",
           "رمز مخفي داخل كلمة",
           "رمز غير مرئي يقسم كلمة لاتينية. تبدو طبيعية، لكن البحث والقواعد لا تتعرّف عليها.",
-          rf"[A-Za-z0-9][{HIDDEN}\u061c\u200e\u200f]+[A-Za-z0-9]"),
+          # between two letters, at the edge of a word that goes on (mimikatz_.exe, \\_mimikatz), or in
+          # front of a program name that starts the text
+          rf"[A-Za-z0-9][{HIDDEN}\u061c\u200e\u200f]+[A-Za-z0-9]|[A-Za-z0-9][{HIDDEN}]+[./\\_:@=+-][A-Za-z0-9]"
+          rf"|[ ./\\_:@=+(-][{HIDDEN}]+[A-Za-z0-9]|(?:^|[\"'>])[{HIDDEN}]+[A-Za-z0-9][\w.-]{{0,80}}{PROGRAM}",
+          flags=re.I),
     Check("padded-extension", "high", "File ending pushed out of view",
           "A long blank gap hides the real file ending, so only the harmless-looking part is visible.",
           "امتداد الملف مدفوع خارج الشاشة",
@@ -92,17 +100,19 @@ CHECKS = [
           "Some Arabic digits look like letters, for example \u0665 and o.",
           "رقم عربي داخل كلمة لاتينية",
           "بعض الأرقام العربية تشبه الحروف اللاتينية، مثل \u0665 والحرف o.",
-          rf"[A-Za-z][{DIGITS}]+[A-Za-z]"),
+          rf"[A-Za-z][{DIGITS}]+[A-Za-z0-9]|[0-9][{DIGITS}]+[A-Za-z]"),
     Check("marks-in-word", "medium", "Arabic mark inside a Latin word",
           "Tatweel or a vowel mark splits a Latin word, so searches and rules for the word miss it.",
           "علامة عربية داخل كلمة لاتينية",
           "تطويل أو حركة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
-          "[A-Za-z][\u0640\u064b-\u065f\u0670]+[A-Za-z]"),
+          "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]"),
     Check("arabic-port", "medium", "Port or address in Arabic digits",
           "Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.",
           "منفذ أو عنوان بأرقام عربية",
           "بعض البرامج تقرأ الأرقام العربية كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.",
-          rf"(?:^|\s)--?(?:l|r|local|remote)?-?p(?:ort)?[ =:]?[{DIGITS}]{{2,5}}(?!\S)"
+          # the number may be in quotes, and end at a quote or < when the log is JSON or XML
+          rf"(?:^|[\s\"'>])--?(?:l|r|local|remote)?-?p(?:ort)?[ =:]?\\{{0,2}}[\"']?[{DIGITS}]{{2,5}}"
+          rf"(?![^\s\"'\\<,;)\]}}&])"
           rf"|(?<![{DIGITS}.])(?:[{DIGITS}]{{1,3}}\.){{3}}[{DIGITS}]{{1,3}}(?![{DIGITS}.])", flags=re.I),
     Check("wide-characters", "medium", "Wide characters in a command or address",
           "Some Windows programs quietly turn wide characters into normal ones. Rules see them as different.",
@@ -115,22 +125,105 @@ CHECKS = [
           "يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.",
           "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh"),
     Check("direction-without-arabic", "medium", "Direction character with no Arabic text",
-          "Direction characters are normal next to Arabic or Hebrew. Here there is none, so it has no clear reason to be there.",
+          "Direction characters are normal next to Arabic or Hebrew. Here there is none, "
+          "so it has no clear reason to be there.",
           "رمز اتجاه دون نص عربي",
           "رموز الاتجاه طبيعية مع العربية أو العبرية، لكن لا يوجد هنا نص منهما، فلا سبب واضح لوجودها.",
-          f"[{DIRECTION}]", unless="[" + RTL.replace("\u0590-\u08ff", "\u0590-\u061b\u061d-\u08ff") + "]"),
+          "", finder=lambda text: _direction(text)),
     Check("overwritten-line", "medium", "Line that overwrites itself",
           "A carriage return in the middle makes a terminal draw the end of the line over the beginning.",
           "سطر يكتب فوق نفسه",
           "رمز الرجوع في منتصف السطر يجعل الطرفية تعرض نهايته فوق بدايته.",
-          r"[^\r\n]\r[^\r\n]"),
+          # not when only a quote, or a \n written as text, follows: scripts and recorded keys look like that
+          r"[^\r\n]\r(?!\\n|[\"']?(?:[\r\n]|$))[^\r\n]"),
     Check("swapped-names", "low", "Names may appear swapped",
           "Two Arabic names side by side are drawn right to left, so source and destination can look swapped. "
           "This is often normal: check the real order.",
           "قد تظهر الأسماء معكوسة",
           "اسمان عربيان متجاوران يُعرضان من اليمين إلى اليسار، فقد يبدو المصدر والوجهة معكوسين. "
           "هذا طبيعي غالبًا: تحقّق من الترتيب الحقيقي.",
-          rf"\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?\"?\s(?:[^\r\n]{{0,200}}?\s)??"
-          rf"[{RTL}][^\s\"A-Za-z]{{0,200}}\s{{1,20}}[{RTL}]", flags=re.I),
+          "", finder=lambda text: _swapped(text)),
 ]
+_COPY = re.compile(r"\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?(?:\\*\")?\s", re.I)
+_VALUE = re.compile(r"\\*\"[^\"]*\"|[^\s\"<]+")        # "in quotes" or \"in quotes\", or up to a space
+_LATIN = re.compile("[A-Za-z]")
+_RTL = re.compile(f"[{RTL}]")
+
+
+@dataclass(frozen=True)
+class Span:
+    """Behaves like a regex match for the scanner. note: what to add to the text shown."""
+    a: int
+    b: int
+    note: str = ""
+
+    def start(self):
+        return self.a
+
+    def end(self):
+        return self.b
+
+
+# Windows itself writes U+200E in dates, as in \u200e2026\u200e-\u200e12\u200e-\u200e29
+# or \u200eFri\u200e, \u200eMay \u200e01 \u200e20.
+_M = "[\u200e\u200f]{0,3}"
+_DATE = re.compile(
+    rf"{_M}[0-9]{{1,4}}{_M}[-/.]{_M}[0-9]{{1,2}}{_M}[-/.]{_M}[0-9]{{1,4}}{_M}"
+    rf"|{_M}[0-9]{{1,2}}{_M}:{_M}[0-9]{{2}}{_M}(?::{_M}[0-9]{{2}}{_M})?(?:\s{_M}[AP]M{_M})?"
+    rf"|{_M}(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]{{0,6}}{_M},? {_M}(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+    rf"[a-z]{{0,6}}{_M} {_M}[0-9]{{1,2}}{_M},? {_M}[0-9]{{2,4}}{_M}")
+_ANY_DIRECTION = re.compile(f"[{DIRECTION}]")
+_RTL_LETTER = re.compile("[" + RTL.replace("\u0590-\u08ff", "\u0590-\u061b\u061d-\u08ff") + "]")
+
+
+def _direction(text):
+    """A direction character that is not in a date, in text with no Arabic or Hebrew."""
+    if not _ANY_DIRECTION.search(text) or _RTL_LETTER.search(text):
+        return None
+    return _ANY_DIRECTION.search(_DATE.sub(lambda m: "0" * len(m[0]), text))      # same length, same places
+
+
+def _swapped(text):
+    """Two values side by side with right-to-left letters and no Latin letter between those letters."""
+    done = 0
+    for command in _COPY.finditer(text):
+        if command.start() < done:                      # already looked at, after an earlier command word
+            continue
+        start, done = command.end(), command.end() + 300
+        if not _RTL.search(text, start, done):
+            continue
+        before = None
+        for m in _VALUE.finditer(text, start, done):
+            value = m.group()
+            if before and _RTL.search(_LATIN.split(value, maxsplit=1)[0]):
+                return Span(before.start(), m.end())
+            before = m if _RTL.search(_LATIN.split(value)[-1]) else None
+    return None
+
+
+def _fake_domain(text):
+    from .domains import find           # here, not at the top: domains.py uses LOOKALIKE from this file
+    return find(text)
+
+
+CHECKS.append(Check("fake-domain", "medium", "Web address that imitates another one",
+                    "The name mixes Latin letters with Greek or Cyrillic ones, or uses only letters that look Latin. "
+                    "Logs often store it as xn--..., so it looks harmless until it is decoded.",
+                    "عنوان ويب يقلّد عنوانًا آخر",
+                    "يخلط الاسم حروفًا لاتينية بحروف يونانية أو سيريلية، أو يستخدم حروفًا تشبه اللاتينية فقط. "
+                    "تخزّنه السجلات غالبًا بصيغة xn--، فيبدو عاديًا حتى يُفك ترميزه.",
+                    "", finder=_fake_domain, plain=True))
 BY_ID = {c.id: c for c in CHECKS}
+PLAIN = [c for c in CHECKS if c.plain]          # the checks that also run on plain text
+# The others that can match text with only English letters. The rest all need a special character.
+ENGLISH = [BY_ID["padded-extension"], BY_ID["terminal-codes"], BY_ID["overwritten-line"]]
+
+
+def register(checks):
+    """Adds a team's own checks (see config.py). Safe to call more than once."""
+    for c in checks:
+        if c.id not in BY_ID:
+            CHECKS.append(c)
+            BY_ID[c.id] = c
+            if c.plain:
+                PLAIN.append(c)

@@ -7,7 +7,6 @@ import secrets
 import shutil
 import subprocess
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -47,7 +46,8 @@ def call(method, path, body=None, user="elastic", base=URL):
     data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
     kind = "application/x-ndjson" if isinstance(body, bytes) else "application/json"
     request = urllib.request.Request(base + path, data, method=method, headers={
-        "Content-Type": kind, "kbn-xsrf": "sarab-lab", "Authorization": "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()})
+        "Content-Type": kind, "kbn-xsrf": "sarab-lab",
+        "Authorization": "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()})
     try:
         with urllib.request.urlopen(request, timeout=120) as r:
             return r.status, json.loads(r.read() or b"{}")

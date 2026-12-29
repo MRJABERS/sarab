@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from .advice import ADVICE
 from .checks import CHECKS
 from .readers import ReadError, read
 from .scan import scan
@@ -24,9 +25,11 @@ HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inl
 def result(records):
     report = scan(records, limit=500)
     used = {f.check for f in report.findings}
-    return {"records": report.records, "total": report.total, "counts": dict(report.counts),
+    return {"problem": report.problem, "records": report.records, "total": report.total, "counts": dict(report.counts),
             "findings": [f.as_dict() for f in report.findings],
-            "checks": {c.id: {"title": c.title, "why": c.why, "title_ar": c.title_ar, "why_ar": c.why_ar}
+            "checks": {c.id: {"title": c.title, "why": c.why, "title_ar": c.title_ar, "why_ar": c.why_ar,
+                           "todo": ADVICE[c.id].todo, "todo_ar": ADVICE[c.id].todo_ar,
+                           "technique": f"{ADVICE[c.id].technique} {ADVICE[c.id].name}", "url": ADVICE[c.id].url}
                        for c in CHECKS if c.id in used}}
 
 
@@ -89,6 +92,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, result(read(io.BytesIO(self.rfile.read(size)), name)))
         except ReadError as e:
             self._send(400, {"error": str(e)})
+        except OSError:
+            pass                                        # the browser went away
+        except Exception as e:                          # a bug in Sarab: answer instead of hanging
+            self._send(500, {"error": f"Sarab failed on this file, please report it: {type(e).__name__}"})
 
     def log_message(self, *args):
         pass

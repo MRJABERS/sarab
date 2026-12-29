@@ -14,7 +14,7 @@ logsource:
 detection:
     selection:
         # U+0640, U+064B to U+065F, U+0670
-        CommandLine|re: "[A-Za-z][\u0640\u064b-\u065f\u0670]+[A-Za-z]"
+        CommandLine|re: "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]"
     condition: selection
 falsepositives:
     - Decorated file names

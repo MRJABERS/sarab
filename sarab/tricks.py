@@ -18,12 +18,12 @@ class Trick:
     show: str           # the part of the event worth looking at
     plain: dict
     tricked: dict
-    fix: str
-    no_rule: str = ""   # why there is no suggested rule
+    fix: str            # the suggested rule that catches it
 
 
 def process(image, command=None, parent="C:\\Windows\\explorer.exe", **extra):
-    return {"product": "windows", "category": "process_creation", "Image": image, "CommandLine": command or f'"{image}"',
+    return {"product": "windows", "category": "process_creation", "Image": image,
+            "CommandLine": command or f'"{image}"',
             "ParentImage": parent, "User": "LAB\\huda", **extra}
 
 
@@ -73,8 +73,7 @@ TRICKS = [
           process("C:\\Windows\\System32\\Robocopy.exe",
                   "robocopy \u0627\u0644\u0641\u0627\u0631\u063a \u0627\u0644\u0631\u0648\u0627\u062a\u0628 /MIR",
                   "C:\\Windows\\System32\\cmd.exe", OriginalFileName="robocopy.exe"),
-          "", "Normal copies look the same, so a rule can't tell them apart. The log viewer has to keep each "
-          "part separate, as the second line above does."),
+          "swapped_names_in_destructive_copy.yml"),
     Trick("hidden-joiner", "Hidden joiner in a tool name",
           "U+200C is a normal part of Persian and some Arabic typing and has no width. Put inside a "
           "tool's name, it looks the same but no longer matches a rule that searches for the name. This "
@@ -101,12 +100,12 @@ TRICKS = [
                   "C:\\Windows\\System32\\cmd.exe"),
           "arabic_digits_as_port.yml"),
     Trick("lookalike-letter", "Letter from another alphabet",
-          "The Cyrillic letter U+043E looks the same as a Latin o. Public rules already know this one, so "
-          "it is here for comparison.",
+          "The Cyrillic letter U+043E looks the same as a Latin o. This one is well known, and some public "
+          "rules look for it.",
           "p\u043ewershell.exe",
           process(TEMP + "powershell.exe", f"powershell.exe -EncodedCommand {OK}"),
           process(TEMP + "p\u043ewershell.exe", f"p\u043ewershell.exe -EncodedCommand {OK}"),
-          "", "Public rules already cover this."),
+          "lookalike_letter_inside_latin_word.yml"),
     Trick("tatweel", "Arabic stretch mark in a tool name",
           "Tatweel (U+0640) stretches Arabic words. Between Latin letters it looks like a short dash, and "
           "the name no longer matches.",

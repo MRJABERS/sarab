@@ -1,0 +1,21 @@
+title: Lookalike Letter Inside A Latin Word
+id: 27402f17-516d-4cfa-a538-dee6fd758fa6
+status: experimental
+description: Detects a Greek or Cyrillic letter that looks like a Latin one, next to a Latin letter. The word reads as normal, but a search for it does not match.
+references:
+    - https://www.unicode.org/reports/tr39/
+author: MRJABERS
+date: 2026-12-29
+tags:
+    - attack.t1036
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        # Only letters that look Latin, so real Russian or Greek words next to Latin ones match less often
+        CommandLine|re: "[A-Za-z][\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d]|[\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d][A-Za-z]"
+    condition: selection
+falsepositives:
+    - Text that joins a Latin word to a Russian or Greek one without a space
+level: medium

@@ -57,8 +57,9 @@ browser names.
 python sarab_rules.py
 ```
 
-Sarab's 12 Sigma rules are converted to EQL with pySigma, Elastic's Windows field names and a
-few for Linux and web logs, then run on the same events.
+Sarab's 14 Sigma rules are converted to EQL with pySigma, Elastic's Windows field names and a
+few for Linux and web logs, then run on the same events, and on 4,535 variants of the tricks and 1,746
+harmless events from `tools/variants.py`.
 
 **4. Look at the events in Kibana.** Start the lab with `--kibana`, open Discover and pick the
 `Sarab events` data view to read the events one by one.
@@ -88,24 +89,23 @@ One trick did the opposite. Elastic has a rule for the reversed-name character i
 They fired on 1 of the 50 normal events: `curl` saving an Arabic-named PDF, flagged as a
 possible file transfer.
 
-**Sarab's rules, converted.** Before this lab, 2 of Sarab's 12 rules could not be converted:
+**Sarab's rules, converted.** Before this lab, 2 of the 12 rules Sarab had then could not be converted:
 
 | Rule | What the converter refused | The fix in Sarab |
 |---|---|---|
 | terminal codes in a command | the `\x1b` escape: Elasticsearch's regex has no `\x` | the ESC character itself |
 | wide letters in a web address | `(?i)` with a range of wide letters | `[hH][tT][tT][pP]` for the one word that needs it |
 
-After the fix all 12 converted and caught **13 of the 15** tricked attacks, with 1 false alarm on
-the 50 normal events (the same Arabic program name ending in a right-to-left mark that Sarab's
-scanner and the Wazuh lab report). The 2 they miss, swapped Arabic folder names and the Cyrillic
-lookalike letter, have no Sarab rule.
+After the fix all of them converted. With the two rules added since, Sarab's 14 rules caught **15 of the 15**
+tricked attacks, with 1 false alarm on the 51 normal events (the same Arabic program name ending in a
+right-to-left mark that Sarab's scanner and the Wazuh lab report). They also caught **4,535 of 4,535** variants,
+with no false alarms on the 1,746 harmless events.
 
 **The web log.** Unlike Wazuh, Elastic's Apache pipeline (Apache integration 3.0.3) read every
 line and kept the attack in `url.original`, whatever the browser name contained. But it stores
 the browser name exactly as Apache wrote it: a hidden character arrives as the 12 letters
-`\xe2\x80\x8c`, not as the character. So a rule that looks for the hidden character itself, like
-Sarab's, cannot find it in Apache logs read this way. A rule for Apache logs would have to look
-for the `\x` text instead.
+`\xe2\x80\x8c`, not as the character. A rule that looks only for the hidden character itself cannot
+find it in Apache logs read this way, so Sarab's rule looks for the `\x` text too.
 
 ## What Elastic's regex supports
 

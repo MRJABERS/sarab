@@ -39,13 +39,15 @@ def check(rules, sigma_folder):
     """Returns (how many matched as expected, [(rule title, reason)] that did not, [unreadable samples])."""
     by_id, good, bad, blocked = {r.id: r for r in rules}, 0, [], []
     for info in sorted(Path(sigma_folder, "regression_data", "rules", "windows").rglob("info.yml")):
-        for meta in yaml.load(info.read_text(encoding="utf-8"), YAML_LOADER)["rule_metadata"]:
+        info_data = yaml.load(info.read_text(encoding="utf-8"), YAML_LOADER)  # noqa: S506 (YAML_LOADER is a SafeLoader)
+        for meta in info_data["rule_metadata"]:
             rule, sample = by_id.get(str(meta["id"])), info.parent / f"{meta['id']}.json"
             if rule is None:
                 continue
             try:
                 events = [e for e in sample_events(sample) if e["category"] == rule.category]
-            except OSError:                             # missing, or blocked by antivirus because it looks like an attack
+            # Missing, or blocked by antivirus because it looks like an attack.
+            except OSError:
                 blocked.append(rule.title)
                 continue
             if not events:

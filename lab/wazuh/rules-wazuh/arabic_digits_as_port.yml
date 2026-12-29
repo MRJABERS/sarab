@@ -12,4 +12,4 @@ detection:
   condition: selection
   selection:
     process.command_line|re: ".*[ \t]--?([lL][oO][cC][aA][lL]|[rR][eE][mM][oO][tT][eE]|[lLrR])?-?[pP]([oO][rR][tT])?[\
-      \ =:]?[٠-٩۰-۹]{2,5}([ \t].*)?"
+      \ =:]?[\"']?[٠-٩۰-۹]{2,5}([ \t\"'].*)?"

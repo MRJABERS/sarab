@@ -16,7 +16,8 @@ def _open(app, name):
 
 
 def _file(name, app=WORD):
-    return {"product": "windows", "category": "file_event", "Image": app, "TargetFilename": DOCS + name, "User": "LAB\\huda"}
+    return {"product": "windows", "category": "file_event", "Image": app, "TargetFilename": DOCS + name,
+            "User": "LAB\\huda"}
 
 
 NORMAL = [
@@ -42,6 +43,7 @@ NORMAL = [
     _file("بيانات_العملاء.csv", EXCEL),
     process("C:\\Windows\\System32\\Robocopy.exe", 'robocopy "D:\\الملفات" "E:\\نسخة احتياطية" /E'),
     process("C:\\Windows\\System32\\Robocopy.exe", "robocopy الصور الأرشيف /E"),
+    process("C:\\Windows\\System32\\Robocopy.exe", 'robocopy "D:\\الوثائق" "E:\\نسخة احتياطية" /MIR'),
     process("C:\\Python312\\python.exe", "python report.py --year ٢٠٢٦"),
     process("C:\\Python312\\python.exe", 'python report.py --title "تقرير ٢٠٢٦"'),
     process("C:\\Python312\\python.exe", "python -m http.server 8000"),

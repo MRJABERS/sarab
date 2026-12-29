@@ -1,0 +1,150 @@
+"""Scan results as JSON lines, CSV or SARIF, for other tools. Log text always goes through reveal(),
+so hidden and terminal characters are written as visible codes, never as themselves."""
+import csv
+import io
+import json
+import re
+from pathlib import Path
+
+from . import __version__
+from .advice import ADVICE
+from .checks import BY_ID, CHECKS, SEVERITIES
+from .display import reveal
+
+SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
+SCORE = {"high": "8.0", "medium": "5.0", "low": "2.0"}        # GitHub code scanning reads this as the severity
+_LINE = re.compile(r"^(?:line|row) (\d+)$")
+_COLUMN = re.compile(r"^column (\d+)$")
+
+
+def at_least(severity, threshold):
+    """True if severity is threshold or worse. threshold "never" is never reached."""
+    if threshold == "never":
+        return False
+    return SEVERITIES.index(severity) <= SEVERITIES.index(threshold)
+
+
+def json_lines(results):
+    out = []
+    for name, report in results:
+        for f in report.findings:
+            out.append(json.dumps({"file": name, "check": f.check, "severity": f.severity,
+                                   "title": BY_ID[f.check].title,
+                                   "where": f.where, "field": f.field, "text": f.text, "real": reveal(f.text),
+                                   "decoded": f.decoded, "technique": ADVICE[f.check].technique,
+                                   "todo": ADVICE[f.check].todo}))
+    return "\n".join(out) + ("\n" if out else "")
+
+
+def csv_text(results):
+    buffer = io.StringIO()
+    w = csv.writer(buffer, lineterminator="\n")
+    w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded",
+                "technique", "what to do"])
+    for name, report in results:
+        for f in report.findings:
+            row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
+                   "yes" if f.decoded else "no", ADVICE[f.check].technique, ADVICE[f.check].todo]
+            # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
+            w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
+    return buffer.getvalue()
+
+
+def artifact(name):
+    """A SARIF address: relative paths stay relative (GitHub needs that), others become file:/// addresses."""
+    if name == "-":
+        return "stdin"
+    path = Path(name)
+    return path.resolve().as_uri() if path.is_absolute() else name.replace("\\", "/")
+
+
+def sarif(results, checks=CHECKS):
+    rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
+              "fullDescription": {"text": c.why},
+              "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n"
+                               f"{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}"},
+              "helpUri": ADVICE[c.id].url,
+              "defaultConfiguration": {"level": SARIF_LEVEL[c.severity]},
+              "properties": {"security-severity": SCORE[c.severity],
+                             "tags": ["security", "unicode", "external/mitre/attack/" + ADVICE[c.id].technique]}}
+             for c in checks]
+    index = {c.id: i for i, c in enumerate(checks)}
+    findings = []
+    for name, report in results:
+        for f, why in [(f, None) for f in report.findings] + report.allowed:
+            location = {"physicalLocation": {"artifactLocation": {"uri": artifact(name)}},
+                        "logicalLocations": [{"name": reveal(f"{f.where}, {f.field}")}]}
+            m = _LINE.match(f.where)
+            if m:
+                location["physicalLocation"]["region"] = {"startLine": int(m[1])}
+                column = _COLUMN.match(f.field)
+                if column:
+                    location["physicalLocation"]["region"]["startColumn"] = int(column[1])
+            findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
+                             "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
+                             "locations": [location],
+                             "properties": {"decoded": f.decoded}})
+            if why is not None:                         # shown as dismissed, with the team's reason
+                findings[-1]["suppressions"] = [{"kind": "external", "justification": why}]
+    doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
+           "runs": [{"tool": {"driver": {"name": "Sarab", "version": __version__,
+                                         "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},
+                     "columnKind": "unicodeCodePoints", "results": findings}]}
+    return json.dumps(doc, indent=1) + "\n"
+
+
+def cef_lines(results):
+    """One CEF line per finding, for SIEMs that read Common Event Format (ArcSight, QRadar and others)."""
+    from .watch import cef
+    return "".join(cef(name, f) + "\n" for name, report in results for f in report.findings)
+
+
+def html_report(results, title="Sarab scan", checked=None):
+    """One self-contained page for people: no scripts, nothing loaded from the internet.
+    Everything from the log is escaped, and special characters are spelled out."""
+    from html import escape
+
+    from .report import CSS, true_order
+
+    totals = {s: sum(r.counts[s] for _, r in results) for s in SEVERITIES}
+    allowed = sum(r.allowed_count for _, r in results)
+    checked = checked if checked is not None else f"{sum(r.records for _, r in results)} records"
+    groups = {}
+    for name, report in results:
+        for f in report.findings:
+            groups.setdefault(f.check, []).append((name, f))
+    order = sorted(groups, key=lambda c: (SEVERITIES.index(BY_ID[c].severity), -len(groups[c])))
+    parts = []
+    for check in order:
+        c, a = BY_ID[check], ADVICE[check]
+        rows = "".join(
+            f'<span>{escape(reveal(name)) + ", " if len(results) > 1 else ""}{escape(reveal(f.where))}, '
+            f'{escape(reveal(f.field))}</span>'
+            f'<code dir="ltr">{true_order(f.text)}</code>' for name, f in groups[check][:50])
+        more = len(groups[check]) - 50
+        parts.append(
+            f'<section><span class="sev {c.severity}">{c.severity}</span> <span class="soft">{len(groups[check])} found'
+            f'</span><h2>{escape(c.title)}</h2><p>{escape(c.why)}</p>'
+            f'<p><b>What to do:</b> {escape(a.todo)}</p>'
+            f'<p class="soft"><a href="{escape(a.url)}">{escape(a.technique)} {escape(a.name)}</a></p>'
+            f'<div class="row">{rows}</div>'
+            + (f'<p class="soft">and {more} more, see the JSON or CSV output for all of them</p>' if more > 0 else "")
+            + "</section>")
+    summary = ", ".join(f"{totals[s]} {s}" for s in SEVERITIES if totals[s]) or "nothing suspicious"
+    files = ", ".join(escape(reveal(name)) for name, _ in results) or "no files with findings"
+    note = f" {allowed} more were allowed by your allow file." if allowed else ""
+    extra = (".sev{font-weight:700;text-transform:uppercase;font-size:13px}.high{color:var(--bad)}"
+             ".medium{color:var(--mark)}.low{color:var(--soft)}a{color:inherit}"
+             ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}")
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>{escape(title)}</title><style>{CSS}{extra}</style></head><body><main>
+<h1>{escape(title)}</h1>
+<p class="soft">Made by Sarab {__version__}. Files: {files}</p>
+<section><h2>{summary}</h2><p>{checked} checked.{note}</p>
+<p class="soft">Each finding shows the stored text in its real order, with hidden characters spelled out
+like [U+202E].</p></section>
+{"".join(parts)}
+</main></body></html>
+"""

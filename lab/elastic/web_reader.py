@@ -37,12 +37,13 @@ def pipeline():
 
 
 def main():
-    docs = [{"_source": {"@timestamp": "2026-12-28T06:00:00Z", "message": LINE.format(path=ATTACK, agent=agent)}} for agent in AGENTS.values()]
+    docs = [{"_source": {"@timestamp": "2026-12-28T06:00:00Z", "message": LINE.format(path=ATTACK, agent=agent)}}
+            for agent in AGENTS.values()]
     status, answer = call("POST", "/_ingest/pipeline/_simulate", {"pipeline": pipeline(), "docs": docs})
     if status != 200:
         sys.exit(f"Elasticsearch could not run the pipeline: {json.dumps(answer)[:500]}")
     print("The same SQL injection request, with different user agents:\n")
-    for name, result in zip(AGENTS, answer["docs"]):
+    for name, result in zip(AGENTS, answer["docs"], strict=True):
         source = result.get("doc", {}).get("_source", {})
         error = source.get("error", {}).get("message")
         url = source.get("url", {}).get("original")

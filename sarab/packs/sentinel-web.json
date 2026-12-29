@@ -1,0 +1,23 @@
+{
+ "target": "sentinel-web",
+ "title": "Microsoft Sentinel KQL, web logs (ASIM)",
+ "fields": "ASIM imWebSession. Only the web rules.",
+ "built": "2026-12-29",
+ "converter": "pysigma-backend-kusto 1.0.1, pySigma 1.5.1",
+ "rules": [
+  {
+   "file": "coded_direction_control_in_web_address.yml",
+   "title": "Coded Reversing Character In Web Address",
+   "id": "a31121ca-b3a1-4b0a-94a9-5335224e282b",
+   "level": "high",
+   "query": "imWebSession\n| where Url matches regex \"(?i)%e2%80%a[de]\""
+  },
+  {
+   "file": "hidden_character_in_user_agent.yml",
+   "title": "Hidden Character In User Agent",
+   "id": "6cc6abd1-d1a9-4dc7-bf79-162ba8e64630",
+   "level": "high",
+   "query": "imWebSession\n| where HttpUserAgent matches regex \"[­​-‍⁠﻿؜‎‏‪-‮⁦-⁩]|\\\\\\\\x([eE]2\\\\\\\\x80\\\\\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\\\\\x81\\\\\\\\x[aA][06-9]|[cC]2\\\\\\\\x[aA][dD]|[dD]8\\\\\\\\x9[cC]|[eE][fF]\\\\\\\\x[bB][bB]\\\\\\\\x[bB][fF])\""
+  }
+ ]
+}
