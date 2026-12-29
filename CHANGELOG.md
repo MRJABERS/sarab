@@ -8,6 +8,8 @@
   The SARIF output passes the official SARIF 2.1.0 schema.
 - Allow files (`--allow`) to silence findings a team has checked, each with a reason, and `--baseline` to start
   one from today's findings. Allowed findings are still counted, and SARIF marks them as dismissed.
+- Every finding names its MITRE ATT&CK technique (MITRE ATLAS for hidden messages to AI tools) and says what
+  to do next, in English and Arabic, in the terminal, JSON, CSV, SARIF and the web page.
 
 ## 0.3.0 (29 December 2026)
 

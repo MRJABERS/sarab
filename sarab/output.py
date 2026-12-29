@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from . import __version__
+from .advice import ADVICE
 from .checks import BY_ID, CHECKS, SEVERITIES
 from .display import reveal
 
@@ -28,18 +29,20 @@ def json_lines(results):
         for f in report.findings:
             out.append(json.dumps({"file": name, "check": f.check, "severity": f.severity, "title": BY_ID[f.check].title,
                                    "where": f.where, "field": f.field, "text": f.text, "real": reveal(f.text),
-                                   "decoded": f.decoded}))
+                                   "decoded": f.decoded, "technique": ADVICE[f.check].technique,
+                                   "todo": ADVICE[f.check].todo}))
     return "\n".join(out) + ("\n" if out else "")
 
 
 def csv_text(results):
     buffer = io.StringIO()
     w = csv.writer(buffer, lineterminator="\n")
-    w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded"])
+    w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded",
+                "technique", "what to do"])
     for name, report in results:
         for f in report.findings:
             row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
-                   "yes" if f.decoded else "no"]
+                   "yes" if f.decoded else "no", ADVICE[f.check].technique, ADVICE[f.check].todo]
             w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])  # no spreadsheet formulas
     return buffer.getvalue()
 
@@ -54,9 +57,11 @@ def artifact(name):
 
 def sarif(results):
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
-              "fullDescription": {"text": c.why}, "help": {"text": c.why},
+              "fullDescription": {"text": c.why},
+              "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}"},
+              "helpUri": ADVICE[c.id].url,
               "defaultConfiguration": {"level": SARIF_LEVEL[c.severity]},
-              "properties": {"security-severity": SCORE[c.severity], "tags": ["security", "unicode"]}}
+              "properties": {"security-severity": SCORE[c.severity], "tags": ["security", "unicode", "external/mitre/attack/" + ADVICE[c.id].technique]}}
              for c in CHECKS]
     index = {c.id: i for i, c in enumerate(CHECKS)}
     findings = []

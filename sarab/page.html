@@ -8,6 +8,7 @@
 :root{--bg:#f7f3ea;--card:#fffdf8;--ink:#23262d;--soft:#636a76;--line:#ddd5c4;--accent:#9a4f12;--high:#b3261e;--medium:#8a5a00;--low:#3f6a8a}
 @media(prefers-color-scheme:dark){:root{--bg:#15171c;--card:#1e2128;--ink:#ebe8e1;--soft:#a5abb6;--line:#383d47;--accent:#eba463;--high:#ff8a80;--medium:#f0bd5b;--low:#8fc1e6}}
 *{box-sizing:border-box}
+a{color:var(--accent)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Tahoma,system-ui,sans-serif}
 main{max-width:940px;margin:auto;padding:28px 20px 72px}
 header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -49,13 +50,13 @@ const T = {
   private:"The file stays on this computer. Sarab does not save it or send it anywhere.", example:"Try an example",
   working:"Checking the file…", none:"Nothing suspicious found in {r} records. This does not prove the log is safe: Sarab only looks for misleading text.",
   some:"{n} findings in {r} records.", cut:" Showing the first {s}.", failed:"Sarab stopped responding. Check that it is still running.",
-  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", coded:"stored in coded form", big:"The file is over 100 MB. Use the command line for big files: sarab scan FILE"},
+  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", big:"The file is over 100 MB. Use the command line for big files: sarab scan FILE"},
  ar: {other:"English", intro:"يكشف النصوص المضلِّلة في السجلات الأمنية، مثل الرموز المخفية والأسماء المعكوسة والحروف المتشابهة.",
   drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 100 ميغابايت",
   private:"يبقى الملف على هذا الجهاز. لا يحفظه سراب ولا يرسله إلى أي مكان.", example:"جرّب مثالًا",
   working:"جارٍ فحص الملف…", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}. هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
   some:"النتائج: {n}. السجلات المفحوصة: {r}.", cut:" المعروض أول {s}.", failed:"توقف سراب عن الاستجابة. تأكد من أنه ما زال يعمل.",
-  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", coded:"كان مخزّنًا بصيغة مرمّزة", big:"حجم الملف أكبر من 100 ميغابايت. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
+  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", big:"حجم الملف أكبر من 100 ميغابايت. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
 };
 const $ = id => document.getElementById(id);
 let lang = (navigator.language || "").startsWith("ar") ? "ar" : "en", data = null, show = "all", message = null;
@@ -93,7 +94,10 @@ function card(f) {
   row(t("real"), real);
   if (f.characters.length) row(t("chars"), el("bdi", f.characters.join(", ")));
   const place = el("span"); place.append(el("bdi", f.where), " · ", el("bdi", f.field)); if (f.decoded) place.append(` (${t("coded")})`);
-  row(t("where"), place); a.append(d); return a;
+  row(t("where"), place);
+  row(t("todo"), el("bdi", ar ? c.todo_ar : c.todo));
+  const link = el("a", c.technique); link.href = c.url; link.target = "_blank"; link.rel = "noopener noreferrer";
+  row(t("attack"), link); a.append(d); return a;
 }
 
 async function load(url, options) {

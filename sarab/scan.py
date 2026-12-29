@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from urllib.parse import unquote
 
+from .advice import ADVICE
 from .checks import BY_ID, CHECKS
 from .display import on_screen, pieces, reveal, specials
 
@@ -118,4 +119,4 @@ def describe(finding):
     c = BY_ID[finding.check]
     return (f"[{finding.severity.upper()}] {c.title}\n    where:  {reveal(finding.where)}, {reveal(finding.field)}"
             f"{' (was stored in coded form)' if finding.decoded else ''}\n    stored: {reveal(finding.text)}\n"
-            f"    why:    {c.why}")
+            f"    why:    {c.why}\n    do:     {ADVICE[c.id].todo}\n    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}")

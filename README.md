@@ -49,6 +49,9 @@ The page opens in your browser, in English or Arabic. Drop in a log file, or pre
 Sarab has 15 checks. It also decodes web addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux
 auditd uses.
 
+Every finding says what to do next and names its [MITRE ATT&CK](https://attack.mitre.org) technique, such as
+T1036.002 Right-to-Left Override, in English and Arabic.
+
 ## Use it in a pipeline
 
 ```

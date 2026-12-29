@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from .advice import ADVICE
 from .checks import CHECKS
 from .readers import ReadError, read
 from .scan import scan
@@ -26,7 +27,9 @@ def result(records):
     used = {f.check for f in report.findings}
     return {"records": report.records, "total": report.total, "counts": dict(report.counts),
             "findings": [f.as_dict() for f in report.findings],
-            "checks": {c.id: {"title": c.title, "why": c.why, "title_ar": c.title_ar, "why_ar": c.why_ar}
+            "checks": {c.id: {"title": c.title, "why": c.why, "title_ar": c.title_ar, "why_ar": c.why_ar,
+                           "todo": ADVICE[c.id].todo, "todo_ar": ADVICE[c.id].todo_ar,
+                           "technique": f"{ADVICE[c.id].technique} {ADVICE[c.id].name}", "url": ADVICE[c.id].url}
                        for c in CHECKS if c.id in used}}
 
 
