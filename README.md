@@ -60,6 +60,7 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
 | `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
+| `sarab watch FILE` | follows a growing log and reports findings as they happen |
 | `sarab code FOLDER` | checks source code for Trojan Source and other hidden characters |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
@@ -144,6 +145,19 @@ sarab scan logs.jsonl --baseline sarab.toml     starts a file with every finding
 
 An entry can match on `check`, `text`, `field`, `file` and `where`; `field` and `file` take `*` and `?`.
 Sarab only reads an allow file when you name it, so nobody can silence it by dropping a file in a folder.
+
+## Watch a live log
+
+```
+sarab watch /var/log/nginx/access.log
+sarab watch app.jsonl --syslog 10.0.0.5:514          also sends each finding to your SIEM as CEF
+sarab watch app.jsonl --webhook https://hooks.slack.com/services/...
+```
+
+Sarab follows the file like `tail -f` and reports each finding as soon as the line is written. It keeps
+going when the log is rotated. `--syslog` sends CEF (Common Event Format, read by ArcSight, QRadar and most
+SIEMs) over UDP; `--webhook` posts a short message to Slack, Teams or any chat that takes `{"text": ...}`,
+at most 20 a minute. `sarab scan --format cef` writes the same CEF lines for files.
 
 ## Team settings and your own checks
 

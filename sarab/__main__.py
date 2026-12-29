@@ -2,7 +2,9 @@
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 from . import __version__, allow, batch, code, config, output, packs
 from .checks import SEVERITIES
@@ -54,7 +56,7 @@ def cmd_scan(a):
         result = "\n".join(text) + "\n" if text else ""
     else:
         result = {"json": output.json_lines, "csv": output.csv_text, "sarif": output.sarif,
-                  "html": output.html_report}[form](results)
+                  "html": output.html_report, "cef": output.cef_lines}[form](results)
     if a.baseline:
         Path(a.baseline).write_text(allow.baseline(results), encoding="utf-8")
         print(f"Allow file with every finding saved to {Path(a.baseline).resolve()}. Check it, then use --allow.",
@@ -67,6 +69,43 @@ def cmd_scan(a):
     if status == 0 and any(output.at_least(s, a.fail_on) for _, r in results for s in SEVERITIES if r.counts[s]):
         status = 1
     return status
+
+
+def cmd_watch(a):
+    from . import watch
+    try:
+        syslog = watch.Syslog(a.syslog) if a.syslog else None
+        hook = watch.Webhook(a.webhook) if a.webhook else None
+    except (ValueError, OSError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    if not Path(a.file).is_file():
+        print(f"Not found: {a.file}", file=sys.stderr)
+        return 2
+
+    def emit(finding):
+        if a.format == "json":
+            print(output.json_lines([(a.file, SimpleNamespace(findings=[finding]))]), end="", flush=True)
+        elif a.format == "cef":
+            print(watch.cef(a.file, finding), flush=True)
+        else:
+            print(describe(finding) + "\n", flush=True)
+        if syslog:
+            syslog.send(watch.cef(a.file, finding), finding.severity)
+        if hook:
+            hook.send(a.file, finding)
+
+    deadline = time.monotonic() + a.stop_after if a.stop_after else None
+    print(f"Watching {a.file}. Press Ctrl+C to stop.", file=sys.stderr)
+    try:
+        watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
+                     stop=lambda: deadline is not None and time.monotonic() > deadline)
+    except KeyboardInterrupt:
+        pass
+    except OSError as e:
+        print(f"{a.file}: {e}", file=sys.stderr)
+        return 2
+    return 0
 
 
 def cmd_code(a):
@@ -183,10 +222,22 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="sarab", description="Finds text in security logs that does not mean what it shows.")
     ap.add_argument("--version", action="version", version=f"sarab {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("watch", help="follow a growing log and report findings as they happen")
+    s.add_argument("file", help="the log file to follow (JSON lines or text)")
+    s.add_argument("--format", choices=["text", "json", "cef"], default="text", help="how findings are printed")
+    s.add_argument("--syslog", help="also send each finding as CEF to this syslog server, HOST:PORT (UDP)")
+    s.add_argument("--webhook", help="also post each finding to this chat webhook (Slack, Teams), at most 20 a minute")
+    s.add_argument("--from-start", action="store_true", help="check what is already in the file first")
+    s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
+    s.add_argument("--config", help="a settings file with your own checks")
+    s.add_argument("--interval", type=float, default=1.0, help=argparse.SUPPRESS)
+    s.add_argument("--stop-after", type=float, default=0, help=argparse.SUPPRESS)
+    s.set_defaults(run=cmd_watch)
+    subs = {"watch": s}
     s = sub.add_parser("scan", help="check log files (.evtx, JSON, CSV or text)")
     s.add_argument("files", nargs="+", help="log files or folders (.gz too), wildcards, or - for standard input")
     s.add_argument("--jobs", type=int, default=0, help="files to scan at the same time (default: one per CPU core)")
-    s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html"], default="text",
+    s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html", "cef"], default="text",
                    help="json: one object per finding; sarif: for GitHub and security dashboards")
     s.add_argument("--json", action="store_true", help="the same as --format json")
     s.add_argument("--out", help="save the results to this file")
@@ -198,7 +249,7 @@ def main(argv=None):
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.add_argument("--config", help="a settings file with default options and your own checks")
     s.set_defaults(run=cmd_scan)
-    subs = {"scan": s}
+    subs["scan"] = s
     s = sub.add_parser("web", help="open the web page on this computer")
     s.add_argument("--port", type=int, default=8642)
     s.add_argument("--no-browser", action="store_true")

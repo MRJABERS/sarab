@@ -89,6 +89,12 @@ def sarif(results, checks=CHECKS):
     return json.dumps(doc, indent=1) + "\n"
 
 
+def cef_lines(results):
+    """One CEF line per finding, for SIEMs that read Common Event Format (ArcSight, QRadar and others)."""
+    from .watch import cef
+    return "".join(cef(name, f) + "\n" for name, report in results for f in report.findings)
+
+
 def html_report(results, title="Sarab scan", checked=None):
     """One self-contained page for people: no scripts, nothing loaded from the internet.
     Everything from the log is escaped, and special characters are spelled out."""

@@ -33,6 +33,7 @@ from .checks import BY_ID, SEVERITIES, Check, register
 OPTIONS = {
     "scan": {"format": str, "out": str, "fail-on": str, "allow": str, "limit": int, "encoding": str, "jobs": int},
     "code": {"format": str, "out": str, "fail-on": str, "allow": str, "exclude": list},
+    "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str},
 }
 CHECK_KEYS = {"id", "severity", "title", "why", "title-ar", "why-ar", "pattern", "unless", "needs",
               "ignore-case", "todo", "todo-ar", "technique", "technique-name", "url"}
@@ -109,7 +110,7 @@ def load(path):
         raise ConfigError(f"The settings file {path} is not valid TOML: {e}") from e
     unknown = set(data) - set(OPTIONS) - {"check"}
     if unknown:
-        raise ConfigError(f"{path}: unknown section {', '.join(sorted(unknown))}. Use [scan], [code] or [[check]]")
+        raise ConfigError(f"{path}: unknown section {', '.join(sorted(unknown))}. Use [scan], [code], [watch] or [[check]]")
     config = Config()
     for command, allowed in OPTIONS.items():
         section = data.get(command, {})

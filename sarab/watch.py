@@ -1,0 +1,153 @@
+"""
+sarab watch: follows a growing log, like tail -f, and reports each finding as soon as it is written.
+Findings can also go to a SIEM as CEF over syslog, or to a chat webhook (Slack, Teams and similar).
+Handles log rotation: when the file is replaced or shrinks, it starts again from the top.
+"""
+import io
+import json
+import os
+import socket
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+from . import __version__
+from .advice import ADVICE
+from .checks import BY_ID
+from .display import reveal
+from .readers import ReadError, read
+from .scan import scan
+
+CEF_SEVERITY = {"high": 8, "medium": 5, "low": 3}
+MAX_LINE = 1024 * 1024                  # a line longer than this is checked in pieces
+
+
+def _header(text):
+    return str(text).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def _value(text):
+    return (str(text).replace("\\", "\\\\").replace("=", "\\=").replace("\r", "\\r").replace("\n", "\\n"))
+
+
+def cef(name, finding):
+    """One finding as a CEF line. Everything from the log is revealed first, so no hidden or control
+    characters reach the SIEM, and CEF's special characters are escaped."""
+    c, a = BY_ID[finding.check], ADVICE[finding.check]
+    ext = {"msg": reveal(finding.text), "fname": reveal(name), "cs1Label": "field", "cs1": reveal(finding.field),
+           "cs2Label": "where", "cs2": reveal(finding.where), "cs3Label": "technique", "cs3": a.technique,
+           "cs4Label": "todo", "cs4": a.todo}
+    extension = " ".join(f"{k}={_value(v)}" for k, v in ext.items())
+    return (f"CEF:0|MRJABERS|Sarab|{_header(__version__)}|{_header(c.id)}|{_header(c.title)}|"
+            f"{CEF_SEVERITY[c.severity]}|{extension}")
+
+
+class Syslog:
+    """Sends CEF lines to a syslog server over UDP, with an RFC 5424 header."""
+
+    def __init__(self, address):
+        host, _, port = address.rpartition(":")
+        if not host or not port.isdigit():
+            raise ValueError("Write the syslog server as HOST:PORT, for example 10.0.0.5:514")
+        self.target = (host.strip("[]"), int(port))
+        family = socket.AF_INET6 if ":" in self.target[0] else socket.AF_INET
+        self.sock = socket.socket(family, socket.SOCK_DGRAM)
+        self.host = socket.gethostname()
+
+    def send(self, line, severity):
+        priority = 8 + {"high": 2, "medium": 4, "low": 5}[severity]          # facility user, critical/warning/notice
+        stamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        message = f"<{priority}>1 {stamp} {self.host} sarab - - - {line}"
+        self.sock.sendto(message.encode("utf-8")[:65000], self.target)
+
+
+class Webhook:
+    """Posts a short message per finding as JSON {"text": ...}, which Slack and Teams accept.
+    At most `per_minute` messages a minute, so a flood of findings cannot flood the chat."""
+
+    def __init__(self, url, per_minute=20):
+        if urlparse(url).scheme not in ("https", "http"):
+            raise ValueError("The webhook must be an http or https address")
+        self.url, self.per_minute, self.sent, self.held = url, per_minute, [], 0
+
+    def send(self, name, finding):
+        now = time.monotonic()
+        self.sent = [t for t in self.sent if now - t < 60]
+        if len(self.sent) >= self.per_minute:
+            self.held += 1
+            return
+        self.sent.append(now)
+        c = BY_ID[finding.check]
+        more = f" ({self.held} more findings were not posted)" if self.held else ""
+        self.held = 0
+        text = (f"Sarab {c.severity.upper()}: {c.title} in {reveal(name)}, {reveal(finding.where)}, "
+                f"{reveal(finding.field)}: {reveal(finding.text)[:300]}{more}")
+        request = urllib.request.Request(self.url, json.dumps({"text": text}).encode(),
+                                         {"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(request, timeout=5).close()
+        except OSError as e:
+            print(f"The webhook did not answer: {e}", file=sys.stderr)
+
+
+class Follower:
+    """Reads the lines added to a file since the last call."""
+
+    def __init__(self, path, from_start=False):
+        self.path, self.file, self.id, self.partial, self.number = path, None, None, b"", 0
+        self._open(from_start)
+
+    def _open(self, from_start):
+        if self.file:
+            self.file.close()
+        self.file = open(self.path, "rb")
+        stat = os.fstat(self.file.fileno())
+        self.id = (stat.st_dev, stat.st_ino)
+        if not from_start:
+            self.file.seek(0, os.SEEK_END)
+
+    def _rotated(self):
+        try:
+            stat = os.stat(self.path)
+        except OSError:
+            return False                                # gone for a moment during rotation: wait
+        return (stat.st_dev, stat.st_ino) != self.id or stat.st_size < self.file.tell()
+
+    def lines(self):
+        if self._rotated():
+            self._open(from_start=True)
+            self.partial, self.number = b"", 0
+        data = self.partial + self.file.read()
+        *complete, self.partial = data.split(b"\n")
+        if len(self.partial) > MAX_LINE:
+            complete.append(self.partial)
+            self.partial = b""
+        for line in complete:
+            self.number += 1
+            if line.strip():
+                yield self.number, line
+
+
+def check_line(name, number, line, encoding=None):
+    """The findings in one line of a log (JSON or text)."""
+    try:
+        # Read as a line of JSON or text, whatever the file is called: a CSV header is not repeated per line.
+        records = [(f"line {number}", fields) for _, fields in read(io.BytesIO(line), "line.log", encoding)]
+    except ReadError:
+        return []
+    return scan(records).findings
+
+
+def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None):
+    """Calls emit(finding) for every finding in lines added to path, until stop() is true."""
+    follower = Follower(path, from_start)
+    try:
+        while not stop():
+            for number, line in follower.lines():
+                for finding in check_line(path, number, line, encoding):
+                    emit(finding)
+            time.sleep(interval)
+    finally:
+        follower.file.close()
