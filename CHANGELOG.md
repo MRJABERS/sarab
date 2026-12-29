@@ -2,6 +2,8 @@
 
 ## 0.4.0 (29 December 2026)
 
+- `sarab scan` takes folders, wildcards and gzip-compressed or rotated logs (`app.log.2.gz`), and scans
+  several files at once (`--jobs`). A final line totals all files.
 - `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
 - `sarab scan` for pipelines: `--format json|csv|sarif`, `--out`, `--fail-on`, and `-` to read standard input.

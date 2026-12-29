@@ -55,6 +55,7 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 |---|---|
 | `sarab web` | opens the web page on this computer |
 | `sarab scan FILE` | checks log files: Windows `.evtx`, JSON, CSV or plain text |
+| `sarab scan /var/log/app` | checks a whole folder, `.gz` and rotated logs too, several files at once |
 | `sarab scan FILE --format html --out report.html` | a report page to share: no scripts, works offline |
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |

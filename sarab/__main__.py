@@ -1,29 +1,20 @@
 """The commands: sarab scan, sarab web, sarab test, sarab export, sarab rules."""
 import argparse
-import io
 import json
 import sys
 from pathlib import Path
 
-from . import __version__, allow, code, output, packs
+from . import __version__, allow, batch, code, output, packs
 from .checks import SEVERITIES
 from .engine_check import check
 from .matcher import load_rules
 from .measure import false_alarms, measure, scanner_alarms
 from .normal import NORMAL
-from .readers import ReadError, read
 from .report import build, text_summary
-from .scan import describe, scan
+from .scan import describe
 from .tricks import TRICKS
 
 OUR_RULES = Path(__file__).with_name("rules")
-
-
-def open_log(name):
-    """A seekable binary stream. "-" is standard input, read whole."""
-    if name == "-":
-        return io.BytesIO(sys.stdin.buffer.read())
-    return open(name, "rb")
 
 
 def cmd_scan(a):
@@ -36,14 +27,14 @@ def cmd_scan(a):
         except allow.AllowError as e:
             print(e, file=sys.stderr)
             return 2
-    for name in a.files:
-        try:
-            with open_log(name) as f:
-                report = scan(read(f, "stdin" if name == "-" else name, a.encoding), limit=a.limit,
-                              allow=(lambda finding, file: allow.reason(rules, finding, file)) if rules else None,
-                              file=name)
-        except (OSError, ReadError) as e:
-            print(f"{name}: {e}", file=sys.stderr)
+    names = batch.expand(a.files)
+    if not names:
+        print("No log files found there.", file=sys.stderr)
+        return 2
+    jobs = a.jobs if a.jobs else batch.default_jobs()
+    for name, report, error in batch.scan_files(names, a.encoding, a.limit, rules, jobs):
+        if error:
+            print(f"{name}: {error}", file=sys.stderr)
             status = 2
             continue
         results.append((name, report))
@@ -54,6 +45,10 @@ def cmd_scan(a):
             text.append(f"{name}: {report.records} records checked, {counts}{allowed}")
             if report.total > len(report.findings):
                 text.append(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
+    if form == "text" and len(results) > 1:
+        total = ", ".join(f"{sum(r.counts[s] for _, r in results)} {s}" for s in SEVERITIES
+                          if any(r.counts[s] for _, r in results)) or "nothing suspicious"
+        text.append(f"In all: {len(results)} files, {sum(r.records for _, r in results)} records, {total}")
     if form == "text":
         result = "\n".join(text) + "\n" if text else ""
     else:
@@ -188,7 +183,8 @@ def main(argv=None):
     ap.add_argument("--version", action="version", version=f"sarab {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
     s = sub.add_parser("scan", help="check log files (.evtx, JSON, CSV or text)")
-    s.add_argument("files", nargs="+", help="log files, or - to read standard input")
+    s.add_argument("files", nargs="+", help="log files or folders (.gz too), wildcards, or - for standard input")
+    s.add_argument("--jobs", type=int, default=0, help="files to scan at the same time (default: one per CPU core)")
     s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html"], default="text",
                    help="json: one object per finding; sarif: for GitHub and security dashboards")
     s.add_argument("--json", action="store_true", help="the same as --format json")
