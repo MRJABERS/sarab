@@ -1,5 +1,13 @@
 # Changes
 
+## 0.3.0 (29 December 2026)
+
+- An Elastic 9.6.0 lab: runs Elastic's own 786 EQL rules on Sarab's events, converts Sarab's rules with
+  pySigma and tests Elastic's Apache log reader.
+- Two rules now convert to Elastic's EQL and Lucene: the terminal codes rule writes the ESC character
+  itself instead of `\x1b`, and the wide web address rule writes `[hH][tT][tT][pP]` instead of `(?i)`.
+  Both still match the same tricks and stay quiet on the same normal events.
+
 ## 0.2.0 (28 December 2026)
 
 - Renamed from LogMirage to Sarab, and turned into a scanner for real logs: Windows `.evtx`, JSON, CSV and

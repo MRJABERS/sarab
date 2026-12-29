@@ -13,8 +13,9 @@ logsource:
     product: windows
 detection:
     selection:
-        # U+FF01 to U+FF5E in the host part
-        CommandLine|re: "(?i)https?://[^/\\s]*[\uff01-\uff5e]"
+        # U+FF01 to U+FF5E in the host part. [hH][tT]... instead of (?i): converters cannot
+        # write the wide letters ignoring case for Elasticsearch
+        CommandLine|re: "[hH][tT][tT][pP][sS]?://[^/\\s]*[\uff01-\uff5e]"
     condition: selection
 falsepositives:
     - East Asian text typed into an address

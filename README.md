@@ -4,6 +4,7 @@
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
 [![Tested in Wazuh 5](https://img.shields.io/badge/tested%20in-Wazuh%205.0.0-informational)](lab/wazuh)
+[![Tested in Elastic 9](https://img.shields.io/badge/tested%20in-Elastic%209.6.0-informational)](lab/elastic)
 
 Finds text in security logs that does not mean what it shows. *Sarab* is Arabic for mirage.
 
@@ -76,19 +77,25 @@ own logs first.
 
 ## Does a real SIEM catch them?
 
-Tested on 28 December 2026 in [Wazuh](https://wazuh.com) 5.0.0, using its own log readers for Sysmon,
-auditd and Apache. The [Wazuh lab](lab/wazuh) lets you repeat every result on your own computer.
+Tested in two SIEMs on 28 and 29 December 2026. The [Wazuh lab](lab/wazuh) and the
+[Elastic lab](lab/elastic) let you repeat every result on your own computer.
 
-| | Result |
-|---|---|
-| Wazuh's own 636 rules, plain attacks | caught 4 of 15 |
-| The same 4 attacks with Sarab's tricks | **all 4 hidden** |
-| Wazuh with Sarab's 12 rules added | caught **12 of 15** tricks |
-| False alarms on 50 normal events | Wazuh's rules 2, Sarab's rules 1 |
+| | [Wazuh](https://wazuh.com) 5.0.0 | [Elastic](https://www.elastic.co) 9.6.0 |
+|---|---|---|
+| The SIEM's own rules, plain attacks | caught 4 of 15 | caught 4 of 15 |
+| The same attacks with Sarab's tricks | **all 4 hidden** | **3 of 4 hidden** |
+| With Sarab's 12 rules added | caught **12 of 15** tricks | caught **13 of 15** tricks |
+| False alarms on 50 normal events | own rules 2, Sarab's 1 | own rules 1, Sarab's 1 |
+
+Wazuh was tested with its own rules (636) and log readers for Sysmon, auditd and Apache. Elastic was
+tested with its 786 EQL rules for Windows, Linux and all systems, and Sarab's rules converted with
+pySigma. Elastic has its own rule for the reversed-name character, so that one trick was caught there.
 
 The lab also found that Wazuh cannot read an Apache log line when the visitor's browser name contains a
 character Apache writes as `\xhh`: a hidden character, an accented letter, Arabic text or a tab. The line
 is left unclassified, so a SQL injection in it is missed. Normal Arabic visitors can cause this too.
+Elastic reads those lines, but keeps the hidden character as the text `\xe2\x80\x8c`, so a rule
+looking for the character itself does not find it.
 
 ## How well was it checked?
 
@@ -102,8 +109,9 @@ is left unclassified, so a SQL injection in it is missed. Normal Arabic visitors
 
 - "Nothing suspicious found" does not mean a log is safe. Sarab only looks for misleading text.
 - The tricks, normal events and checks were written by the same person. Real false alarm rates will differ.
-- It has been tested in Wazuh 5.0.0 only, with made-up events sent through Wazuh's rule tester, not
-  through real agents. Other SIEMs may clean or draw text differently.
+- It has been tested in Wazuh 5.0.0 and Elastic 9.6.0 only, with made-up events sent through Wazuh's
+  rule tester and loaded straight into Elasticsearch, not through real agents. Other SIEMs may clean or
+  draw text differently.
 - The hidden name tricks only beat checks on the name. With Mimikatz's usual commands typed after it, the
   public rule still matches.
 - The wide digits trick depends on the program and on Windows language settings.
