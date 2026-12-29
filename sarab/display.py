@@ -1,12 +1,22 @@
 """What a person sees on screen, next to what is really stored in the log."""
 import re
 import unicodedata
+from functools import lru_cache
 
 from bidi import get_display
 
 # Characters that change text direction, or take no space on screen.
 DIRECTION = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
-HIDDEN = "\u00ad\u200b\u200c\u200d\u2060\ufeff"
+def _ranges(*pairs):
+    return "".join(chr(c) for a, b in pairs for c in range(a, b + 1))
+
+
+# Everything Unicode says a program should draw as nothing, except the tags (they have their own check),
+# and the control codes that are not a line end, a tab or used by the terminal check.
+HIDDEN = "\u00ad\u200b\u200c\u200d\u2060\ufeff" + _ranges(
+    (0x34F, 0x34F), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2061, 0x2065), (0x206A, 0x206F), (0xFE00, 0xFE0F),
+    (0xFFF0, 0xFFFB), (0x13430, 0x1343F), (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0100, 0xE01EF),
+    (0x01, 0x07), (0x0E, 0x1A), (0x1C, 0x1F), (0x7F, 0x84), (0x86, 0x9A), (0x9C, 0x9F))
 BLANK = "\u3164\u2800\uffa0\u115f\u1160"                     # look like empty space but are not spaces
 _ERASED = re.compile(r".*\x1b\[[0-3]?K\r|.*\x1b\[2J(\x1b\[H)?", re.S)
 _BROKEN = re.compile("[\ud800-\udfff]")
@@ -19,22 +29,34 @@ def on_screen(text):
     text = _ESCAPE.sub("", _ERASED.sub("", text))            # a terminal obeys these codes
     text = _BROKEN.sub("\ufffd", text)                       # half of a broken emoji: the drawing code refuses it
     shown = get_display(text, base_dir="L")
-    return "".join(ch for ch in shown if ch not in DIRECTION + HIDDEN and not _is_tag(ch))
+    return "".join(ch for ch in shown if ch not in _UNSEEN and not _is_tag(ch))
 
 
 def _is_tag(ch):
     return 0xE0000 <= ord(ch) <= 0xE007F
 
 
+_UNSEEN = frozenset(DIRECTION + HIDDEN)
+_SPELLED_OUT = _UNSEEN | frozenset(BLANK)
+
+
 def is_special(ch):
     """Characters that are easy to miss or can control the screen, so they get spelled out."""
     if " " <= ch <= "~":
         return False
-    return (ch in DIRECTION + HIDDEN + BLANK or _is_tag(ch) or ch == "\u0640"
+    return (ch in _SPELLED_OUT or _is_tag(ch) or ch == "\u0640"
             or unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Zs", "Zl", "Zp")
             or ch.isdigit()                                 # Arabic, Persian, wide digits
             or "\uff01" <= ch <= "\uff5e" or ch in "\u2013\u2014\u2015"
-            or "\u0370" <= ch <= "\u052f")                  # Greek and Cyrillic lookalikes
+            or "\u0370" <= ch <= "\u052f"                   # Greek and Cyrillic lookalikes
+            or ch in _imitators())
+
+
+@lru_cache(maxsize=1)
+def _imitators():
+    """Characters that look like normal letters or signs, apart from those people write every day."""
+    from .disguise import unusual                       # here, not at the top: disguise.py uses this file
+    return unusual()
 
 
 def reveal(text):

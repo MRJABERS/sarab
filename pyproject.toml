@@ -23,7 +23,7 @@ sarab = "sarab.__main__:main"
 packages = ["sarab"]
 
 [tool.setuptools.package-data]
-sarab = ["page.html", "rules/*.yml", "packs/*.json"]
+sarab = ["page.html", "lookalikes.json", "rules/*.yml", "packs/*.json"]
 
 [tool.setuptools.dynamic]
 version = { attr = "sarab.__version__" }

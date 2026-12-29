@@ -4,7 +4,7 @@ Made from the code by `python tools/build_docs.py`: do not edit by hand.
 
 Severity: **high** means the text is very likely a trick; **medium** means it is unusual and worth a look; **low** is often normal.
 
-## Log checks (16)
+## Log checks (19)
 
 `sarab scan`, `sarab watch` and the web page run these.
 
@@ -18,10 +18,13 @@ Severity: **high** means the text is very likely a trick; **medium** means it is
 | [Invisible message](#invisible-message) | `invisible-tags` | high | AML.T0051 |
 | [Lookalike letters from another alphabet](#lookalike-letters-from-another-alphabet) | `lookalike-letters` | medium | T1036 |
 | [Arabic digit inside a Latin word](#arabic-digit-inside-a-latin-word) | `digit-in-word` | medium | T1036 |
-| [Arabic mark inside a Latin word](#arabic-mark-inside-a-latin-word) | `marks-in-word` | medium | T1027.010 |
+| [Foreign mark inside a Latin word](#foreign-mark-inside-a-latin-word) | `marks-in-word` | medium | T1027.010 |
 | [Port or address in Arabic digits](#port-or-address-in-arabic-digits) | `arabic-port` | medium | T1027 |
 | [Wide characters in a command or address](#wide-characters-in-a-command-or-address) | `wide-characters` | medium | T1027.010 |
 | [Unusual dash in a PowerShell command](#unusual-dash-in-a-powershell-command) | `odd-dash` | medium | T1027.010 |
+| [Word disguised as a known program](#word-disguised-as-a-known-program) | `imitates-program` | high | T1036.005 |
+| [Sign that looks like a slash, dot, colon or dash](#sign-that-looks-like-a-slash-dot-colon-or-dash) | `disguised-sign` | medium | T1027.010 |
+| [Unusual space in a command](#unusual-space-in-a-command) | `odd-space` | medium | T1027.010 |
 | [Direction character with no Arabic text](#direction-character-with-no-arabic-text) | `direction-without-arabic` | medium | T1036.002 |
 | [Line that overwrites itself](#line-that-overwrites-itself) | `overwritten-line` | medium | T1564 |
 | [Names may appear swapped](#names-may-appear-swapped) | `swapped-names` | low | T1036 |
@@ -127,13 +130,13 @@ Unicode tag characters can carry a whole hidden message. AI tools may read it ev
 
 `lookalike-letters`, **medium**, [T1036 Masquerading](https://attack.mitre.org/techniques/T1036/)
 
-A Latin word contains a Greek or Cyrillic letter that looks the same.
+A Latin word contains a letter from another alphabet, or a fancy version of a letter, that looks the same.
 
 **What to do:** Compare the name with the real one letter by letter. A lookalike name of a system program or domain is a strong sign of an attack.
 
 <div dir="rtl" lang="ar">
 
-**حروف متشابهة من أبجدية أخرى**: كلمة لاتينية تحتوي على حرف يوناني أو سيريلي له الشكل نفسه.
+**حروف متشابهة من أبجدية أخرى**: كلمة لاتينية تحتوي على حرف من أبجدية أخرى، أو على شكل مزخرف من الحرف، يبدو مثله.
 
 **ماذا تفعل:** قارن الاسم بالاسم الحقيقي حرفًا حرفًا. تقليد اسم برنامج نظام أو نطاق علامة قوية على هجوم.
 
@@ -155,17 +158,17 @@ Some Arabic digits look like letters, for example ٥ and o.
 
 </div>
 
-### Arabic mark inside a Latin word
+### Foreign mark inside a Latin word
 
 `marks-in-word`, **medium**, [T1027.010 Obfuscated Files or Information: Command Obfuscation](https://attack.mitre.org/techniques/T1027/010/)
 
-Tatweel or a vowel mark splits a Latin word, so searches and rules for the word miss it.
+Tatweel, a vowel mark or a similar sign splits a Latin word, so searches and rules for the word miss it.
 
 **What to do:** Remove the mark and search for the plain word. Tatweel has no reason to be inside a Latin word.
 
 <div dir="rtl" lang="ar">
 
-**علامة عربية داخل كلمة لاتينية**: تطويل أو حركة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.
+**علامة من كتابة أخرى داخل كلمة لاتينية**: تطويل أو حركة أو علامة مشابهة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.
 
 **ماذا تفعل:** احذف العلامة وابحث عن الكلمة المجردة. لا سبب لوجود التطويل داخل كلمة لاتينية.
 
@@ -216,6 +219,54 @@ PowerShell accepts long dashes as a normal dash. A rule that searches for the no
 **شرطة غير معتادة في أمر PowerShell**: يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.
 
 **ماذا تفعل:** استبدل الشرطة الطويلة بشرطة عادية وافحص أمر PowerShell مجددًا، مثلًا بحثًا عن -enc.
+
+</div>
+
+### Word disguised as a known program
+
+`imitates-program`, **high**, [T1036.005 Masquerading: Match Legitimate Resource Name or Location](https://attack.mitre.org/techniques/T1036/005/)
+
+The word looks like the name of a program that attackers use or imitate, but it is stored with different characters. Searches and rules for the real name miss it.
+
+**What to do:** Search for the real name the finding shows. Check the path, signature and hash of the file, and who ran it.
+
+<div dir="rtl" lang="ar">
+
+**كلمة متنكّرة باسم برنامج معروف**: تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، لكنها مخزّنة برموز مختلفة، فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.
+
+**ماذا تفعل:** ابحث عن الاسم الحقيقي الذي تعرضه النتيجة، وافحص مسار الملف وتوقيعه وبصمته ومن شغّله.
+
+</div>
+
+### Sign that looks like a slash, dot, colon or dash
+
+`disguised-sign`, **medium**, [T1027.010 Obfuscated Files or Information: Command Obfuscation](https://attack.mitre.org/techniques/T1027/010/)
+
+A command, path or address contains a sign from another part of Unicode that looks like the normal one. Some programs turn it into the normal one; rules see it as different.
+
+**What to do:** Replace the sign with the normal one and read the command, path or address again.
+
+<div dir="rtl" lang="ar">
+
+**علامة تشبه الشرطة أو النقطة أو النقطتين**: يحتوي أمر أو مسار أو عنوان على علامة تشبه العلامة العادية. بعض البرامج تحوّلها إلى العادية، بينما تراها القواعد مختلفة.
+
+**ماذا تفعل:** استبدل العلامة بالعلامة العادية واقرأ الأمر أو المسار أو العنوان من جديد.
+
+</div>
+
+### Unusual space in a command
+
+`odd-space`, **medium**, [T1027.010 Obfuscated Files or Information: Command Obfuscation](https://attack.mitre.org/techniques/T1027/010/)
+
+This space is not the one from the space bar. It looks the same, but a rule that expects a normal space does not match.
+
+**What to do:** Replace the space with a normal one and search again. Copying from a web page can also cause this.
+
+<div dir="rtl" lang="ar">
+
+**مسافة غير معتادة في أمر**: هذه المسافة ليست مسافة لوحة المفاتيح. تبدو مثلها، لكن القاعدة التي تتوقع مسافة عادية لا تطابقها.
+
+**ماذا تفعل:** استبدل المسافة بمسافة عادية وابحث من جديد. قد يسبب النسخ من صفحة ويب ذلك أيضًا.
 
 </div>
 

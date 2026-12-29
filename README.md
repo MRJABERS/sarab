@@ -17,7 +17,7 @@ Everything runs on your own computer. Sarab does not send your logs anywhere.
 
 **What you get**
 
-- **16 log checks** for Windows `.evtx`, JSON, CSV and plain text, including lookalike web addresses (`xn--`).
+- **19 log checks** for Windows `.evtx`, JSON, CSV and plain text, including lookalike web addresses (`xn--`).
 - **A source code check** for Trojan Source (CVE-2021-42574), with a GitHub Action for pull requests.
 - **Rules for your SIEM**, ready to paste: Splunk, Elastic, Microsoft Defender and Sentinel, IBM QRadar.
 - **Advice in every finding**: what to do next and the MITRE ATT&CK technique, in English and Arabic.
@@ -68,7 +68,17 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
 
-Sarab has 16 log checks. The newest finds web addresses that imitate others, such as
+Sarab has 19 log checks. They do not only look for tricks somebody listed. Sarab works out what each unusual
+word *looks like*, using Unicode's own list of lookalike characters and the characters Windows turns into normal
+ones, and asks whether it pretends to be something else:
+
+| In the log | Sarab says |
+|---|---|
+| `mímikatz`, `𝗆imikatz`, `mimi漢katz` | looks like mimikatz |
+| `svch0st.exe`, `srnss.exe`, `scvhost.exe` | looks like svchost, smss, svchost |
+| `evil․com` (the dot is U+2024) | a sign that looks like a dot |
+
+One check finds web addresses that imitate others, such as
 `xn--80ak6aa92e.com`, which a browser shows as аррӏе.com in Cyrillic letters. Sarab also decodes web
 addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux auditd uses.
 
@@ -304,7 +314,19 @@ One example of each trick proves little: Sarab once passed all 15 and still miss
 - **Damaged and hostile input:** random text, broken files, cut-off archives and lines made to be slow, on
   every test run. This found real mistakes, now fixed: one zero byte used to hide a whole log.
 
-You can repeat it: `python tools/variants.py`, and `python -m unittest tests.test_robust`.
+Those tricks and variants were still chosen by Sarab's author. So version 0.5.0 was also tested with characters
+nobody chose:
+
+| Test | Version 0.4.0 | Now |
+|---|---|---|
+| Each of 149,123 Unicode characters, hidden inside `powershell` | not measured | all caught |
+| Each of 2,218 invisible characters, marks and spaces, inside `mimikatz` | 41 | all caught |
+| Each of 998 characters that software treats as a normal letter, inside `mimikatz` | 62 | all caught |
+| Each of 18 unusual spaces, in `net user` | 0 | all caught |
+| False alarms on 77,503 real words and dates from 889 language settings of Windows | not measured | 1 |
+
+You can repeat it: `python tools/variants.py`, `python tools/harmless_words.py` (Windows), and
+`python -m unittest tests.test_disguise tests.test_robust`.
 
 Smaller checks from earlier versions:
 
@@ -317,9 +339,13 @@ Smaller checks from earlier versions:
 ## Limits
 
 - "Nothing suspicious found" does not mean a log is safe. Sarab only looks for misleading text.
-- Catching every variant here does not mean catching everything. The tricks, variants, normal events and checks
-  were written by the same person, so a trick nobody here thought of can still get through. If you find one,
-  please open an issue.
+- No tool catches every trick. "Any character" above is about names Sarab knows (about 100 programs that attackers
+  use or imitate). In a word it does not know, it finds characters that are invisible or look like normal ones, but
+  an accent (`invòice`) is seen as normal writing. If you find a trick that gets through, please open an issue.
+- Sarab does not look at commands hidden with ordinary letters and signs, such as `m^imi^katz`, base64 or a
+  renamed program. Your SIEM or antivirus needs its own rules for those.
+- The rules for SIEMs know fewer characters than the scanner, because a SIEM rule cannot work out what a word looks
+  like. For full coverage, run `sarab scan` or `sarab watch` and send the findings to your SIEM.
 - The real logs above are mostly in English, so they say little about false alarms on real Arabic logs.
 - The swapped folders rule only looks at `robocopy` with an option that deletes. An ordinary copy between two
   Arabic folders looks the same on screen but is normal, so only the scanner mentions it, as low.

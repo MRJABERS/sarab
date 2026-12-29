@@ -1,0 +1,256 @@
+"""
+Finds disguised text by what it does, not by a list of known tricks.
+
+Every text trick has the same goal: a person or a program reads one thing, and a search or rule sees
+another. So Sarab reduces each unusual word to what it looks like, using Unicode's list of lookalike
+characters and the list of characters that Windows itself turns into normal ones. Then it asks:
+
+- Is the word pretending to be a known program? Then any character is suspicious, even one Sarab has
+  never seen, because the rest of the name gives it away.
+- Is there a character that takes no space, or that looks like a normal letter, dash, slash or space, in
+  a place where no language uses it?
+
+Letters people really write (é, ł, ø, Arabic next to Latin, Japanese next to Latin) stay quiet.
+"""
+import json
+import re
+import unicodedata
+from functools import lru_cache
+from pathlib import Path
+
+from .display import BLANK, DIRECTION, HIDDEN
+
+# Names an attacker gains from hiding. The second list holds ordinary words, so those need .exe.
+TOOLS = """powershell mimikatz certutil rundll32 regsvr32 bitsadmin wscript cscript mshta schtasks vssadmin wevtutil
+bcdedit wbadmin msbuild installutil psexec psexesvc procdump netcat cobaltstrike meterpreter metasploit msfvenom
+msfconsole sqlmap nikto gobuster rubeus sharphound bloodhound lazagne ntdsutil whoami systeminfo tasklist taskkill
+ipconfig nltest robocopy svchost lsass winlogon csrss wininit lsadump sekurlsa logonpasswords encodedcommand
+downloadstring frombase64string passwd sudoers dsquery adfind wmiexec impacket systemctl crontab netsh dllhost
+taskhostw conhost spoolsv ntoskrnl anydesk teamviewer""".split()
+PROGRAMS = """cmd net net1 sc reg at wmic curl services smss explorer notepad find expand route teams onedrive chrome
+firefox msedge winword excel outlook python pwsh ssh ftp nc nmap hydra userinit logonui""".split()
+SYSTEM = """svchost lsass explorer services csrss winlogon wininit smss spoolsv dllhost taskhostw conhost rundll32
+powershell certutil regsvr32 wscript cscript chrome msedge firefox outlook""".split()
+
+# Letters that look like an ASCII one, but that real languages write next to ordinary letters.
+_WRITTEN = set("ÆæÐðĐđĦħıŁłØøŒœßŦŧƁƂƑƒƗƟǤǥɡɣɩʋƖƲƔʏªº²³¹εƐɛꞌʼǀǁǂǃ")
+_CJK = "\u1100-\u11ff\u2e80-\u30ff\u3100-\u9fff\ua000-\ua4cf\uac00-\ud7af\uf900-\ufaff"
+_IS_CJK = re.compile(f"[{_CJK}]")
+_HAS_CJK = re.compile("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+_WORDS = re.compile(r"[^ \t\r\n\"'<>|,;()\[\]{}=\\/.:@&*?!#%^~`+$]{3,80}(?:\.exe)?", re.I)
+_COMMAND = re.compile(r"(?i)\b(?:powershell|pwsh|cmd)\b|\.(?:exe|com|bat|cmd|ps1|dll|sh|py)(?![A-Za-z0-9])")
+_ONLY_OTHER = re.compile("[\u0590-\u08ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")   # no lookalikes here
+_TOUCHES = re.compile("[A-Za-z][^\x00-\x7f]")
+_EDGES = re.compile(r"^[-_]+|[-_]+$")
+_INVISIBLE = frozenset(HIDDEN + BLANK + DIRECTION)
+_SPACES = frozenset(chr(c) for c in range(0xA0, 0x3001) if unicodedata.category(chr(c))[0] == "Z") | set("\x85\x0b\x0c")
+_TOOL_SET, _PROGRAM_SET, _BY_LENGTH = frozenset(TOOLS), frozenset(PROGRAMS), {}
+for _name in TOOLS:
+    _BY_LENGTH.setdefault(len(_name), []).append(_name)
+
+
+@lru_cache(maxsize=1)
+def table():
+    """{character: the ASCII character it looks like or is turned into}"""
+    data = json.loads(Path(__file__).with_name("lookalikes.json").read_text("ascii"))
+    out = {}
+    for part in ("becomes", "looks"):                   # looks wins: it is what a person sees
+        for plain, chars in data[part].items():
+            out.update(dict.fromkeys(chars, plain))
+    return out
+
+
+@lru_cache(maxsize=20_000)
+def base(ch):
+    """What one character looks like: ASCII, "" for nothing visible, or "\\0" for something else."""
+    if ch.isascii():
+        return "" if ch in _INVISIBLE else ch
+    if ch in _INVISIBLE or 0xE0000 <= ord(ch) <= 0xE0FFF or unicodedata.category(ch) in ("Mn", "Me"):
+        return ""
+    plain = table().get(ch) or "".join(c for c in unicodedata.normalize("NFKD", ch)
+                                       if unicodedata.category(c) != "Mn")
+    return plain if len(plain) == 1 and plain.isascii() else table().get(plain, "\0")
+
+
+def _class(chars):
+    return "[" + "".join(re.escape(c) for c in sorted(chars)) + "]"
+
+
+def _letter_sets():
+    """near: suspicious next to a Latin letter. inside: only between two. fancy: a whole word of them."""
+    near, inside, fancy = set(), set(), set()
+    odd = ("SUPERSCRIPT", "SUBSCRIPT", "ARABIC-INDIC", "EXTENDED ARABIC", "BOX", "VULGAR", "INFINITY", "INVERSE")
+    for ch in {c for c, plain in table().items() if plain.isalnum()} | {chr(c) for c in range(0x2100, 0x1F200)}:
+        plain, kind, name = unicodedata.normalize("NFKC", ch), unicodedata.category(ch), unicodedata.name(ch, "")
+        styled = len(plain) == 1 and plain.isascii() and plain.isalnum() and not name.startswith("DIGIT")
+        accent = name.startswith(("LATIN", "GREEK", "CYRILLIC")) and " WITH " in name and not styled
+        if (accent or _IS_CJK.match(ch) or ch in _WRITTEN or "\uff01" <= ch <= "\uff5e" or kind[0] not in "LNS"
+                or name.startswith(odd) or not (styled or ch in table())):
+            continue
+        if styled and kind != "Lm" and ch != "\u2113":                      # U+2113: a common sign for litre
+            fancy.add(ch)
+        if styled and ch in fancy and kind[0] in "LN" or name.startswith(("LATIN", "CHEROKEE", "LISU", "COPTIC")):
+            near.add(ch)
+        else:
+            inside.add(ch)
+    return near, inside, fancy
+
+
+@lru_cache(maxsize=1)
+def _sets():
+    """The groups of characters the patterns are made of."""
+    near, inside, fancy = _letter_sets()
+    not_signs = "\u00a6\u2026\u2195\u21a8\u2030\u2550\u2261\u2264\u2265\u20a9"
+    signs = {c for c, plain in table().items() if plain in "/\\.:@|&;=%" and c not in not_signs
+             and not _IS_CJK.match(c) and not "\uff01" <= c <= "\uff5e" and unicodedata.category(c)[0] in "PSL"}
+    dashes = {c for c, plain in table().items() if plain == "-" and not "\u2500" <= c <= "\u25ff"
+              and unicodedata.category(c) in ("Pd", "Sm", "So", "Po", "Sk")}
+    dashes |= {chr(c) for c in range(0xA0, 0xFF00) if unicodedata.category(chr(c)) == "Pd"} - {"\u30a0"}
+    marks = {chr(c) for c in range(0x483, 0x1F000) if unicodedata.category(chr(c)) in ("Mn", "Me")}
+    marks |= {chr(c) for c in range(0x334, 0x339)}                          # lines drawn through a letter
+    marks -= _INVISIBLE | {chr(c) for c in range(0x1DC0, 0x1E00)}           # accents used by some languages
+    return {k: frozenset(v) for k, v in {"near": near, "inside": inside, "fancy": fancy, "signs": signs,
+                                         "dashes": dashes, "marks": marks}.items()}
+
+
+@lru_cache(maxsize=1)
+def patterns():
+    """The search patterns, built from the tables the first time they are needed."""
+    near, inside, fancy, signs, dashes, marks = (
+        _sets()[k] for k in ("near", "inside", "fancy", "signs", "dashes", "marks"))
+    n, d, s, m = map(_class, (near, dashes, signs, marks))
+    rare = _class(_SPACES - set("\u00a0\u202f\u3000"))
+    return {
+        "letters": re.compile(f"[A-Za-z]{n}|{n}[A-Za-z]|{_class(fancy)}{{3}}"),
+        "between": re.compile(f"[A-Za-z]{_class(near | inside)}{{1,20}}[A-Za-z]"),
+        "marks": re.compile(rf"[A-Za-z0-9]{m}{{1,20}}[A-Za-z0-9./\\_:@=+-]"),
+        "signs": re.compile(rf"[A-Za-z]{s}{{1,3}}[A-Za-z0-9]|[A-Za-z0-9]{s}{{1,3}}[A-Za-z]"
+                            "|[A-Za-z]:[\u00a5\u20a9][A-Za-z]|\u2025[\\\\/]"),
+        "option": re.compile(rf"\s(?:{d}{{1,2}}|{s})[A-Za-z]"),
+        # U+00A0 and U+202F are normal in French text and in times, so they only count in a command
+        "space": re.compile(rf"[A-Za-z]{rare}{{1,20}}[A-Za-z/-]"),
+        "net space": re.compile(rf"(?i)\bnet1?{_class(_SPACES)}{{1,20}}(?:user|use|localgroup|group|share|view|start|"
+                                r"stop|accounts|session)\b"),
+        "command space": re.compile(rf"(?i)(?:\.(?:exe|com|bat|cmd|ps1|sh|py)[\"']?|\b(?:powershell|pwsh|cmd|net|"
+                                    rf"certutil|curl|wget|bash|sudo)){_class(_SPACES)}{{1,20}}[^\s]"
+                                    rf"|{_class(_SPACES)}[-/][A-Za-z]{{1,30}}(?![A-Za-z])"),
+    }
+
+
+@lru_cache(maxsize=1)
+def unusual():
+    """Characters that look like a normal letter or sign but have no everyday use. Sarab spells them out."""
+    sets = _sets()
+    return (sets["near"] | sets["fancy"] | sets["signs"]) & table().keys()
+
+
+class _Found:
+    """Behaves like a regex match for the scanner. note: what to add to the text shown."""
+    def __init__(self, start, end, note):
+        self.start, self.end, self.note = lambda: start, lambda: end, note
+
+
+def _known(word):
+    """The known name this word imitates, or None. \\0 in the word stands for a character nobody can place."""
+    word = _EDGES.sub("", word)
+    exe = word.endswith(".exe")
+    name = word[:-4] if exe else word
+    if name in _TOOL_SET or exe and name in _PROGRAM_SET:
+        return name
+    if "\0" not in name or name.count("\0") > 3 or len(name) < 5:
+        return None
+    if name.strip("\0") == name and name.replace("\0", "") in _TOOL_SET:     # put in between
+        return name.replace("\0", "")
+    if name.count("\0") == 1 and len(name) >= 6:                             # put in place of a letter
+        a, b = name.split("\0")
+        for known in _BY_LENGTH.get(len(name), ()):
+            if known.startswith(a) and known.endswith(b):
+                return known
+    return None
+
+
+def imitates(text):
+    """A word that looks like a known program but is stored differently."""
+    if not text.isascii():
+        for m in _WORDS.finditer(text):
+            word = m.group()
+            if word.isascii() or _ONLY_OTHER.fullmatch(word):
+                continue
+            looks = "".join(map(base, word)).lower()
+            other = "".join(c if c.isascii() else "\0" if base(c) else "" for c in word).lower()
+            name = _known(looks) or _known(other)
+            if name:
+                return _Found(m.start(), m.end(), f" (looks like {name})")
+    return _swapped_digit(text)
+
+
+_REAL = frozenset(TOOLS + PROGRAMS + SYSTEM)
+_KEYS = str.maketrans("0135i", "olesl")
+_LOOKS_SYSTEM = {name.translate(_KEYS): name for name in SYSTEM}
+for _name in SYSTEM:                                    # scvhost.exe: two letters next to each other swapped
+    for _i in range(1, len(_name) - 1 if len(_name) > 4 else 0):
+        _swapped = _name[:_i] + _name[_i + 1] + _name[_i] + _name[_i + 2:]
+        _LOOKS_SYSTEM.setdefault(_swapped.translate(_KEYS), _name)
+
+
+def _swapped_digit(text):
+    """svch0st.exe, Isass.exe (capital i), srnss.exe, scvhost.exe: ordinary letters, so this runs on all text."""
+    if "exe" not in text and "EXE" not in text and "Exe" not in text:
+        return None
+    end = -1
+    lower = text.lower()
+    while (end := lower.find(".exe", end + 1)) > 0:
+        start = end
+        while start and end - start < 14 and (lower[start - 1].isalnum() or lower[start - 1] in "_-."):
+            start -= 1
+        name = lower[start:end]
+        looks = name.translate(_KEYS)
+        real = _LOOKS_SYSTEM.get(looks) or _LOOKS_SYSTEM.get(looks.replace("rn", "m").replace("vv", "w"))
+        if name in _REAL or not name.isascii() or len(text) != len(lower):
+            real = None
+        if real and name != real and not lower[end + 4:end + 5].isalnum():
+            return _Found(start, end + 4, f" (looks like {real})")
+    return None
+
+
+@lru_cache(maxsize=1)
+def triggers():
+    """For each pattern: the characters it needs. Looking for one of them first keeps ordinary text fast."""
+    sets = _sets()
+    return {"letters": sets["near"] | sets["fancy"], "between": sets["near"] | sets["inside"], "marks": sets["marks"],
+            "signs": sets["signs"] | {"\u00a5", "\u20a9", "\u2025"}, "option": sets["dashes"] | sets["signs"]}
+
+
+def _without(kind, text):
+    return triggers()[kind].isdisjoint(text)
+
+
+def letters(text):
+    for kind in ("letters", "between"):
+        skip = _without(kind, text) or kind == "between" and not _TOUCHES.search(text)
+        m = None if skip else patterns()[kind].search(text)
+        if m:
+            return m
+    return None
+
+
+def marks(text):
+    return None if _without("marks", text) else patterns()["marks"].search(text)
+
+
+def signs(text):
+    m = None if _without("signs", text) else patterns()["signs"].search(text)
+    if m and not _HAS_CJK.search(text):
+        return m
+    m = None if _without("option", text) else patterns()["option"].search(text)
+    return m if m and _COMMAND.search(text) else None
+
+
+def spaces(text):
+    if _SPACES.isdisjoint(text):
+        return None
+    m = patterns()["space"].search(text) or patterns()["net space"].search(text)
+    if m:
+        return m
+    m = patterns()["command space"].search(text)
+    return m if m and _COMMAND.search(text) else None
