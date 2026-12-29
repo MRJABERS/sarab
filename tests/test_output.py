@@ -107,3 +107,22 @@ class OutputTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HtmlReportTests(unittest.TestCase):
+    def test_report_is_safe_and_complete(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder, "a.jsonl")
+            log.write_text(EVENTS + '{"CommandLine": "<script>al\\u200bert(1)</script>"}\n', encoding="utf-8")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(main(["scan", str(log), "--format", "html"]), 0)
+        page = out.getvalue()
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        self.assertNotIn("<script>", page)                     # log text is escaped
+        self.assertIn("&lt;script&gt;", page)
+        self.assertIn("default-src 'none'", page)              # the page may not load or run anything
+        self.assertIn("T1036.002", page)
+        self.assertIn("4 records checked", page)
+        for ch in DIRECTION + HIDDEN + "\x1b":
+            self.assertNotIn(ch, page)

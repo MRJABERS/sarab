@@ -15,6 +15,9 @@
 - A 16th log check for web addresses that imitate others: punycode names (`xn--...`) are decoded, and a name
   that mixes Latin with Greek or Cyrillic letters, or uses only letters that look Latin, is reported.
   Real Arabic, Russian and Greek names stay quiet.
+- `--format html` for `scan` and `code`: one self-contained report page, grouped by check, with advice and
+  ATT&CK links. It has no scripts and loads nothing from the internet.
+- A Docker image (`Dockerfile`), running as a normal user. Only the package files go in.
 - A GitHub Action (`uses: MRJABERS/sarab@main`) that runs `sarab code` and writes SARIF for code scanning.
 
 ## 0.3.0 (29 December 2026)

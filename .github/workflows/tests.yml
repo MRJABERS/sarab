@@ -41,3 +41,17 @@ jobs:
           test "${{ steps.trojan.outcome }}" = failure
           python -c "import json; r = json.load(open('trojan.sarif'))['runs'][0]['results']; assert r[0]['ruleId'] == 'code-direction-control', r"
           python -c "import json; assert json.load(open('clean.sarif'))['runs'][0]['results'] == []"
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sarab .
+      - name: The image runs, as a normal user, and finds the tricks
+        run: |
+          docker run --rm sarab --version
+          test "$(docker run --rm --entrypoint id sarab -u)" = 1000
+          mkdir -p /tmp/data && chmod 777 /tmp/data
+          docker run --rm -v /tmp/data:/data sarab export events.jsonl
+          docker run --rm -v /tmp/data:/data sarab scan events.jsonl --fail-on high && exit 1 || test $? = 1
+          docker run --rm -v "$PWD/sarab:/data:ro" sarab code __main__.py checks.py code.py --fail-on high

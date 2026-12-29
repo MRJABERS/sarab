@@ -33,12 +33,20 @@ sarab web
 
 The page opens in your browser, in English or Arabic. Drop in a log file, or press **Try an example**.
 
+Or with Docker, without installing Python:
+
+```
+docker build -t sarab https://github.com/MRJABERS/sarab.git
+docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report.html
+```
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `sarab web` | opens the web page on this computer |
 | `sarab scan FILE` | checks log files: Windows `.evtx`, JSON, CSV or plain text |
+| `sarab scan FILE --format html --out report.html` | a report page to share: no scripts, works offline |
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
 | `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |

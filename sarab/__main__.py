@@ -57,7 +57,8 @@ def cmd_scan(a):
     if form == "text":
         result = "\n".join(text) + "\n" if text else ""
     else:
-        result = {"json": output.json_lines, "csv": output.csv_text, "sarif": output.sarif}[form](results)
+        result = {"json": output.json_lines, "csv": output.csv_text, "sarif": output.sarif,
+                  "html": output.html_report}[form](results)
     if a.baseline:
         Path(a.baseline).write_text(allow.baseline(results), encoding="utf-8")
         print(f"Allow file with every finding saved to {Path(a.baseline).resolve()}. Check it, then use --allow.",
@@ -95,6 +96,8 @@ def cmd_code(a):
         result = "\n".join(lines) + "\n"
     elif a.format == "sarif":
         result = output.sarif(results, code.CODE_CHECKS)
+    elif a.format == "html":
+        result = output.html_report(results, "Sarab code check", f"{read} files")
     else:
         result = {"json": output.json_lines, "csv": output.csv_text}[a.format](results)
     if a.baseline:
@@ -186,7 +189,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="command", required=True)
     s = sub.add_parser("scan", help="check log files (.evtx, JSON, CSV or text)")
     s.add_argument("files", nargs="+", help="log files, or - to read standard input")
-    s.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text",
+    s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html"], default="text",
                    help="json: one object per finding; sarif: for GitHub and security dashboards")
     s.add_argument("--json", action="store_true", help="the same as --format json")
     s.add_argument("--out", help="save the results to this file")
@@ -211,7 +214,7 @@ def main(argv=None):
     s.set_defaults(run=cmd_export)
     s = sub.add_parser("code", help="check source code for Trojan Source and other hidden characters")
     s.add_argument("paths", nargs="+", help="files or folders")
-    s.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text")
+    s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html"], default="text")
     s.add_argument("--out", help="save the results to this file")
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
                    help="exit with code 1 if anything this serious or worse is found")

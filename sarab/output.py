@@ -87,3 +87,54 @@ def sarif(results, checks=CHECKS):
                                          "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},
                      "columnKind": "unicodeCodePoints", "results": findings}]}
     return json.dumps(doc, indent=1) + "\n"
+
+
+def html_report(results, title="Sarab scan", checked=None):
+    """One self-contained page for people: no scripts, nothing loaded from the internet.
+    Everything from the log is escaped, and special characters are spelled out."""
+    from html import escape
+
+    from .report import CSS, true_order
+
+    totals = {s: sum(r.counts[s] for _, r in results) for s in SEVERITIES}
+    allowed = sum(r.allowed_count for _, r in results)
+    checked = checked if checked is not None else f"{sum(r.records for _, r in results)} records"
+    groups = {}
+    for name, report in results:
+        for f in report.findings:
+            groups.setdefault(f.check, []).append((name, f))
+    order = sorted(groups, key=lambda c: (SEVERITIES.index(BY_ID[c].severity), -len(groups[c])))
+    parts = []
+    for check in order:
+        c, a = BY_ID[check], ADVICE[check]
+        rows = "".join(
+            f'<span>{escape(reveal(name)) + ", " if len(results) > 1 else ""}{escape(reveal(f.where))}, '
+            f'{escape(reveal(f.field))}</span>'
+            f'<code dir="ltr">{true_order(f.text)}</code>' for name, f in groups[check][:50])
+        more = len(groups[check]) - 50
+        parts.append(
+            f'<section><span class="sev {c.severity}">{c.severity}</span> <span class="soft">{len(groups[check])} found'
+            f'</span><h2>{escape(c.title)}</h2><p>{escape(c.why)}</p>'
+            f'<p><b>What to do:</b> {escape(a.todo)}</p>'
+            f'<p class="soft"><a href="{escape(a.url)}">{escape(a.technique)} {escape(a.name)}</a></p>'
+            f'<div class="row">{rows}</div>'
+            + (f'<p class="soft">and {more} more, see the JSON or CSV output for all of them</p>' if more > 0 else "")
+            + "</section>")
+    summary = ", ".join(f"{totals[s]} {s}" for s in SEVERITIES if totals[s]) or "nothing suspicious"
+    files = ", ".join(escape(reveal(name)) for name, _ in results) or "no files with findings"
+    note = f" {allowed} more were allowed by your allow file." if allowed else ""
+    extra = (".sev{font-weight:700;text-transform:uppercase;font-size:13px}.high{color:var(--bad)}"
+             ".medium{color:var(--mark)}.low{color:var(--soft)}a{color:inherit}"
+             ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}")
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>{escape(title)}</title><style>{CSS}{extra}</style></head><body><main>
+<h1>{escape(title)}</h1>
+<p class="soft">Made by Sarab {__version__}. Files: {files}</p>
+<section><h2>{summary}</h2><p>{checked} checked.{note}</p>
+<p class="soft">Each finding shows the stored text in its real order, with hidden characters spelled out
+like [U+202E].</p></section>
+{"".join(parts)}
+</main></body></html>
+"""
