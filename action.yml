@@ -1,0 +1,45 @@
+name: Sarab code check
+description: Find Trojan Source and other hidden or lookalike characters in source code, as SARIF for code scanning.
+author: MRJABERS
+branding:
+  icon: eye
+  color: orange
+inputs:
+  paths:
+    description: Files or folders to check, separated by spaces.
+    default: "."
+  fail-on:
+    description: Fail the job if anything this serious or worse is found (high, medium, low or never).
+    default: high
+  allow:
+    description: An allow file of findings you checked and decided are safe.
+    default: ""
+  sarif:
+    description: Where to save the SARIF file.
+    default: sarab.sarif
+outputs:
+  sarif:
+    description: The path of the SARIF file.
+    value: ${{ inputs.sarif }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install Sarab
+      shell: bash
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+    - name: Check the code
+      shell: bash
+      env:
+        SARAB_PATHS: ${{ inputs.paths }}
+        SARAB_FAIL_ON: ${{ inputs.fail-on }}
+        SARAB_ALLOW: ${{ inputs.allow }}
+        SARAB_SARIF: ${{ inputs.sarif }}
+      run: |
+        read -ra paths <<< "$SARAB_PATHS"
+        allow=()
+        if [ -n "$SARAB_ALLOW" ]; then allow=(--allow "$SARAB_ALLOW"); fi
+        sarab code "${paths[@]}" "${allow[@]}" --fail-on never
+        sarab code "${paths[@]}" "${allow[@]}" --format sarif --out "$SARAB_SARIF" --fail-on "$SARAB_FAIL_ON"

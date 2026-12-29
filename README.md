@@ -42,6 +42,7 @@ The page opens in your browser, in English or Arabic. Drop in a log file, or pre
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
 | `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
+| `sarab code FOLDER` | checks source code for Trojan Source and other hidden characters |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
@@ -65,6 +66,44 @@ some-tool | sarab scan - --format json
   so a pipeline can stop. Exit code 2 means a file could not be read.
 - In every format, hidden and terminal characters are written as visible codes like `[U+202E]`, and CSV
   cells cannot start a spreadsheet formula.
+
+## Check source code
+
+The same tricks work on code. In a **Trojan Source** attack (CVE-2021-42574), a direction character makes a
+line display in a different order from how it runs, so a reviewer approves code that does something else.
+
+```
+sarab code src/                       checks every text file, skipping .git, node_modules and similar
+sarab code . --format sarif --out sarab.sarif --fail-on high
+```
+
+It looks for direction controls, invisible characters in names, lookalike letters (CVE-2021-42694), hidden
+Unicode tag messages meant for AI coding assistants, and raw terminal codes. Arabic text with its own
+direction marks is left alone.
+
+### On every pull request
+
+```yaml
+name: sarab
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  sarab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: MRJABERS/sarab@main
+        with:
+          fail-on: high          # or medium, low, never
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: sarab.sarif
+```
+
+The last step puts the findings in the repository's Security tab, with the line marked in the pull request.
 
 ## Silence what you have checked
 

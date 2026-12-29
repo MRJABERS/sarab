@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, allow, output, packs
+from . import __version__, allow, code, output, packs
 from .checks import SEVERITIES
 from .engine_check import check
 from .matcher import load_rules
@@ -70,6 +70,43 @@ def cmd_scan(a):
     if status == 0 and any(output.at_least(s, a.fail_on) for _, r in results for s in SEVERITIES if r.counts[s]):
         status = 1
     return status
+
+
+def cmd_code(a):
+    rules = None
+    if a.allow:
+        try:
+            rules = allow.load(a.allow)
+        except allow.AllowError as e:
+            print(e, file=sys.stderr)
+            return 2
+    missing = [p for p in a.paths if not Path(p).exists()]
+    if missing:
+        print(f"Not found: {', '.join(missing)}", file=sys.stderr)
+        return 2
+    results, read = code.scan_code(a.paths, allow=(lambda f, name: allow.reason(rules, f, name)) if rules else None)
+    if a.format == "text":
+        lines = [f"{name}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
+                 + describe(f).split("\n", 2)[2] + "\n" for name, r in results for f in r.findings]
+        total = sum(r.counts[s] for _, r in results for s in SEVERITIES)
+        allowed = sum(r.allowed_count for _, r in results)
+        lines.append(f"{read} files checked, {total or 'nothing suspicious'} found"
+                     + (f" ({allowed} more allowed by {a.allow})" if allowed else ""))
+        result = "\n".join(lines) + "\n"
+    elif a.format == "sarif":
+        result = output.sarif(results, code.CODE_CHECKS)
+    else:
+        result = {"json": output.json_lines, "csv": output.csv_text}[a.format](results)
+    if a.baseline:
+        Path(a.baseline).write_text(allow.baseline(results), encoding="utf-8")
+        print(f"Allow file with every finding saved to {Path(a.baseline).resolve()}", file=sys.stderr)
+    if a.out:
+        Path(a.out).write_text(result, encoding="utf-8", newline="")
+        print(f"Saved to {Path(a.out).resolve()}", file=sys.stderr)
+    else:
+        sys.stdout.write(result)
+    worst = [s for _, r in results for s in SEVERITIES if r.counts[s]]
+    return 1 if any(output.at_least(s, a.fail_on) for s in worst) else 0
 
 
 def cmd_web(a):
@@ -172,6 +209,15 @@ def main(argv=None):
     s = sub.add_parser("export", help="write the made-up events for your own SIEM lab")
     s.add_argument("file")
     s.set_defaults(run=cmd_export)
+    s = sub.add_parser("code", help="check source code for Trojan Source and other hidden characters")
+    s.add_argument("paths", nargs="+", help="files or folders")
+    s.add_argument("--format", choices=["text", "json", "csv", "sarif"], default="text")
+    s.add_argument("--out", help="save the results to this file")
+    s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
+                   help="exit with code 1 if anything this serious or worse is found")
+    s.add_argument("--allow", help="a TOML file of findings you checked and decided are safe")
+    s.add_argument("--baseline", help="write an allow file with every finding, to start from")
+    s.set_defaults(run=cmd_code)
     s = sub.add_parser("rules", help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, or QRadar")
     s.add_argument("--to", help="the SIEM: " + ", ".join(packs.targets()))
     s.add_argument("--out", help="a folder: one file per rule, instead of printing them")

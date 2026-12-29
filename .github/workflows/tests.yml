@@ -17,3 +17,27 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install . pysigma-backend-elasticsearch==2.3.0
       - run: python -m unittest discover tests
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The action passes on clean code
+        uses: ./
+        with:
+          paths: sarab/checks.py tests/test_code.py
+          sarif: clean.sarif
+      - name: Make a file with a Trojan Source line
+        run: printf 'x = "a\xe2\x80\xae b"\n' > /tmp/trojan.py
+      - name: The action fails on it
+        id: trojan
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: /tmp/trojan.py
+          sarif: trojan.sarif
+      - name: Check the results
+        run: |
+          test "${{ steps.trojan.outcome }}" = failure
+          python -c "import json; r = json.load(open('trojan.sarif'))['runs'][0]['results']; assert r[0]['ruleId'] == 'code-direction-control', r"
+          python -c "import json; assert json.load(open('clean.sarif'))['runs'][0]['results'] == []"

@@ -23,6 +23,7 @@ MASQUERADE = _attack("T1036", "Masquerading")
 COMMAND = _attack("T1027.010", "Obfuscated Files or Information: Command Obfuscation")
 OBFUSCATED = _attack("T1027", "Obfuscated Files or Information")
 HIDE = _attack("T1564", "Hide Artifacts")
+SUPPLY = _attack("T1195.001", "Supply Chain Compromise: Compromise Software Dependencies and Development Tools")
 PROMPT = ("AML.T0051", "LLM Prompt Injection (MITRE ATLAS)", "https://atlas.mitre.org/techniques/AML.T0051")
 
 ADVICE = {
@@ -71,6 +72,28 @@ ADVICE = {
     "overwritten-line": Advice(*HIDE,
         "Look at the part before the carriage return: that is what the terminal hid.",
         "انظر إلى الجزء الذي يسبق رمز الرجوع: هذا ما أخفته الطرفية."),
+    "code-direction-control": Advice(*SUPPLY,
+        "Open the file in an editor that shows hidden characters (VS Code does) and read the line in its stored "
+        "order. Do not merge it until the character is removed or clearly explained.",
+        "افتح الملف في محرر يُظهر الرموز المخفية (مثل VS Code) واقرأ السطر بترتيبه المخزّن، ولا تدمجه حتى يُحذف الرمز أو يُشرح سببه بوضوح."),
+    "code-invisible": Advice(*SUPPLY,
+        "Remove the character, then search the project for names that only differ by it. Check who added the line.",
+        "احذف الرمز، ثم ابحث في المشروع عن أسماء لا تختلف إلا به، وتحقّق ممن أضاف السطر."),
+    "code-lookalike": Advice(*SUPPLY,
+        "Rewrite the name with Latin letters only, and check whether another name in the project looks the same.",
+        "أعد كتابة الاسم بحروف لاتينية فقط، وتحقّق إن كان في المشروع اسم آخر يبدو مثله."),
+    "code-hidden-message": Advice(*PROMPT,
+        "Decode the hidden text before an AI assistant reads the file. Remove it, and check what assistants did "
+        "in this project since it was added.",
+        "فكّ النص المخفي قبل أن يقرأ مساعد ذكاء اصطناعي الملف، واحذفه، وتحقّق مما فعلته المساعدات في المشروع منذ إضافته."),
+    "code-terminal-codes": Advice(*HIDE,
+        "View the file with a hex viewer or Sarab, not in a terminal. Write the escape as \\x1b or \\033 instead "
+        "of the raw character.",
+        "اعرض الملف بعارض سداسي عشري أو بسراب لا في الطرفية، واكتب رمز الهروب بصيغة \\x1b أو \\033 بدل الرمز الخام."),
+    "code-direction-mark": Advice(*SUPPLY,
+        "If the line has no reason for it, remove the mark. If it is part of a translation, move the text into "
+        "a resource file.",
+        "إن لم يكن للسطر سبب لها فاحذف العلامة. وإن كانت جزءًا من ترجمة فانقل النص إلى ملف موارد."),
     "swapped-names": Advice(*MASQUERADE,
         "Check the real order of source and destination in the stored text before acting on it.",
         "تحقّق من الترتيب الحقيقي للمصدر والوجهة في النص المخزّن قبل أي إجراء."),

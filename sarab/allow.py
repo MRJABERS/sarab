@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from fnmatch import fnmatchcase
 
+from . import code  # noqa: F401  (adds the source code checks to BY_ID)
 from .checks import BY_ID
 from .display import reveal
 

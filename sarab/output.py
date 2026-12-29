@@ -14,6 +14,7 @@ from .display import reveal
 SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
 SCORE = {"high": "8.0", "medium": "5.0", "low": "2.0"}        # GitHub code scanning reads this as the severity
 _LINE = re.compile(r"^(?:line|row) (\d+)$")
+_COLUMN = re.compile(r"^column (\d+)$")
 
 
 def at_least(severity, threshold):
@@ -55,15 +56,15 @@ def artifact(name):
     return path.resolve().as_uri() if path.is_absolute() else name.replace("\\", "/")
 
 
-def sarif(results):
+def sarif(results, checks=CHECKS):
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
               "fullDescription": {"text": c.why},
               "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}"},
               "helpUri": ADVICE[c.id].url,
               "defaultConfiguration": {"level": SARIF_LEVEL[c.severity]},
               "properties": {"security-severity": SCORE[c.severity], "tags": ["security", "unicode", "external/mitre/attack/" + ADVICE[c.id].technique]}}
-             for c in CHECKS]
-    index = {c.id: i for i, c in enumerate(CHECKS)}
+             for c in checks]
+    index = {c.id: i for i, c in enumerate(checks)}
     findings = []
     for name, report in results:
         for f, why in [(f, None) for f in report.findings] + report.allowed:
@@ -72,6 +73,9 @@ def sarif(results):
             m = _LINE.match(f.where)
             if m:
                 location["physicalLocation"]["region"] = {"startLine": int(m[1])}
+                column = _COLUMN.match(f.field)
+                if column:
+                    location["physicalLocation"]["region"]["startColumn"] = int(column[1])
             findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location],
@@ -81,5 +85,5 @@ def sarif(results):
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
            "runs": [{"tool": {"driver": {"name": "Sarab", "version": __version__,
                                          "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},
-                     "results": findings}]}
+                     "columnKind": "unicodeCodePoints", "results": findings}]}
     return json.dumps(doc, indent=1) + "\n"

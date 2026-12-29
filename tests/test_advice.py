@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sarab.__main__ import main
 from sarab.advice import ADVICE
+from sarab.code import CODE_CHECKS
 from sarab.checks import CHECKS
 from sarab.web import result
 
@@ -17,7 +18,7 @@ ARABIC = re.compile("[\u0600-\u06ff]")
 
 class AdviceTests(unittest.TestCase):
     def test_every_check_has_advice(self):
-        self.assertEqual(sorted(ADVICE), sorted(c.id for c in CHECKS))
+        self.assertEqual(sorted(ADVICE), sorted(c.id for c in CHECKS + CODE_CHECKS))
 
     def test_techniques_and_links_are_well_formed(self):
         for check, a in ADVICE.items():
