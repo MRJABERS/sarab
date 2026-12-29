@@ -131,7 +131,7 @@ def _checks_for(text):
 
 def check_text(text):
     """[(check, text around it, decoded?)] for one piece of text, at most one of each check."""
-    out, seen = [], set()
+    out, seen, places = [], set(), {}
     if not ("%" in text or "=" in text or "\\u" in text or "\\x" in text or "&#" in text) and _plain(text):
         if not PLAIN:
             return out
@@ -145,9 +145,16 @@ def check_text(text):
             m = c.find(version)
             if m:
                 seen.add(c.id)
+                places[c.id] = (decoded, m.start(), m.end())
                 out.append((c, _around(version, m) + getattr(m, "note", ""), decoded))
     if seen & {"direction-in-program", "override", "hidden-in-word"}:       # the general one adds nothing
         out = [x for x in out if x[0].id != "direction-without-arabic"]
+    if {"imitates-program", "hidden-in-word"} <= seen:  # one hidden character in one word: one finding
+        (a, start, end), (b, hidden, _) = places["imitates-program"], places["hidden-in-word"]
+        if a == b and start <= hidden < end:
+            out = [x for x in out if x[0].id != "imitates-program"]
+    if "invisible-tags" in seen:                        # the same characters, already explained better
+        out = [x for x in out if x[0].id != "hidden-in-word"]
     if "direction-in-program" in seen:                  # same character, already explained better
         out = [x for x in out if x[0].id != "override"]
     return out
@@ -166,15 +173,21 @@ def _until_problem(records, report):
 def scan(records, limit=2000, allow=None, file=""):
     """records: (where, {field: text}) pairs. Keeps the first `limit` findings, counts them all.
     allow(finding, file) gives a reason to leave a finding out, or None (see allow.py)."""
-    report, names = Report(), {}                        # names: field names repeat, so check each once
+    report, known = Report(), {}                        # known: names and values repeat a lot, so check each once
+
+    def check(text):
+        if len(text) > 300:
+            return check_text(text)
+        if text not in known:
+            if len(known) > 10_000:                     # a log can hold endless different values
+                known.clear()
+            known[text] = check_text(text)
+        return known[text]
+
     for where, fields in _until_problem(records, report):
         report.records += 1
         for name, value in fields.items():
-            if name not in names:
-                if len(names) > 10_000:                 # a log can hold endless different names
-                    names.clear()
-                names[name] = check_text(name)
-            for label, results in ((name, check_text(value)), ("field name", names[name])):
+            for label, results in ((name, check(value)), ("field name", check(name))):
                 for c, around, decoded in results:
                     finding = Finding(c.id, c.severity, where, label, around, decoded)
                     why = allow(finding, file) if allow else None

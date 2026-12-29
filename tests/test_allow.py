@@ -87,7 +87,7 @@ class AllowFileTests(unittest.TestCase):
         allow.load(base)                                # the baseline is a valid allow file
         code, out = self.run_sarab("scan", log, "--allow", base, "--fail-on", "low")
         self.assertEqual(code, 0)
-        self.assertIn("nothing suspicious (28 more allowed", out)
+        self.assertIn("nothing suspicious (36 more allowed", out)
 
     def test_sarif_shows_allowed_findings_as_dismissed(self):
         log = self.file(json.dumps(PRINTER) + "\n", "events.jsonl")

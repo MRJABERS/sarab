@@ -8,6 +8,7 @@ at many places (such as "word.*x"): a long crafted line would freeze the scan. U
 import re
 from dataclasses import dataclass
 
+from . import disguise
 from .display import BLANK, DIRECTION, HIDDEN
 
 RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
@@ -18,6 +19,8 @@ PROGRAM = (r"\.(?:exe|scr|com|pif|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|ms
 LOOKALIKE = ("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf"
              "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
              "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d")
+INVISIBLE = frozenset(HIDDEN + BLANK + DIRECTION) | {chr(c) for c in range(0xE0000, 0xE0080)}
+_TURNS = DIRECTION.replace("\u202d", "").replace("\u202e", "")         # those two have their own check
 SEVERITIES = ("high", "medium", "low")
 
 
@@ -34,17 +37,21 @@ class Check:
     needs: str = ""             # stay quiet unless this is also found
     flags: int = 0
     finder: object = None       # a function used instead of the pattern (see domains.py)
+    only_with: frozenset = None     # the pattern needs one of these characters: a quick look keeps it fast
+    also: object = None         # a function to try when the pattern finds nothing (see disguise.py)
     plain: bool = False         # also run on plain English text (most checks look for special characters)
 
     def find(self, text):
         if self.finder:
             return self.finder(text)
+        if self.only_with and self.only_with.isdisjoint(text):
+            return None
         m = _compiled(self.pattern, self.flags).search(text)
         if m and self.unless and _compiled(self.unless, 0).search(text):
             return None
         if m and self.needs and not _compiled(self.needs, re.I).search(text):
             return None
-        return m
+        return m or (self.also(text) if self.also else None)
 
 
 _cache = {}
@@ -73,9 +80,9 @@ CHECKS = [
           "رمز غير مرئي يقسم كلمة لاتينية. تبدو طبيعية، لكن البحث والقواعد لا تتعرّف عليها.",
           # between two letters, at the edge of a word that goes on (mimikatz_.exe, \\_mimikatz), or in
           # front of a program name that starts the text
-          rf"[A-Za-z0-9][{HIDDEN}\u061c\u200e\u200f]+[A-Za-z0-9]|[A-Za-z0-9][{HIDDEN}]+[./\\_:@=+-][A-Za-z0-9]"
+          rf"[A-Za-z0-9][{HIDDEN}{BLANK}{_TURNS}\U000e0000-\U000e007f]+[A-Za-z0-9]|[A-Za-z0-9][{HIDDEN}]+[./\\_:@=+-][A-Za-z0-9]"
           rf"|[ ./\\_:@=+(-][{HIDDEN}]+[A-Za-z0-9]|(?:^|[\"'>])[{HIDDEN}]+[A-Za-z0-9][\w.-]{{0,80}}{PROGRAM}",
-          flags=re.I),
+          flags=re.I, only_with=INVISIBLE),
     Check("padded-extension", "high", "File ending pushed out of view",
           "A long blank gap hides the real file ending, so only the harmless-looking part is visible.",
           "امتداد الملف مدفوع خارج الشاشة",
@@ -92,20 +99,20 @@ CHECKS = [
           "رموز الوسوم في يونيكود قد تحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.",
           "[\U000e0020-\U000e007e]{2}", unless="\U0001f3f4[\U000e0020-\U000e007f]"),
     Check("lookalike-letters", "medium", "Lookalike letters from another alphabet",
-          "A Latin word contains a Greek or Cyrillic letter that looks the same.",
+          "A Latin word contains a letter from another alphabet, or a fancy version of a letter, that looks the same.",
           "حروف متشابهة من أبجدية أخرى",
-          "كلمة لاتينية تحتوي على حرف يوناني أو سيريلي له الشكل نفسه.",
-          rf"[A-Za-z][{LOOKALIKE}]|[{LOOKALIKE}][A-Za-z]"),
+          "كلمة لاتينية تحتوي على حرف من أبجدية أخرى، أو على شكل مزخرف من الحرف، يبدو مثله.",
+          rf"[A-Za-z][{LOOKALIKE}]|[{LOOKALIKE}][A-Za-z]", also=disguise.letters),
     Check("digit-in-word", "medium", "Arabic digit inside a Latin word",
           "Some Arabic digits look like letters, for example \u0665 and o.",
           "رقم عربي داخل كلمة لاتينية",
           "بعض الأرقام العربية تشبه الحروف اللاتينية، مثل \u0665 والحرف o.",
           rf"[A-Za-z][{DIGITS}]+[A-Za-z0-9]|[0-9][{DIGITS}]+[A-Za-z]"),
-    Check("marks-in-word", "medium", "Arabic mark inside a Latin word",
-          "Tatweel or a vowel mark splits a Latin word, so searches and rules for the word miss it.",
-          "علامة عربية داخل كلمة لاتينية",
-          "تطويل أو حركة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
-          "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]"),
+    Check("marks-in-word", "medium", "Foreign mark inside a Latin word",
+          "Tatweel, a vowel mark or a similar sign splits a Latin word, so searches and rules for the word miss it.",
+          "علامة من كتابة أخرى داخل كلمة لاتينية",
+          "تطويل أو حركة أو علامة مشابهة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
+          "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]", also=disguise.marks),
     Check("arabic-port", "medium", "Port or address in Arabic digits",
           "Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.",
           "منفذ أو عنوان بأرقام عربية",
@@ -124,6 +131,26 @@ CHECKS = [
           "شرطة غير معتادة في أمر PowerShell",
           "يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.",
           "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh"),
+    Check("imitates-program", "high", "Word disguised as a known program",
+          "The word looks like the name of a program that attackers use or imitate, but it is stored with "
+          "different characters. Searches and rules for the real name miss it.",
+          "كلمة متنكّرة باسم برنامج معروف",
+          "تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، لكنها مخزّنة برموز مختلفة، "
+          "فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.",
+          "", finder=disguise.imitates, plain=True),
+    Check("disguised-sign", "medium", "Sign that looks like a slash, dot, colon or dash",
+          "A command, path or address contains a sign from another part of Unicode that looks like the normal one. "
+          "Some programs turn it into the normal one; rules see it as different.",
+          "علامة تشبه الشرطة أو النقطة أو النقطتين",
+          "يحتوي أمر أو مسار أو عنوان على علامة تشبه العلامة العادية. "
+          "بعض البرامج تحوّلها إلى العادية، بينما تراها القواعد مختلفة.",
+          "", finder=disguise.signs),
+    Check("odd-space", "medium", "Unusual space in a command",
+          "This space is not the one from the space bar. It looks the same, but a rule that expects a normal space "
+          "does not match.",
+          "مسافة غير معتادة في أمر",
+          "هذه المسافة ليست مسافة لوحة المفاتيح. تبدو مثلها، لكن القاعدة التي تتوقع مسافة عادية لا تطابقها.",
+          "", finder=disguise.spaces),
     Check("direction-without-arabic", "medium", "Direction character with no Arabic text",
           "Direction characters are normal next to Arabic or Hebrew. Here there is none, "
           "so it has no clear reason to be there.",
@@ -216,7 +243,8 @@ CHECKS.append(Check("fake-domain", "medium", "Web address that imitates another 
 BY_ID = {c.id: c for c in CHECKS}
 PLAIN = [c for c in CHECKS if c.plain]          # the checks that also run on plain text
 # The others that can match text with only English letters. The rest all need a special character.
-ENGLISH = [BY_ID["padded-extension"], BY_ID["terminal-codes"], BY_ID["overwritten-line"]]
+ENGLISH = [BY_ID["padded-extension"], BY_ID["terminal-codes"], BY_ID["overwritten-line"],
+           BY_ID["hidden-in-word"], BY_ID["odd-space"]]
 
 
 def register(checks):

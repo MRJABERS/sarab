@@ -1,5 +1,20 @@
 # Changes
 
+## 0.5.0 (29 December 2026)
+
+**Finds tricks nobody listed**
+
+- Before, Sarab knew the special characters its author had thought of. Trying every Unicode character showed how
+  little that was: 41 of 2,218 invisible characters and marks. Now it works out what a word looks like, using
+  Unicode's list of lookalikes and the characters Windows turns into normal ones (`sarab/lookalikes.json`).
+- New check `imitates-program`: a word that looks like one of about 100 known programs but is stored differently.
+  Any of Unicode's 149,123 characters inside such a name is found. It also finds names made with ordinary keys:
+  `svch0st.exe`, `srnss.exe`, `scvhost.exe`.
+- New checks `disguised-sign` (dots, slashes, colons and dashes that only look normal) and `odd-space`.
+- Lookalike letters from every alphabet, not only Greek and Cyrillic, and marks from every script, not only Arabic.
+- Sarab spells these characters out in its findings, for example `evil[U+2024]com`.
+- `tools/harmless_words.py` counts false alarms on 77,503 real words and dates in every language Windows knows: 1.
+
 ## 0.4.0 (29 December 2026)
 
 **Catches more**
