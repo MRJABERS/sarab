@@ -28,6 +28,8 @@ Everything runs on your own computer. Sarab does not send your logs anywhere.
 
 The page also works in Arabic: [screenshot](docs/web-ar.png).
 
+**Guides:** [rolling out Sarab in a team](docs/teams.md) · [every check, with advice](docs/checks.md)
+
 ## Start
 
 **Windows, no commands:** install [Python](https://www.python.org/downloads/) 3.11 or newer, download this

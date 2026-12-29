@@ -10,6 +10,8 @@
   as CEF over syslog, or to a chat webhook (rate-limited). `sarab scan --format cef` for files.
 - A pre-commit hook (`sarab-code`). Quality gates on GitHub: ruff with security rules, at least 85% test
   coverage, pip-audit, CodeQL and Dependabot.
+- Guides: `docs/teams.md` (rolling Sarab out in a SOC) and `docs/checks.md` (every check with severity,
+  ATT&CK and advice, in English and Arabic, made from the code and tested to stay up to date).
 - `sarab rules`: Sarab's rules ready-made for Splunk, Elastic (EQL and Lucene), Microsoft Defender XDR and
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
 - `sarab scan` for pipelines: `--format json|csv|sarif`, `--out`, `--fail-on`, and `-` to read standard input.
