@@ -41,6 +41,7 @@ The page opens in your browser, in English or Arabic. Drop in a log file, or pre
 | `sarab scan FILE` | checks log files: Windows `.evtx`, JSON, CSV or plain text |
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
+| `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
@@ -61,6 +62,27 @@ some-tool | sarab scan - --format json
   so a pipeline can stop. Exit code 2 means a file could not be read.
 - In every format, hidden and terminal characters are written as visible codes like `[U+202E]`, and CSV
   cells cannot start a spreadsheet formula.
+
+## Silence what you have checked
+
+Some findings are honest: an Arabic program name can really end in a right-to-left mark. Write those in an
+allow file, with the reason, and Sarab stops reporting them. It still counts them, and SARIF shows them as
+dismissed with your reason.
+
+```toml
+[[allow]]
+check = "direction-in-program"
+text = "تثبيت الطابعة"
+reason = "Our Arabic printer installer, checked on 29 Dec 2026"
+```
+
+```
+sarab scan logs.jsonl --allow sarab.toml
+sarab scan logs.jsonl --baseline sarab.toml     starts a file with every finding you have today
+```
+
+An entry can match on `check`, `text`, `field`, `file` and `where`; `field` and `file` take `*` and `?`.
+Sarab only reads an allow file when you name it, so nobody can silence it by dropping a file in a folder.
 
 ## Use the rules in your SIEM
 

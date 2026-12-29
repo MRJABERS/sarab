@@ -61,7 +61,7 @@ def sarif(results):
     index = {c.id: i for i, c in enumerate(CHECKS)}
     findings = []
     for name, report in results:
-        for f in report.findings:
+        for f, why in [(f, None) for f in report.findings] + report.allowed:
             location = {"physicalLocation": {"artifactLocation": {"uri": artifact(name)}},
                         "logicalLocations": [{"name": reveal(f"{f.where}, {f.field}")}]}
             m = _LINE.match(f.where)
@@ -71,6 +71,8 @@ def sarif(results):
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location],
                              "properties": {"decoded": f.decoded}})
+            if why is not None:                         # shown as dismissed, with the team's reason
+                findings[-1]["suppressions"] = [{"kind": "external", "justification": why}]
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
            "runs": [{"tool": {"driver": {"name": "Sarab", "version": __version__,
                                          "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},

@@ -32,6 +32,8 @@ class Report:
     findings: list = field(default_factory=list)
     counts: Counter = field(default_factory=Counter)    # every finding, even past the limit
     checks: Counter = field(default_factory=Counter)
+    allowed: list = field(default_factory=list)          # (finding, reason), up to the limit
+    allowed_count: int = 0
 
     @property
     def total(self):
@@ -88,18 +90,26 @@ def check_text(text):
     return out
 
 
-def scan(records, limit=2000):
-    """records: (where, {field: text}) pairs. Keeps the first `limit` findings, counts them all."""
+def scan(records, limit=2000, allow=None, file=""):
+    """records: (where, {field: text}) pairs. Keeps the first `limit` findings, counts them all.
+    allow(finding, file) gives a reason to leave a finding out, or None (see allow.py)."""
     report = Report()
     for where, fields in records:
         report.records += 1
         for name, value in fields.items():
             for label, text in ((name, value), ("field name", name)):
                 for c, around, decoded in check_text(text):
+                    finding = Finding(c.id, c.severity, where, label, around, decoded)
+                    why = allow(finding, file) if allow else None
+                    if why is not None:
+                        report.allowed_count += 1
+                        if len(report.allowed) < limit:
+                            report.allowed.append((finding, why))
+                        continue
                     report.counts[c.severity] += 1
                     report.checks[c.id] += 1
                     if len(report.findings) < limit:
-                        report.findings.append(Finding(c.id, c.severity, where, label, around, decoded))
+                        report.findings.append(finding)
     return report
 
 

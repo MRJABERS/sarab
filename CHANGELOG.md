@@ -6,6 +6,8 @@
   Sentinel, and IBM QRadar, built with pySigma and tested against Sarab's tricks and normal events.
 - `sarab scan` for pipelines: `--format json|csv|sarif`, `--out`, `--fail-on`, and `-` to read standard input.
   The SARIF output passes the official SARIF 2.1.0 schema.
+- Allow files (`--allow`) to silence findings a team has checked, each with a reason, and `--baseline` to start
+  one from today's findings. Allowed findings are still counted, and SARIF marks them as dismissed.
 
 ## 0.3.0 (29 December 2026)
 

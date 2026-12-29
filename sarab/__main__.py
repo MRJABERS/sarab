@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, output, packs
+from . import __version__, allow, output, packs
 from .checks import SEVERITIES
 from .engine_check import check
 from .matcher import load_rules
@@ -29,10 +29,19 @@ def open_log(name):
 def cmd_scan(a):
     status, results, text = 0, [], []
     form = "json" if a.json else a.format
+    rules = None
+    if a.allow:
+        try:
+            rules = allow.load(a.allow)
+        except allow.AllowError as e:
+            print(e, file=sys.stderr)
+            return 2
     for name in a.files:
         try:
             with open_log(name) as f:
-                report = scan(read(f, "stdin" if name == "-" else name, a.encoding), limit=a.limit)
+                report = scan(read(f, "stdin" if name == "-" else name, a.encoding), limit=a.limit,
+                              allow=(lambda finding, file: allow.reason(rules, finding, file)) if rules else None,
+                              file=name)
         except (OSError, ReadError) as e:
             print(f"{name}: {e}", file=sys.stderr)
             status = 2
@@ -41,13 +50,18 @@ def cmd_scan(a):
         if form == "text":
             text += [describe(f) + "\n" for f in report.findings]
             counts = ", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s]) or "nothing suspicious"
-            text.append(f"{name}: {report.records} records checked, {counts}")
+            allowed = f" ({report.allowed_count} more allowed by {a.allow})" if report.allowed_count else ""
+            text.append(f"{name}: {report.records} records checked, {counts}{allowed}")
             if report.total > len(report.findings):
                 text.append(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
     if form == "text":
         result = "\n".join(text) + "\n" if text else ""
     else:
         result = {"json": output.json_lines, "csv": output.csv_text, "sarif": output.sarif}[form](results)
+    if a.baseline:
+        Path(a.baseline).write_text(allow.baseline(results), encoding="utf-8")
+        print(f"Allow file with every finding saved to {Path(a.baseline).resolve()}. Check it, then use --allow.",
+              file=sys.stderr)
     if a.out:
         Path(a.out).write_text(result, encoding="utf-8", newline="")
         print(f"Saved to {Path(a.out).resolve()}", file=sys.stderr)
@@ -141,6 +155,8 @@ def main(argv=None):
     s.add_argument("--out", help="save the results to this file")
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
                    help="exit with code 1 if anything this serious or worse is found (for pipelines)")
+    s.add_argument("--allow", help="a TOML file of findings you checked and decided are safe")
+    s.add_argument("--baseline", help="write an allow file with every finding of this scan, to start from")
     s.add_argument("--limit", type=int, default=200, help="most findings to show per file (default 200)")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.set_defaults(run=cmd_scan)
