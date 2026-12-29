@@ -12,6 +12,9 @@
   to do next, in English and Arabic, in the terminal, JSON, CSV, SARIF and the web page.
 - `sarab code`: checks source code for Trojan Source (CVE-2021-42574), invisible characters, lookalike letters
   (CVE-2021-42694), hidden messages for AI coding assistants and raw terminal codes, with line and column.
+- A 16th log check for web addresses that imitate others: punycode names (`xn--...`) are decoded, and a name
+  that mixes Latin with Greek or Cyrillic letters, or uses only letters that look Latin, is reported.
+  Real Arabic, Russian and Greek names stay quiet.
 - A GitHub Action (`uses: MRJABERS/sarab@main`) that runs `sarab code` and writes SARIF for code scanning.
 
 ## 0.3.0 (29 December 2026)

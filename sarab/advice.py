@@ -72,6 +72,10 @@ ADVICE = {
     "overwritten-line": Advice(*HIDE,
         "Look at the part before the carriage return: that is what the terminal hid.",
         "انظر إلى الجزء الذي يسبق رمز الرجوع: هذا ما أخفته الطرفية."),
+    "fake-domain": Advice(*_attack("T1583.001", "Acquire Infrastructure: Domains"),
+        "Decode the name (the finding shows how it reads) and compare it with the real one. Block it at the proxy "
+        "or DNS, and find who else visited it.",
+        "فكّ ترميز الاسم (تُظهر النتيجة كيف يُقرأ) وقارنه بالاسم الحقيقي، واحظره في البروكسي أو DNS، وابحث عمّن زاره أيضًا."),
     "code-direction-control": Advice(*SUPPLY,
         "Open the file in an editor that shows hidden characters (VS Code does) and read the line in its stored "
         "order. Do not merge it until the character is removed or clearly explained.",

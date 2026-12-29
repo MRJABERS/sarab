@@ -33,8 +33,11 @@ class Check:
     unless: str = ""            # stay quiet if this is also found
     needs: str = ""             # stay quiet unless this is also found
     flags: int = 0
+    finder: object = None       # a function used instead of the pattern (see domains.py)
 
     def find(self, text):
+        if self.finder:
+            return self.finder(text)
         m = _compiled(self.pattern, self.flags).search(text)
         if m and self.unless and _compiled(self.unless, 0).search(text):
             return None
@@ -133,4 +136,18 @@ CHECKS = [
           rf"\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?\"?\s(?:[^\r\n]{{0,200}}?\s)??"
           rf"[{RTL}][^\s\"A-Za-z]{{0,200}}\s{{1,20}}[{RTL}]", flags=re.I),
 ]
+
+
+def _fake_domain(text):
+    from .domains import find           # here, not at the top: domains.py uses LOOKALIKE from this file
+    return find(text)
+
+
+CHECKS.append(Check("fake-domain", "medium", "Web address that imitates another one",
+                    "The name mixes Latin letters with Greek or Cyrillic ones, or uses only letters that look Latin. "
+                    "Logs often store it as xn--..., so it looks harmless until it is decoded.",
+                    "عنوان ويب يقلّد عنوانًا آخر",
+                    "يخلط الاسم حروفًا لاتينية بحروف يونانية أو سيريلية، أو يستخدم حروفًا تشبه اللاتينية فقط. "
+                    "تخزّنه السجلات غالبًا بصيغة xn--، فيبدو عاديًا حتى يُفك ترميزه.",
+                    "", finder=_fake_domain))
 BY_ID = {c.id: c for c in CHECKS}

@@ -72,10 +72,10 @@ def _plain(text):
 def check_text(text):
     """[(check, text around it, decoded?)] for one piece of text, at most one of each check."""
     out, seen = [], set()
-    if _plain(text) and "%" not in text and "=" not in text and "\\u" not in text:
+    if _plain(text) and "%" not in text and "=" not in text and "\\u" not in text and "xn--" not in text.lower():
         return out
     for decoded, version in [(False, text), *((True, d) for d in decodings(text))]:
-        if _plain(version):
+        if _plain(version) and "xn--" not in version.lower():
             continue
         for c in CHECKS:
             if c.id in seen:
@@ -83,7 +83,7 @@ def check_text(text):
             m = c.find(version)
             if m:
                 seen.add(c.id)
-                out.append((c, _around(version, m), decoded))
+                out.append((c, _around(version, m) + getattr(m, "note", ""), decoded))
     if seen & {"direction-in-program", "override", "hidden-in-word"}:       # the general one adds nothing
         out = [x for x in out if x[0].id != "direction-without-arabic"]
     if "direction-in-program" in seen:                  # same character, already explained better

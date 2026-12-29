@@ -47,8 +47,9 @@ The page opens in your browser, in English or Arabic. Drop in a log file, or pre
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
 
-Sarab has 15 checks. It also decodes web addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux
-auditd uses.
+Sarab has 16 log checks. The newest finds web addresses that imitate others, such as
+`xn--80ak6aa92e.com`, which a browser shows as аррӏе.com in Cyrillic letters. Sarab also decodes web
+addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux auditd uses.
 
 Every finding says what to do next and names its [MITRE ATT&CK](https://attack.mitre.org) technique, such as
 T1036.002 Right-to-Left Override, in English and Arabic.
