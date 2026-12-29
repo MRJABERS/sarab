@@ -13,8 +13,10 @@ logsource:
     product: linux
 detection:
     selection:
-        # ESC sequences for erase, cursor moves and hidden text. Colours do not match
-        CommandLine|re: "\\x1b\\[[0-9;]*[A-HJKSTfsu]|\\x1b\\[([0-9;]*;)?8m"
+        # ESC sequences for erase, cursor moves and hidden text. Colours do not match.
+        # "\x1b" is the ESC character itself (YAML writes it), not a regex escape, because
+        # Elasticsearch's regex does not understand \x escapes.
+        CommandLine|re: "\x1b\\[[0-9;]*[A-HJKSTfsu]|\x1b\\[([0-9;]*;)?8m"
     condition: selection
 falsepositives:
     - Scripts that draw progress bars

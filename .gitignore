@@ -10,3 +10,4 @@ dist/
 *.evtx
 *.jsonl
 lab/wazuh/files/
+lab/elastic/files/
