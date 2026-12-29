@@ -52,17 +52,17 @@ code{font:16px/1.7 Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:i
 "use strict";
 const T = {
  en: {other:"العربية", intro:"Finds text in security logs that does not mean what it shows, such as hidden characters, reversed names and lookalike letters.",
-  drop:"Drop a log file here, or click to choose one", types:"Windows .evtx, JSON, CSV or plain text, up to 100 MB",
+  drop:"Drop a log file here, or click to choose one", types:"Windows .evtx, JSON, CSV or plain text, up to 10 GB",
   private:"The file stays on this computer. Sarab does not save it or send it anywhere.", example:"Try an example", paste:"Or paste log lines here", check:"Check the text", loading:"Starting Sarab…",
-  working:"Checking the file…", none:"Nothing suspicious found in {r} records. This does not prove the log is safe: Sarab only looks for misleading text.",
+  working:"Checking the file…", slow:"Checking the file… Big files can take several minutes.", none:"Nothing suspicious found in {r} records. This does not prove the log is safe: Sarab only looks for misleading text.",
   some:"{n} findings in {r} records.", cut:" Showing the first {s}.", failed:"Sarab stopped responding. Check that it is still running.",
-  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", big:"The file is over 100 MB. Use the command line for big files: sarab scan FILE"},
+  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", big:"The file is too big for this page. Use the command line for big files: sarab scan FILE"},
  ar: {other:"English", intro:"يكشف النصوص المضلِّلة في السجلات الأمنية، مثل الرموز المخفية والأسماء المعكوسة والحروف المتشابهة.",
-  drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 100 ميغابايت",
+  drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 10 غيغابايت",
   private:"يبقى الملف على هذا الجهاز. لا يحفظه سراب ولا يرسله إلى أي مكان.", example:"جرّب مثالًا", paste:"أو ألصق أسطر السجل هنا", check:"افحص النص", loading:"جارٍ تشغيل سراب…",
-  working:"جارٍ فحص الملف…", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}. هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
+  working:"جارٍ فحص الملف…", slow:"جارٍ فحص الملف… قد تستغرق الملفات الكبيرة عدة دقائق.", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}. هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
   some:"النتائج: {n}. السجلات المفحوصة: {r}.", cut:" المعروض أول {s}.", failed:"توقف سراب عن الاستجابة. تأكد من أنه ما زال يعمل.",
-  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", big:"حجم الملف أكبر من 100 ميغابايت. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
+  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", big:"الملف أكبر من أن تفحصه هذه الصفحة. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
 };
 const site = window.SARAB;                          // set only on the page that runs without a server (site/)
 if (site) for (const l of ["en", "ar"]) Object.assign(T[l], site.text[l]);
@@ -111,16 +111,17 @@ function card(f) {
 }
 
 async function ask(url, options) { const r = await fetch(url, options); return [r.ok, await r.json()]; }
-async function load(answer) {
-  data = null; show = "all"; message = {key: "working"}; draw();
+async function load(answer, key = "working") {
+  data = null; show = "all"; message = {key}; draw();
   try { const [ok, body] = await answer; if (ok) { data = body; message = null; } else message = {error: body.error}; }
   catch { message = {key: "failed", error: true}; }
   draw();
 }
 function send(file, name) {
   if (!file) return;
-  if (file.size > 100 * 1024 * 1024) { data = null; message = {key: "big", error: true}; draw(); return; }
-  load(site ? site.scan(file, name) : ask("/api/scan", {method: "POST", body: file, headers: {"X-Sarab": "1", "X-File-Name": encodeURIComponent(name)}}));
+  const GB = 1024 ** 3, most = site ? site.most : /\.evtx$/i.test(name) ? GB : 10 * GB;
+  if (file.size > most) { data = null; message = {key: "big", error: true}; draw(); return; }
+  load(site ? site.scan(file, name) : ask("/api/scan", {method: "POST", body: file, headers: {"X-Sarab": "1", "X-File-Name": encodeURIComponent(name)}}), file.size > GB / 5 ? "slow" : "working");
 }
 $("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; draw(); };
 $("example").onclick = () => load(site ? site.example() : ask("/api/example"));

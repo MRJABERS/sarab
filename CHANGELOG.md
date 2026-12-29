@@ -11,6 +11,8 @@
   been run in those products yet.
 - New rule pack: `sarab rules --to cortex`. Quotes inside its patterns are written as `\x22`, because the public
   converter left them in a form that broke the query.
+- **Bigger files in the web page**: 10 GB instead of 100 MB (1 GB for `.evtx`, 2 GB in the browser-only page). Files
+  are now checked piece by piece instead of being loaded into memory first.
 - `sarab web --window` opens the page as an app window.
 
 ## 0.5.0 (29 December 2026)

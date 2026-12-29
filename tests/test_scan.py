@@ -8,7 +8,9 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from sarab import web
 from sarab.__main__ import main
 from sarab.checks import CHECKS
 from sarab.display import on_screen, pieces, reveal
@@ -181,7 +183,36 @@ class WebTests(unittest.TestCase):
         self.assertEqual(r.status, 400)
         self.assertIn("binary", json.loads(body)["error"])
         self.assertEqual(self.ask("POST", "/api/scan", b"", X_Sarab="1", Content_Length=str(10**12))[0].status, 413)
+        self.assertEqual(self.ask("POST", "/api/scan", b"", X_Sarab="1", X_File_Name="a.EVTX",
+                                  Content_Length=str(web.MAX_EVTX + 1))[0].status, 413)
         self.assertEqual(self.ask("GET", "/../sarab/web.py")[0].status, 404)
+
+    def test_big_upload_is_read_piece_by_piece(self):
+        """Not kept in memory, and what is far past the first piece is still checked."""
+        line, count, biggest = b"GET /index.html 200\n", 200_000, []
+        take = web.Upload._take
+        body = line * count + "mimi\u200ckatz.exe\n".encode()
+        with mock.patch.object(web.Upload, "_take", lambda u, n: biggest.append(len(d := take(u, n))) or d):
+            r, answer = self.ask("POST", "/api/scan", body, X_Sarab="1", X_File_Name="big.log")
+        self.assertEqual((r.status, json.loads(answer)["records"], json.loads(answer)["total"]), (200, count + 1, 1))
+        self.assertLessEqual(max(biggest), 65536)
+
+    def test_refused_file_still_gets_an_answer(self):
+        """The rest of the file must be taken in first, or the browser shows a broken connection instead."""
+        r, body = self.ask("POST", "/api/scan", b"MZ\x90" + bytes(20_000_000), X_Sarab="1", X_File_Name="a.log")
+        self.assertEqual(r.status, 400)
+        self.assertIn("binary", json.loads(body)["error"])
+
+    def test_upload_gives_the_same_bytes_as_a_file(self):
+        data = bytes(range(256)) * 600
+        for steps in ((-1,), (10, 65536, 70000, -1), (65536, 0, -1)):
+            up = web.Upload(io.BytesIO(data), len(data))
+            self.assertEqual(up.read(100), data[:100])
+            up.seek(0)
+            self.assertEqual(b"".join(up.read(n) for n in steps) + b"".join(iter(lambda u=up: u.read(9999), b"")), data)
+            self.assertRaises(io.UnsupportedOperation, up.seek, 0)
+        with self.assertRaises(ConnectionError):                    # cut off: never reported as a finished scan
+            web.Upload(io.BytesIO(data), len(data) + 1).read()
 
 
 if __name__ == "__main__":

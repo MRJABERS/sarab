@@ -70,8 +70,12 @@ import sys, json
 sys.path[:0] = [sys.argv[1], sys.argv[2]]
 import browser
 ok, r = json.loads(browser.example_json())
-ok2, r2 = json.loads(browser.scan_json("run m\\u00edmikatz".encode(), "pasted.txt"))
-ok3, r3 = json.loads(browser.scan_json(b"ElfFile\\0", "a.evtx"))
+def scan(data, name):
+    with open("log", "wb") as f:
+        f.write(data)
+    return json.loads(browser.scan_json("log", name))
+ok2, r2 = scan("run m\\u00edmikatz".encode(), "pasted.txt")
+ok3, r3 = scan(b"ElfFile\\0", "a.evtx")
 print(ok, r["records"], ok2, r2["findings"][0]["check"], ok3, "app" in r3["error"])
 """
         with tempfile.TemporaryDirectory() as folder:
