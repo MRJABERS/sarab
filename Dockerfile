@@ -2,7 +2,7 @@
 # It needs no network, no rights and no place to write except /data. The strictest way to run it:
 #   docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges -v "$PWD:/data:ro" sarab scan logs.jsonl
 # There is no HEALTHCHECK, because Sarab is a command that ends, not a server.
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS build
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS build
 WORKDIR /src
 # Only the package files: lab folders (with their passwords and certificates) never get into the image.
 COPY pyproject.toml requirements-lock.txt README.md LICENSE NOTICE ./
@@ -15,7 +15,7 @@ RUN python -m venv --without-pip /opt/sarab \
     && pip uninstall --yes setuptools
 
 # The tools for building stay behind: only Python and Sarab go on.
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 COPY --from=build /opt/sarab /opt/sarab
 ENV PATH=/opt/sarab/bin:$PATH PYTHONDONTWRITEBYTECODE=1
 RUN pip uninstall --yes --root-user-action=ignore pip && useradd --create-home --uid 1000 sarab
