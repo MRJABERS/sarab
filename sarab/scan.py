@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from . import virustotal
 from .advice import ADVICE
-from .checks import BY_ID, CHECKS, ENGLISH, PLAIN
+from .checks import BY_ID, CHECKS, ENGLISH, PLAIN, has_rtl
 from .decode import NAMES_AR, around, coded, decodings, history
 from .display import on_screen, pieces, reveal, specials
 from .hashes import files, shown, whose
@@ -86,6 +86,8 @@ def check_text(text):
                 places[c.id] = (way, m.start(), m.end())
                 out.append((c, around(version, m.start(), m.end()) + getattr(m, "note", ""),
                             history(text, way, m.start(), m.end()) if way else []))
+    if "direction-without-arabic" in seen and any(has_rtl(v) for _, v in versions):
+        out = [x for x in out if x[0].id != "direction-without-arabic"]     # the Arabic was still coded there
     if seen & {"direction-in-program", "override", "hidden-in-word"}:       # the general one adds nothing
         out = [x for x in out if x[0].id != "direction-without-arabic"]
     if {"imitates-program", "hidden-in-word"} <= seen:  # one hidden character in one word: one finding

@@ -40,6 +40,16 @@ _UNSEEN = frozenset(DIRECTION + HIDDEN)
 _SPELLED_OUT = _UNSEEN | frozenset(BLANK)
 
 
+_ORDINARY = re.compile("[ -~]+")
+
+
+@lru_cache(maxsize=2)
+def rare(text):
+    """The characters of the text that are not on an English keyboard, each once. Checks look here first,
+    which is much faster than looking through the whole text for each of them."""
+    return frozenset(_ORDINARY.sub("", text))
+
+
 def is_special(ch):
     """Characters that are easy to miss or can control the screen, so they get spelled out."""
     if " " <= ch <= "~":

@@ -37,9 +37,9 @@ class CheckTests(unittest.TestCase):
                 # the plain version of the padding trick uses 24 real spaces, which is suspicious too
                 self.assertEqual(noticed(t.plain), ["padded-extension"] if t.id == "blank-padding" else [])
 
-    def test_normal_text_is_quiet_except_two_known_cases(self):
+    def test_normal_text_is_quiet_except_one_known_case(self):
         self.assertEqual(sorted(n for _, names in scanner_alarms() for n in names),
-                         ["Direction character in a program name", "Names may appear swapped"])
+                         ["Names may appear swapped"])
 
     def test_checks_the_tricks_do_not_cover(self):
         self.assertEqual(ids("hello" + "".join(chr(0xE0000 + ord(c)) for c in "ignore")), ["invisible-tags"])

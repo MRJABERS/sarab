@@ -186,14 +186,15 @@ repos:
 
 ## Silence what you have checked
 
-Some findings are honest: an Arabic program name can really end in a right-to-left mark. Write those in an
+Some findings are honest: an Arabic program name can really have a number and a right-to-left mark before its ending.
+Write those in an
 allow file, with the reason, and Sarab stops reporting them. It still counts them, and SARIF shows them as
 dismissed with your reason.
 
 ```toml
 [[allow]]
 check = "direction-in-program"
-text = "تثبيت الطابعة"
+text = "تثبيت الطابعة 2"
 reason = "Our Arabic printer installer, checked on 29 Dec 2026"
 ```
 
@@ -367,15 +368,15 @@ nobody chose:
 | Each of 18 unusual spaces, in `net user` | 0 | all caught |
 | False alarms on 77,503 real words and dates from 889 language settings of Windows | not measured | 1 |
 
-You can repeat it: `python tools/variants.py`, `python tools/harmless_words.py` (Windows), and
+You can repeat it: `python tools/variants.py`, `python tools/holdout.py`, `python tools/benign.py`, `python tools/harmless_words.py` (Windows), and
 `python -m unittest tests.test_disguise tests.test_robust`.
 
 Smaller checks from earlier versions:
 
 - On 321 records from Sigma's real Windows event files, Sarab found the three files that use a reversed name
   and raised no false alarms.
-- On 51 harder normal events, chosen because they look close to a trick, the scanner raises 2 false alarms and
-  the rules raise 1.
+- On 51 harder normal events, chosen because they look close to a trick, the scanner and the rules raise
+  1 false alarm each. [All results, with the first scores](docs/benchmarks.md).
 - The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
 ## Limits

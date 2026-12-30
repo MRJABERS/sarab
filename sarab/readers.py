@@ -34,15 +34,8 @@ def _object(pairs):
     return Pairs(pairs)
 
 
-def flatten(value):
+def flatten(value, name="", depth=0):
     """Nested data -> (dotted name, text) pairs. Names are kept too: they can carry tricks as well."""
-    for n, pair in enumerate(_flatten(value, "", 0)):
-        if n >= MAX_FIELDS:
-            raise ValueError("too many fields")
-        yield pair
-
-
-def _flatten(value, name, depth):
     if depth > MAX_DEPTH:
         try:
             yield name or "text", json.dumps(value, ensure_ascii=False)     # very deep: check the rest as one text
@@ -50,10 +43,10 @@ def _flatten(value, name, depth):
             raise ValueError("nested too deeply") from e
     elif isinstance(value, (dict, Pairs)):
         for k, v in value.items() if isinstance(value, dict) else value:
-            yield from _flatten(v, f"{name}.{k}" if name else str(k), depth + 1)
+            yield from flatten(v, f"{name}.{k}" if name else str(k), depth + 1)
     elif isinstance(value, list):
         for i, v in enumerate(value):
-            yield from _flatten(v, f"{name}[{i}]", depth + 1)
+            yield from flatten(v, f"{name}[{i}]", depth + 1)
     elif isinstance(value, str):
         yield name or "text", value
 
@@ -67,6 +60,8 @@ def fields(pairs):
             last[name] = last.get(name, 1) + 1
             key = f"{name} ({last[name]})"
         out[key] = value
+        if len(out) > MAX_FIELDS:
+            raise ValueError("too many fields")
     return out
 
 

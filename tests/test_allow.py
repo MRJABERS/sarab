@@ -8,10 +8,11 @@ from pathlib import Path
 
 from sarab import allow
 from sarab.__main__ import main
-from sarab.normal import NORMAL
+from sarab.tricks import process
 from sarab.scan import Finding, scan
 
-PRINTER = next(e for e in NORMAL if e.get("Image", "").endswith("\u200f.exe"))       # the known false alarm
+# An honest name, but the mark moves the number, so Sarab reports it until a team allows it.
+PRINTER = process("C:\\Users\\huda\\Downloads\\\u062a\u062b\u0628\u064a\u062a 2\u200f.exe")
 
 
 def finding(check="direction-in-program", field="Image", text="setup\u200f.exe", where="line 3"):
@@ -87,7 +88,7 @@ class AllowFileTests(unittest.TestCase):
         allow.load(base)                                # the baseline is a valid allow file
         code, out = self.run_sarab("scan", log, "--allow", base, "--fail-on", "low")
         self.assertEqual(code, 0)
-        self.assertIn("nothing suspicious (36 more allowed", out)
+        self.assertIn("nothing suspicious (34 more allowed", out)
 
     def test_sarif_shows_allowed_findings_as_dismissed(self):
         log = self.file(json.dumps(PRINTER) + "\n", "events.jsonl")

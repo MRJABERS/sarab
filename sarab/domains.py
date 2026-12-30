@@ -14,6 +14,7 @@ import re
 import unicodedata
 
 from .checks import LOOKALIKE, PROGRAM, Span
+from .disguise import letters
 
 # A host name: up to 10 labels of up to 63 characters, with a top-level part. Limits keep it fast.
 _HOST = re.compile(r"(?<![\w.-])(?:[\w-]{1,63}\.){1,10}[A-Za-z\u00c0-\uffff][\w-]{1,62}(?![\w-])")
@@ -42,12 +43,14 @@ def _decode(label):
         return None
 
 
-def _fake(label):
-    letters = [ch for ch in label if ch.isalpha()]
-    scripts = {_script(ch) for ch in letters} - {None}
+def _fake(label, coded):
+    if coded and letters(label):                        # xn-- with a letter no language uses, such as pɑypal
+        return True
+    alphabetic = [ch for ch in label if ch.isalpha()]
+    scripts = {_script(ch) for ch in alphabetic} - {None}
     if "latin" in scripts and scripts & {"greek", "cyrillic"}:
         return True
-    return bool(letters) and scripts <= {"greek", "cyrillic"} and all(ch in _LOOKS_LATIN for ch in letters)
+    return bool(alphabetic) and scripts <= {"greek", "cyrillic"} and all(ch in _LOOKS_LATIN for ch in alphabetic)
 
 
 def find(text):
@@ -67,7 +70,7 @@ def find(text):
         labels = [_decode(label) for label in host.split(".")]
         if None in labels:
             continue
-        if any(_fake(label) for label in labels):
+        if any(_fake(label, plain != label) for label, plain in zip(labels, host.split("."), strict=True)):
             shown = ".".join(labels)
             return Span(m.start(), m.end(), "" if shown == host else f" (reads as {shown})")
     return None

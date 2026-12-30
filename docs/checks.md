@@ -114,13 +114,13 @@ These codes can erase or hide part of the line when the log is viewed in a termi
 
 `invisible-tags`, **high**, [AML.T0051 LLM Prompt Injection (MITRE ATLAS)](https://atlas.mitre.org/techniques/AML.T0051)
 
-Unicode tag characters can carry a whole hidden message. AI tools may read it even though people can't.
+A row of unseen characters can carry a whole hidden message. AI tools may read it even when people can't.
 
 **What to do:** Decode the hidden message before any AI tool reads this text. Check whether an AI assistant already acted on it.
 
 <div dir="rtl" lang="ar">
 
-**رسالة غير مرئية**: رموز الوسوم في يونيكود قد تحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.
+**رسالة غير مرئية**: صف من الرموز غير المرئية قد يحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.
 
 **ماذا تفعل:** فكّ الرسالة المخفية قبل أن تقرأ أي أداة ذكاء اصطناعي هذا النص، وتحقّق إن كان مساعد ذكي قد نفّذ ما فيها.
 

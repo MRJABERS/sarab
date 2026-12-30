@@ -1,10 +1,10 @@
 """
 Allow files: findings a team has checked and decided are safe, such as an Arabic program name
-that really ends in a right-to-left mark. Sarab still counts them, but does not report them.
+that really has a number and a right-to-left mark before its ending. Sarab still counts them, but does not report them.
 
     [[allow]]
     check = "direction-in-program"            # a check id, or a list of them
-    text = "تثبيت الطابعة"                     # the stored text contains this (or its [U+...] form)
+    text = "تثبيت الطابعة 2"                   # the stored text contains this (or its [U+...] form)
     field = "Image"                           # optional, * and ? work
     file = "*.jsonl"                          # optional, * and ? work
     reason = "Our Arabic printer installer, checked on 29 Dec 2026"

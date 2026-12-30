@@ -18,7 +18,7 @@ import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
-from .display import BLANK, DIRECTION, HIDDEN
+from .display import BLANK, DIRECTION, HIDDEN, rare
 
 # Names an attacker gains from hiding. The second list holds ordinary words, so those need .exe.
 TOOLS = """powershell mimikatz certutil rundll32 regsvr32 bitsadmin wscript cscript mshta schtasks vssadmin wevtutil
@@ -38,7 +38,8 @@ _CJK = "\u1100-\u11ff\u2e80-\u30ff\u3100-\u9fff\ua000-\ua4cf\uac00-\ud7af\uf900-
 _IS_CJK = re.compile(f"[{_CJK}]")
 _HAS_CJK = re.compile("[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 _WORDS = re.compile(r"[^ \t\r\n\"'<>|,;()\[\]{}=\\/.:@&*?!#%^~`+$]{3,80}(?:\.exe)?", re.I)
-_COMMAND = re.compile(r"(?i)\b(?:powershell|pwsh|cmd)\b|\.(?:exe|com|bat|cmd|ps1|dll|sh|py)(?![A-Za-z0-9])")
+_ADMIN = "reg|schtasks|certutil|wmic|sc|net1?|bitsadmin|mshta|rundll32|regsvr32|vssadmin|wevtutil|nltest|whoami|ssh|nc"
+_COMMAND = re.compile(rf"(?i)\b(?:powershell|pwsh|cmd|{_ADMIN})\b|\.(?:exe|com|bat|cmd|ps1|dll|sh|py)(?![A-Za-z0-9])")
 _ONLY_OTHER = re.compile("[\u0590-\u08ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")   # no lookalikes here
 _TOUCHES = re.compile("[A-Za-z][^\x00-\x7f]")
 _EDGES = re.compile(r"^[-_]+|[-_]+$")
@@ -131,8 +132,8 @@ def patterns():
         "space": re.compile(rf"[A-Za-z]{rare}{{1,20}}[A-Za-z/-]"),
         "net space": re.compile(rf"(?i)\bnet1?{_class(_SPACES)}{{1,20}}(?:user|use|localgroup|group|share|view|start|"
                                 r"stop|accounts|session)\b"),
-        "command space": re.compile(rf"(?i)(?:\.(?:exe|com|bat|cmd|ps1|sh|py)[\"']?|\b(?:powershell|pwsh|cmd|net|"
-                                    rf"certutil|curl|wget|bash|sudo)){_class(_SPACES)}{{1,20}}[^\s]"
+        "command space": re.compile(rf"(?i)(?:\.(?:exe|com|bat|cmd|ps1|sh|py)[\"']?|\b(?:powershell|pwsh|cmd|{_ADMIN}|"
+                                    rf"curl|wget|bash|sudo)){_class(_SPACES | set(BLANK))}{{1,20}}[^\s]"
                                     rf"|{_class(_SPACES)}[-/][A-Za-z]{{1,30}}(?![A-Za-z])"),
     }
 
@@ -222,7 +223,7 @@ def triggers():
 
 
 def _without(kind, text):
-    return triggers()[kind].isdisjoint(text)
+    return triggers()[kind].isdisjoint(rare(text))
 
 
 def letters(text):
@@ -247,7 +248,7 @@ def signs(text):
 
 
 def spaces(text):
-    if _SPACES.isdisjoint(text):
+    if _SPACES.isdisjoint(rare(text)) and frozenset(BLANK).isdisjoint(rare(text)):
         return None
     m = patterns()["space"].search(text) or patterns()["net space"].search(text)
     if m:

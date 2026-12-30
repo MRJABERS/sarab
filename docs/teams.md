@@ -11,7 +11,7 @@ sarab scan exports/ --format html --out first-scan.html
 ```
 
 Open the report and go through the findings with the advice in each one. Most teams find a few honest
-cases, for example an Arabic program name that really ends in a right-to-left mark. Write those in an
+cases, for example an Arabic program name with a number and a right-to-left mark before its ending. Write those in an
 allow file, each with the reason:
 
 ```

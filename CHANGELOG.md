@@ -11,6 +11,18 @@
   record" or "a document program started it". A medium finding becomes high only with a second trick beside it.
 - Port numbers and addresses in the digits of any script, also mixed with normal digits.
 
+- Codes in octal, `<U+200B>`, `\x{200b}` and `\N{U+200B}`, messages hidden in variation selectors or zero-width
+  characters, more terminal codes, more kinds of blank space, and more fake web addresses.
+
+**Fewer false alarms**
+
+- An Arabic, Persian or Hebrew program name with a right-to-left mark before `.exe` is quiet when the mark changes
+  nothing you see. If it moves anything, or the name has a second ending such as `.pdf`, it is still reported. The
+  SIEM rules cannot draw the name, so they still report both.
+- `cp -p` before an Arabic file name is no longer read as a port.
+- A new exam with other tricks, and 2,016 harmless Arabic, Persian and Urdu events. The first scores, before anything
+  was fixed, are in [docs/benchmarks.md](docs/benchmarks.md).
+
 **Harder to hide from**
 
 - `sarab watch` skipped a line that starts like a PDF, a zip or a program. Anyone who can write into a log could use
@@ -21,7 +33,8 @@
 
 **Fixed**
 
-- A crafted event with one very long line of spaces could keep the hash finder busy for more than a minute.
+- A crafted event with one very long line of spaces could keep the hash finder busy: 13 seconds for 40,000 spaces, and
+  4 times as long for twice as many.
 - An answer from VirusTotal that was cut off or nested too deeply stopped the scan. It now gives a message.
 - The web page's answer to a refused request could get lost on Windows.
 - The labs' `password` command says which file the password is in, instead of printing it.

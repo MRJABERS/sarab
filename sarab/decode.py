@@ -32,10 +32,24 @@ def _url(m):
 
 
 def _bytes(m):
+    return _utf8(bytes.fromhex(m[0].replace("\\x", "")), m[0])
+
+
+def _utf8(data, stored):
     try:
-        return bytes.fromhex(m[0].replace("\\x", "")).decode("utf-8")
+        return data.decode("utf-8")
     except ValueError:
-        return m[0]
+        return stored
+
+
+def _octal(m):
+    """Git and C programs write other letters as \\342\\200\\213."""
+    return _utf8(bytes(int(n, 8) for n in m[0].split("\\")[1:]), m[0])
+
+
+def _quoted(m):
+    """The body of a mail writes them as =E2=80=8B."""
+    return _utf8(bytes.fromhex(m[0].replace("=", "")), m[0])
 
 
 def _units(m):
@@ -46,7 +60,7 @@ def _units(m):
 
 
 def _long(m):
-    return _char(int(m[1] or m[2], 16)) or m[0]
+    return _char(int(m[1] or m[2] or m[3], 16)) or m[0]
 
 
 def _entity(m):
@@ -88,6 +102,7 @@ class Step:
     pattern: re.Pattern
     undo: object
     alone: bool = False
+    other: str = ""                 # or this
 
 
 STEPS = (
@@ -95,15 +110,19 @@ STEPS = (
     Step("\\x code", "ترميز \\x", "\\x", re.compile(r"(?:\\x[0-9a-fA-F]{2})+"), _bytes),
     Step("\\u code", "ترميز \\u", "u", re.compile(r"(?:\\u[0-9a-fA-F]{4})+|(?:%u[0-9a-fA-F]{4})+"), _units),
     Step("long \\U code", "ترميز \\U الطويل", "\\", re.compile(
-        r"\\U([0-9a-fA-F]{8})|\\u\{([0-9a-fA-F]{1,6})\}"), _long),
+        r"\\U([0-9a-fA-F]{8})|\\[ux]\{([0-9a-fA-F]{1,6})\}|\\N\{U\+([0-9a-fA-F]{4,6})\}"), _long),
+    Step("octal code", "ترميز ثماني", "\\", re.compile(r"(?:\\[23][0-7]{2}){2,}"), _octal),
+    Step("mail bytes", "بايتات البريد", "=", re.compile(r"(?:=[89A-F][0-9A-F]){2,}"), _quoted),
+    Step("<U+> code", "ترميز <U+>", "<U+", re.compile(r"<U\+([0-9A-Fa-f]{4,6})>"),
+         lambda m: _char(int(m[1], 16)) or m[0]),
     Step("HTML code", "ترميز HTML", "&", re.compile(
         r"&(?:#x([0-9a-f]{2,6})|#([0-9]{2,7})|(" + "|".join(sorted(_NAMED, key=len, reverse=True)) + "));?", re.I),
         _entity),
-    Step("PowerShell code", "ترميز PowerShell", "[`", re.compile(
+    Step("PowerShell code", "ترميز PowerShell", "[", re.compile(
         rf"`u\{{([0-9a-f]{{1,6}})\}}|[\"'] ?\+ ?\(?\[char\]\(?{_N}\)?\)?(?: ?\+ ?[\"'])?"
         rf"|\$\(\[char\]\(?{_N}\)?\)", re.I),
-        _powershell),
-    Step("escape sign", "علامة هروب", "^`", re.compile(r"(?<=\w)[\^`](?=\w)"), lambda m: ""),
+        _powershell, other="`"),
+    Step("escape sign", "علامة هروب", "^", re.compile(r"(?<=\w)[\^`](?=\w)"), lambda m: "", other="`"),
     Step("mail code", "ترميز البريد", "=?", re.compile(
         r"=\?([A-Za-z0-9-]{2,20})\?([BbQq])\?([^?\s]{1,1000})\?=(?:\s{1,3}(?==\?))?"), _mail),
     Step("audit hex", "ترميز auditd", "=", re.compile(
@@ -113,17 +132,12 @@ _AUDIT_ARG = re.compile(r"\ba\d+=(?:\"([^\"]*)\"|([0-9A-F]{2,})(?=\s|$))")
 JOINED = "joined command"           # auditd splits one command into a0= a1= a2=
 JOINED_AR = "أمر مجمّع"
 NAMES_AR = {s.name: s.name_ar for s in STEPS} | {JOINED: JOINED_AR, "stored": "المخزّن"}
-_CODED = re.compile(r"[%=&^`]|\\[uUx]|\[char\]", re.I)
+_CODED = re.compile(r"[%=&^`]|\\[uUxN23]|<U\+|\[[cC][hH]")
 
 
 def coded(text):
     """False if the text has nothing to undo."""
     return _CODED.search(text) is not None
-
-
-def _present(step, text):
-    # "[`" and "^`" mean one of the two characters. The others are looked for as they are.
-    return any(ch in text for ch in step.sign) if step.sign in ("[`", "^`") else step.sign in text
 
 
 def _audit_value(quoted, hexed):
@@ -143,7 +157,7 @@ def _joined(text):
 def _once(text):
     """(decoded text, (step name, place)) for every code in the text."""
     for step in STEPS:
-        if not _present(step, text):
+        if step.sign not in text and (not step.other or step.other not in text):
             continue
         if step.alone:
             for m in step.pattern.finditer(text):
