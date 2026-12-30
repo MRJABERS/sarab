@@ -194,9 +194,11 @@ CHECKS = [
           "هذا طبيعي غالبًا: تحقّق من الترتيب الحقيقي.",
           "", finder=lambda text: _swapped(text)),
 ]
-_COPY = re.compile(r"\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?(?:\\*\")?\s", re.I)
+_COPY = re.compile(r"(?<!- )\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?(?:\\*\")?\s", re.I)
 # "in quotes" or \"in quotes\" or 'in quotes', or up to a space
 _VALUE = re.compile(r"\\*\"[^\"]*\"|'[^'\n]*'|[^\s\"<]+")
+# The end of the command inside a longer record: ", "User": in JSON, or " User=" in key="value" lines
+_NEXT_FIELD = re.compile(r"\\*\"\s{0,3}(?:,\s{0,3}\\*\"[^\"\\]{1,80}\\*\"\s{0,3}:|\s[\w.@-]{1,60}=\\*\")")
 _LATIN = re.compile("[A-Za-z]")
 _RTL = re.compile(f"[{RTL}]")
 
@@ -267,6 +269,8 @@ def _swapped(text):
         if command.start() < done:                      # already looked at, after an earlier command word
             continue
         start, done = command.end(), command.end() + 300
+        if field := _NEXT_FIELD.search(text, start, done):
+            done = field.start() + 1                    # with its quote, which closes the last value
         if not _RTL.search(text, start, done):
             continue
         before = None

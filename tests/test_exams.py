@@ -35,6 +35,29 @@ class ExamTests(unittest.TestCase):
         self.assertEqual(alarms, [])
 
 
+class CorpusTests(unittest.TestCase):
+    """tools/corpus.py: events put together from parts, with the odd characters that real programs write."""
+
+    def test_only_the_lowest_check_ever_speaks(self):
+        alarms, examples = tool("corpus").measure(5000)
+        self.assertEqual({check for check, _ in alarms}, {"swapped-names"})
+        self.assertEqual({severity for _, severity in alarms}, {"low"})
+        self.assertEqual({kind for kind, _ in examples["swapped-names"]}, {"copied"})
+        self.assertLess(alarms.total(), 80)
+
+    def test_names_after_the_command_are_not_part_of_it(self):
+        copy = 'copy "تقرير.docx" "D:\\Archive\\"'
+        quoted = copy.replace("\\", "\\\\").replace('"', '\\"')
+        for text in (f'CommandLine="{copy}" User="سلمى رضا"', f'{{"CommandLine": "{quoted}", "User": "سلمى رضا"}}',
+                     'TargetFilename="فاتورة - Copy & كشف.pdf"'):
+            with self.subTest(ascii(text)):
+                self.assertEqual(ids(text), [])
+        for text in ('copy "تقرير" "فاتورة" /y', 'CommandLine="copy "تقرير" "فاتورة"" User="x"',
+                     '{"CommandLine": "copy \\"تقرير\\" \\"فاتورة\\"", "User": "x"}'):
+            with self.subTest(ascii(text)):
+                self.assertEqual(ids(text), ["swapped-names"])
+
+
 class ArabicProgramTests(unittest.TestCase):
     """A mark at the end of an Arabic program name is ordinary, but only while it changes nothing."""
 
