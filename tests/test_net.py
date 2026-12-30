@@ -260,6 +260,12 @@ class EncryptedTests(unittest.TestCase):
             data = data[int(size):]
         self.assertEqual(data, b"")
 
+    def test_old_versions_of_tls_are_refused(self):
+        context = net._context()
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+
     def test_wrong_certificates_are_refused(self):
         for name, trusted in (("localhost", None), ("other.example", "other.example")):
             port, received, _ = self.serve(name)

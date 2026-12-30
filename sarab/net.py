@@ -76,10 +76,16 @@ def connect(host, port, private=False, encrypted=True, timeout=TIMEOUT):
     raise problem or OSError("the name has no address")
 
 
+def _context():
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2    # also where the system would accept older ones
+    return context
+
+
 def tls(sock, host):
     """Always checks the certificate and the name in it. There is no option to turn that off."""
     try:
-        return ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+        return _context().wrap_socket(sock, server_hostname=host)
     except BaseException:
         sock.close()
         raise
@@ -133,7 +139,7 @@ class Poster:
 
         class EncryptedHandler(urllib.request.HTTPSHandler):
             def https_open(self, request):
-                return self.do_open(Encrypted, request, context=ssl.create_default_context())
+                return self.do_open(Encrypted, request, context=_context())
 
         self._open = urllib.request.build_opener(_NoRedirects, PlainHandler, EncryptedHandler).open
         try:                                            # behind a proxy the name may be unknown here
