@@ -386,8 +386,9 @@ One example of each trick proves little: Sarab once passed all 15 and still miss
 - **1,746 made-up harmless events** in 11 languages, in the same 4 forms: no false alarms from either.
 - **2,103,546 real records** (5.4 GB) from two public collections recorded in attack labs,
   [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) and
-  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms. The first run had 147, and
-  they were fixed, so this is not a blind test. Another 20 files could not be read, because antivirus blocked them.
+  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms, and 6 lines of a real web attack that
+  used wide dots (`/%uff0e%uff0e/`) to climb out of a folder. The first run, with an older version, had 147 false alarms,
+  and they were fixed, so this is not a blind test. Another 20 files could not be read, because antivirus blocked them.
 - **Damaged and hostile input:** random text, broken files, cut-off archives and lines made to be slow, on
   every test run. This found real mistakes, now fixed: one zero byte used to hide a whole log.
 

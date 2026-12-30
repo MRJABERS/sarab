@@ -51,8 +51,10 @@ These are not real logs. False alarms on real Arabic logs are still not measured
 | Each of Unicode's 149,123 characters inside `powershell` | all noticed |
 | 51 normal events chosen because they look like a trick | 1 finding, "low" (0.7.0: 2) |
 
-The 2.1 million real records from public collections were last read with version 0.5.0. They are not part of the
-repository.
+**Real records.** Version 0.8.0 read 2,103,546 records in 682 files from two public collections recorded in attack labs
+(not part of the repository). It reported 6 lines, all in one web server log and all part of a real attack: a scanner
+tried to climb out of the web folder with wide dots, `/%uff0e%uff0e/`. There were no false alarms. Another 14 files were
+skipped because they are not logs. Earlier versions were corrected on these same records, so this is not a blind test.
 
 ## Speed and memory
 
