@@ -8,14 +8,14 @@
 :root{color-scheme:light;--bg:#f5f0e5;--card:#fffdf8;--sunk:#f0e9da;--ink:#22252b;--soft:#626874;--line:#ded5c2;--accent:#96490f;--on:#fffdf8;--high:#b3261e;--medium:#8a5a00;--low:#3a6586;--good:#23704a;
 --text:"Segoe UI",Tahoma,system-ui,sans-serif;--mono:Consolas,"Cascadia Mono",Menlo,"Courier New",monospace}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#13151a;--card:#1b1e25;--sunk:#14171d;--ink:#ece8df;--soft:#a4a9b4;--line:#31363f;--accent:#eca564;--on:#1a1206;--high:#ff8b80;--medium:#f0bf60;--low:#8fc2e8;--good:#79cfa2}}
-@media print{:root{color-scheme:light;--bg:#fff;--card:#fff;--sunk:#fff;--ink:#000;--soft:#444;--line:#bbb;--accent:#7a3a0a;--high:#b3261e;--medium:#7a5000;--low:#2f5674;--good:#23704a}.noprint{display:none!important}article{break-inside:avoid}}
+@media print{:root{color-scheme:light;--bg:#fff;--card:#fff;--sunk:#f6f3ec;--ink:#16181c;--soft:#555b66;--line:#cfc8b8;--accent:#8a430e;--high:#b3261e;--medium:#8a5a00;--low:#2f5674;--good:#23704a}.noprint{display:none!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--text)}
 main{max-width:1040px;margin:auto;padding:26px 24px 64px}
 a{color:var(--accent);text-underline-offset:3px}p{margin:0;max-width:70ch}.soft{color:var(--soft)}.error{color:var(--high)}
 button,.button{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--accent)}button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
-:is(button,a,input,textarea,summary):focus-visible,label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+:is(button,a,input,textarea,summary):focus-visible,#drop:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 input[type=password],input[type=search],textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
 ::placeholder{color:var(--soft);opacity:1;font-family:var(--text)}
 code{font:15px/1.65 var(--mono);direction:ltr;unicode-bidi:isolate;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -56,7 +56,7 @@ h2{margin:0;font-size:16.5px;font-weight:600;line-height:1.4}summary code{displa
 .compare{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;align-items:baseline;background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin:0 0 14px}
 .compare code{font-size:17px}.compare>span{color:var(--soft);font-size:15px}
 h3{margin:0 0 6px;font-size:15px;font-weight:650}
-dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 16px;margin:0;font-size:15px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+dl{display:grid;align-content:start;grid-template-columns:max-content minmax(0,1fr);gap:3px 16px;margin:0;font-size:15px}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
 .file{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}.file>code{display:block;font-size:14px;margin-bottom:8px}.file .row+div:not(:empty){margin-top:14px}
 .file form{display:grid;gap:9px;justify-items:start}.file form .row{width:100%}.file input{flex:0 1 380px;min-width:0}
 .score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center}.score strong{font-size:34px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums;grid-row:span 2}.score strong small{font-size:17px;font-weight:400;color:var(--soft)}
@@ -64,6 +64,18 @@ strong.high{color:var(--high)}strong.good{color:var(--good)}
 .more{margin-top:12px;font-size:15px}.more summary{display:inline-block;padding:2px 0;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.more summary::after{content:none}
 .more ul{margin:8px 0 0;padding:0;list-style:none;columns:2 300px;column-gap:34px}.more li{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:3px 0;break-inside:avoid}.more li bdi:last-child{color:var(--soft);text-align:end;overflow-wrap:anywhere}
 footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;font-size:15px}
+dialog{width:min(480px,calc(100vw - 28px));color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px}dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:16px}dialog h2{font-size:21px}dialog input[type=text]{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:7px 12px;margin-top:3px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:5px}legend{padding:0 0 5px;font-weight:600}.pick{display:flex;gap:9px;align-items:center}.pick input{accent-color:var(--accent);width:17px;height:17px;margin:0;flex:none}
+#report{display:none}
+@media print{body.reporting main{display:none}body.reporting #report{display:block}}
+@page{size:A4;margin:14mm 13mm 16mm;@top-left{content:" "}@top-center{content:" "}@top-right{content:" "}@bottom-left{content:"Sarab";font:9pt "Segoe UI",sans-serif;color:#666}@bottom-right{content:"\200e" counter(page) " / " counter(pages);font:9pt "Segoe UI",sans-serif;color:#666}}
+#report{font-size:9.5pt;line-height:1.45}#report header{border-bottom:2px solid var(--accent);padding-bottom:9px;margin-bottom:13px}#report header svg{width:30px;height:30px}#report h1{font-size:19pt}#report header p{margin-inline-start:auto;font-weight:650;font-size:13pt}
+#report :is(dl,h3,.compare span,.more,.badge,.sev){font-size:9.5pt}#report h2{font-size:11.500pt}#report code{font-size:9.500pt;line-height:1.5}#report .compare code{font-size:10.5pt}
+#report .bar{margin:12px 0 5px}#report .two{gap:9px 24px;margin-top:9px}#report .compare{padding:7px 12px;margin:6px 0 7px;gap:2px 16px}#report .body{padding:0}#report p{max-width:none}
+#report table{width:100%;border-collapse:collapse;margin-top:16px}#report :is(th,td){text-align:start;padding:4px 10px 4px 0;border-bottom:1px solid var(--line);vertical-align:top}[dir=rtl] #report :is(th,td){padding:4px 0 4px 10px}#report th{color:var(--soft);font-weight:600}#report thead{display:table-header-group}#report tr{break-inside:avoid}
+#report article{border:0;border-top:1px solid var(--line);border-radius:0;margin:15px 0 0;padding-top:11px;break-inside:avoid}#report .title{display:flex;gap:12px;align-items:baseline;break-after:avoid}#report .title h2{flex:1}#report .title>:last-child{color:var(--soft)}#report td:nth-child(5){white-space:nowrap}
+#report .file{margin-top:9px;padding-top:8px;border-top-style:dashed}#report .file .row+div:not(:empty){margin-top:7px}#report .score strong{font-size:20pt}#report .score strong small{font-size:11pt}#report .nohash,#report .more>summary::after{display:none}#report .end{margin-top:18px;break-inside:avoid}
 @media(max-width:700px){main{padding:18px 14px 48px}header{gap:8px}header svg{width:30px;height:30px}h1{font-size:20px}header button{padding:5px 10px;font-size:14px}#start{margin-top:26px}.two{grid-template-columns:minmax(0,1fr)}summary{grid-template-columns:minmax(0,1fr) auto 14px;padding:12px 14px}.sev{grid-column:1/-1}.body{padding:2px 14px 16px}.compare{grid-template-columns:minmax(0,1fr);gap:0}.compare code+span{margin-top:8px}.has #status{font-size:22px}}
 </style>
 </head>
@@ -90,17 +102,38 @@ footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;font-si
 </section>
 <!--FOOTER-->
 </main>
+<dialog id="export" aria-labelledby="exporttitle"><form>
+<h2 id="exporttitle" data-t="print"></h2>
+<label><span data-t="rtitle"></span><input id="rtitle" type="text" dir="auto" maxlength="120" data-label="rdefault"></label>
+<label><span data-t="rby"></span><input id="rby" type="text" dir="auto" maxlength="80"></label>
+<fieldset><legend data-t="rkind"></legend>
+<label class="pick"><input type="radio" name="kind" id="rfull" checked><span data-t="rfull"></span></label>
+<label class="pick"><input type="radio" name="kind" id="rshort"><span data-t="rshort"></span></label></fieldset>
+<fieldset><legend data-t="rwhich"></legend>
+<label class="pick"><input type="checkbox" id="rhigh" checked><span data-t="high"></span></label>
+<label class="pick"><input type="checkbox" id="rmedium" checked><span data-t="medium"></span></label>
+<label class="pick"><input type="checkbox" id="rlow" checked><span data-t="low"></span></label></fieldset>
+<fieldset id="rvts"><legend>VirusTotal</legend>
+<label class="pick"><input type="checkbox" id="rvt" checked><span data-t="rvt"></span></label>
+<label class="pick"><input type="checkbox" id="rengines"><span data-t="rengines"></span></label></fieldset>
+<p class="soft"><span id="rcount" role="status"></span> <span data-t="rhow"></span></p>
+<div class="row"><button id="make" type="submit" class="main" data-t="make"></button><button id="cancel" type="button" data-t="cancel"></button></div>
+</form></dialog>
+<section id="report"></section>
 <!--SITE-->
 <script>
 "use strict";
 const T = {
  en: {other:"العربية", intro:"Finds text in security logs that does not mean what it shows: hidden characters, reversed names and lookalike letters.",
   drop:"Drop a log file here, or click to choose one", types:"Windows .evtx, JSON, CSV or plain text, up to 10 GB",
-  private:"Your log stays on this computer.", example:"Try an example", paste:"Or paste log lines here", check:"Check the text", again:"New check", print:"Save as PDF", search:"Search the findings",
+  private:"Your log stays on this computer.", example:"Try an example", paste:"Or paste log lines here", check:"Check the text", again:"New check", print:"Export report as PDF", rtitle:"Report title", rdefault:"Sarab report", rby:"Prepared by (optional)", rkind:"How much detail", rfull:"Full: a summary, then every finding explained", rshort:"Short: only the summary table", rwhich:"Findings to include",
+  rvt:"Include the results you checked", rengines:"List what each antivirus engine calls the file", rcount:"Findings in the report: {n}.", rhow:"In the next window, choose Save as PDF as the printer.", make:"Create the report", cancel:"Cancel", rlog:"Log", rdate:"Made on", rauthor:"Prepared by", rrecords:"Records checked", rfound:"Findings", rleft:"left out of this report: {n}", rname:"Finding", rlevel:"Severity", rend:"Sarab only looks for misleading text. A log with no findings is not proven safe, and some findings can be honest.",
+  search:"Search the findings",
   working:"Checking the file…", slow:"Checking the file… Big files can take several minutes.", none:"Nothing suspicious found. Records checked: {r}.", nonenote:"This does not prove the log is safe: Sarab only looks for misleading text.",
   some:"Findings: {n}. Records checked: {r}.", cut:"Showing the first {s}.", nomatch:"No finding matches.", failed:"Sarab stopped responding. Check that it is still running.", pasted:"Pasted text", sample:"Example log, made up",
   all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", foundin:"Found in", chars:"Special characters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form",
   finding:"The finding", event:"What happened", time:"When", computer:"Computer", user:"User", parent:"Started by", program:"Program", command:"Command", address:"Address",
+  nohash:"This log line has no file hash, so there is nothing to check on VirusTotal. Sysmon can log hashes when a program starts. The Windows Security log does not.",
   hash:"The file", noowner:"The log does not say which file this hash belongs to.", notowner:"This is the hash of {f}, not of the disguised name.", copy:"Copy the hash", copied:"Copied",
   vtlink:"Open on VirusTotal", vtask:"Check on VirusTotal", vtwait:"Asking VirusTotal…", vtkey:"Your VirusTotal key", vtuse:"Use this key",
   vtwhy:"Sarab sends only the hash, never your log. You need your own free key: sign in at virustotal.com, open your profile menu and choose API key. Sarab forgets it when you close it. Free keys are not for commercial use.",
@@ -111,11 +144,14 @@ const T = {
   big:"The file is too big for this page. Use the command line for big files: sarab scan FILE"},
  ar: {other:"English", intro:"يكشف النصوص المضلِّلة في السجلات الأمنية: الرموز المخفية والأسماء المعكوسة والحروف المتشابهة.",
   drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 10 غيغابايت",
-  private:"يبقى سجلّك على هذا الجهاز.", example:"جرّب مثالًا", paste:"أو ألصق أسطر السجل هنا", check:"افحص النص", again:"فحص جديد", print:"احفظ بصيغة PDF", search:"ابحث في النتائج",
+  private:"يبقى سجلّك على هذا الجهاز.", example:"جرّب مثالًا", paste:"أو ألصق أسطر السجل هنا", check:"افحص النص", again:"فحص جديد", print:"تصدير تقرير PDF", rtitle:"عنوان التقرير", rdefault:"تقرير سراب", rby:"أعدّه (اختياري)", rkind:"مقدار التفاصيل", rfull:"كامل: ملخص ثم شرح كل نتيجة", rshort:"مختصر: جدول الملخص فقط", rwhich:"النتائج المطلوبة",
+  rvt:"أضف النتائج التي فحصتها", rengines:"اذكر ماذا يسمّي كل محرك حماية الملف", rcount:"عدد النتائج في التقرير: {n}.", rhow:"في النافذة التالية اختر الحفظ بصيغة PDF بدل الطابعة.", make:"أنشئ التقرير", cancel:"إلغاء", rlog:"السجل", rdate:"تاريخ الإعداد", rauthor:"أعدّه", rrecords:"السجلات المفحوصة", rfound:"النتائج", rleft:"غير مدرجة في هذا التقرير: {n}", rname:"النتيجة", rlevel:"الخطورة", rend:"يبحث سراب عن النصوص المضلِّلة فقط. خلوّ السجل من النتائج لا يثبت أنه آمن، وقد تكون بعض النتائج سليمة.",
+  search:"ابحث في النتائج",
   working:"جارٍ فحص الملف…", slow:"جارٍ فحص الملف… قد تستغرق الملفات الكبيرة عدة دقائق.", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}.", nonenote:"هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
   some:"النتائج: {n}. السجلات المفحوصة: {r}.", cut:"المعروض أول {s}.", nomatch:"لا توجد نتيجة مطابقة.", failed:"توقف سراب عن الاستجابة. تأكد من أنه ما زال يعمل.", pasted:"نص ملصق", sample:"سجل تجريبي مصطنع",
   all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", foundin:"وُجد في", chars:"الرموز الخاصة", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة",
   finding:"النتيجة", event:"ماذا حدث", time:"الوقت", computer:"الجهاز", user:"المستخدم", parent:"شغّله", program:"البرنامج", command:"الأمر", address:"العنوان",
+  nohash:"لا يحتوي هذا السطر من السجل على بصمة ملف، فلا يوجد ما يُفحص في VirusTotal. يستطيع Sysmon تسجيل البصمات عند تشغيل البرامج، أما سجل أمان ويندوز فلا يسجّلها.",
   hash:"الملف", noowner:"لا يذكر السجل لأي ملف تعود هذه البصمة.", notowner:"هذه بصمة الملف {f}، وليست بصمة الاسم المموَّه.", copy:"انسخ البصمة", copied:"تم النسخ",
   vtlink:"افتحها في VirusTotal", vtask:"افحصها في VirusTotal", vtwait:"جارٍ سؤال VirusTotal…", vtkey:"مفتاحك في VirusTotal", vtuse:"استخدم هذا المفتاح",
   vtwhy:"يرسل سراب البصمة فقط، ولا يرسل سجلّك أبدًا. تحتاج إلى مفتاح مجاني خاص بك: سجّل الدخول في virustotal.com وافتح قائمة حسابك واختر API key. ينسى سراب المفتاح عند إغلاقه. المفاتيح المجانية ليست للاستخدام التجاري.",
@@ -135,6 +171,8 @@ const fill = (s, v) => s.replace(/\{(\w)\}/g, (_, k) => v[k]);
 function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 function button(text, click, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = click; return b; }
 function away(text, href) { const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+// Each word on its own, left to right, so that two Arabic names keep the order the log has them in.
+function inOrder(text) { const line = el("bdi"); line.dir = "ltr"; for (const part of text.split(/(\s+)/)) line.append(el("bdi", part)); return line; }
 function facts(rows) { const d = el("dl"); for (const [name, value] of rows) if (value) { const v = el("dd"); v.append(typeof value === "string" ? el("bdi", value) : value); d.append(el("dt", name), v); } return d; }
 
 function draw() {
@@ -207,8 +245,9 @@ function body(f, c) {
     [t("foundin"), f.where + " · " + f.fields.join(", ") + (f.decoded ? ` (${t("coded")})` : "")], [t("attack"), away(c.technique, c.url)]]));
   const event = ["time", "computer", "user", "parent", "program", "command", "address"].filter(k => f.event[k]);
   two.append(left);
-  if (event.length) { right.append(el("h3", t("event")), facts(event.map(k => [t(k), f.event[k]]))); two.append(right); }
+  if (event.length) { right.append(el("h3", t("event")), facts(event.map(k => [t(k), inOrder(f.event[k])]))); two.append(right); }
   b.append(compare, el("p", ar ? c.why_ar : c.why), two, ...f.files.map(file));
+  if (!f.files.length && (f.event.program || f.event.command)) { const none = el("div", null, "file nohash"); none.append(el("h3", t("hash")), el("p", t("nohash"), "soft")); b.append(none); }
   return b;
 }
 
@@ -249,7 +288,7 @@ function verdict(a, out) {
   out.replaceChildren(score, two);
   if (a.found_by.length) {
     const more = el("details", null, "more"), ul = el("ul");
-    for (const [name, says] of a.found_by) { const li = el("li"); li.append(el("bdi", name), el("bdi", says)); ul.append(li); }
+    for (const [name, says] of a.found_by) { const li = el("li"); li.append(el("bdi", name), el("bdi", word(says))); ul.append(li); }
     more.append(el("summary", fill(t("vtengines"), {n: a.found_by.length})), ul); out.append(more);
   }
 }
@@ -294,10 +333,49 @@ $("example").onclick = () => load(site ? site.example() : ask("/api/example"), "
 $("check").onclick = () => { const text = $("line").value; if (text.trim()) send(new Blob([text]), "pasted.txt", "pasted"); else $("line").focus(); };
 $("file").onchange = e => { const f = e.target.files[0]; if (f) send(f, f.name); e.target.value = ""; };
 $("search").oninput = list;
-$("print").onclick = () => print();
-let before = null;
-addEventListener("afterprint", () => { if (before) { open = before; before = null; list(); } });
-addEventListener("beforeprint", () => { before = new Set(open); document.querySelectorAll("article>details").forEach(d => { d.fillIn(); d.open = true; }); });
+
+// The report: its own layout, made when it is needed and seen only on paper.
+const pageTitle = document.title;
+const chosen = () => cards.filter(c => $("r" + c.severity).checked);
+function counted() { const n = chosen().length; $("rcount").textContent = fill(t("rcount"), {n}); $("make").disabled = !n; $("rengines").disabled = !$("rvt").checked; }
+function report() {
+  const out = $("report"), some = chosen(), vt = $("rvt").checked, name = $("rtitle").value.trim() || t("rdefault"), head = el("header"), logo = document.querySelector("header svg").cloneNode(true);
+  const title = c => lang === "ar" ? data.checks[c.check].title_ar : data.checks[c.check].title;
+  const brand = el("p", "Sarab"); const h1 = el("h1"); h1.append(el("bdi", name)); head.append(logo, h1, brand);
+  const counts = LEVELS.map(s => [s, some.filter(c => c.severity === s).length]).filter(([, n]) => n), bar = el("div", null, "bar");
+  for (const [s, n] of counts) { const i = el("i", null, s); i.style.flex = n; bar.append(i); }
+  const left = (data.total === data.findings.length ? cards.length : data.total) - some.length;
+  const when = new Date().toLocaleString(lang === "ar" ? "ar-u-nu-latn" : "en-GB", {dateStyle: "long", timeStyle: "short"});
+  const about = facts([[t("rlog"), source === "pasted" || source === "sample" ? t(source) : source], [t("rdate"), when], [t("rauthor"), $("rby").value.trim()], [t("rrecords"), String(data.records)],
+    [t("rfound"), `${some.length} (${counts.map(([s, n]) => `${t(s)}: ${n}`).join(", ")})` + (left > 0 ? " · " + fill(t("rleft"), {n: left}) : "")]]);
+  if (data.problem) about.append(el("dt"), el("dd", data.problem, "error"));
+  const scored = vt && some.some(c => c.files.some(f => answers[f.hash])), table = el("table"), top = el("tr"), rows = el("tbody"), thead = el("thead");
+  for (const h of ["#", t("rlevel"), t("rname"), t("real"), t("foundin"), ...(scored ? ["VirusTotal"] : [])]) top.append(el("th", h));
+  thead.append(top); table.append(thead, rows);
+  some.forEach((c, i) => {
+    const tr = el("tr"), real = el("td"), level = el("td"), where = el("td");
+    level.append(el("span", t(c.severity), "sev " + c.severity)); real.append(stored(c)); where.append(el("bdi", c.where));
+    tr.append(el("td", String(i + 1)), level, el("td", title(c)), real, where);
+    if (scored) { const td = el("td"), f = c.files.find(f => (f.flagged || !f.file) && answers[f.hash]); if (f) { const b = el("span"); b.dataset.badge = f.hash; badge(b); b.textContent = b.textContent.replace(/^VirusTotal:? /, ""); td.append(b); } tr.append(td); }
+    rows.append(tr);
+  });
+  out.replaceChildren(head, about, bar, table);
+  if ($("rfull").checked) some.forEach((c, i) => {
+    const a = el("article"), line = el("div", null, "title"), all = body(c, data.checks[c.check]);
+    line.append(el("span", t(c.severity), "sev " + c.severity), el("h2", `${i + 1}. ${title(c)}`), el("bdi", c.where));
+    if (!vt) all.querySelectorAll("[data-answer]").forEach(e => e.remove());
+    all.querySelectorAll(".more").forEach(e => { if ($("rengines").checked) e.open = true; else e.remove(); });
+    a.append(line, all); out.append(a);
+  });
+  out.append(el("p", t("rend"), "soft end"));
+  document.title = name; document.body.classList.add("reporting");
+}
+$("print").onclick = () => { counted(); $("export").showModal(); };
+$("cancel").onclick = () => $("export").close();
+$("export").onchange = counted;
+$("export").querySelector("form").onsubmit = e => { e.preventDefault(); $("export").close(); print(); };
+addEventListener("beforeprint", () => { if (data && data.total) report(); });
+addEventListener("afterprint", () => { $("report").replaceChildren(); document.title = pageTitle; document.body.classList.remove("reporting"); });
 addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
 addEventListener("dragleave", () => $("drop").classList.remove("over"));
 addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) send(f, f.name); });
