@@ -44,6 +44,20 @@
 - The Action reads all lines of `paths` (before: only the first), installs fixed versions with hashes in its own folder,
   and leaves the project's own Python alone. Every action and the Docker image are pinned to an exact version.
 
+**For teams**
+
+- **Changed:** `sarab watch` needs `--allow-private` to send to an address inside your own network, and nothing goes over
+  the internet without TLS any more. New: `--syslog tls://HOST:PORT`. Cloud metadata addresses and redirects are refused,
+  the webhook address never appears in an error, and a server that is down gets more tries, further and further apart.
+- **Changed:** an allow entry that would silence a whole check or every file of a kind needs `broad = true`. New: `owner`
+  and `expires`, with a warning two weeks before.
+- `sarab watch` notices a log that was emptied and has already grown past the old place.
+- SARIF: a fingerprint for each finding that stays the same when lines move, advice as Markdown, "under review" for
+  baseline entries nobody has checked, and a note when a file was not read to its end.
+- The page and the HTML report show every character with its code, as stored and as drawn, and the page shows how sure
+  Sarab is and each step of the decoding. Only their own script and style can run (CSP hashes), and the keyboard keeps
+  its place after a click.
+
 **Harder to hide from**
 
 - `sarab watch` skipped a line that starts like a PDF, a zip or a program. Anyone who can write into a log could use

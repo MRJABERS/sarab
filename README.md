@@ -220,20 +220,31 @@ sarab scan logs.jsonl --baseline sarab.toml     starts a file with every finding
 ```
 
 An entry can match on `check`, `text`, `field`, `file` and `where`; `field` and `file` take `*` and `?`.
+Two more lines are optional: `owner = "IT desktop team"`, and `expires = 2027-06-30`. Sarab warns two weeks before that
+day, and reports the finding again after it. An entry that would silence much more than one finding, such as a whole check
+or every `.jsonl` file, is refused unless it also says `broad = true`.
 Sarab only reads an allow file when you name it, so nobody can silence it by dropping a file in a folder.
 
 ## Watch a live log
 
 ```
 sarab watch /var/log/nginx/access.log
-sarab watch app.jsonl --syslog 10.0.0.5:514          also sends each finding to your SIEM as CEF
+sarab watch app.jsonl --syslog 10.0.0.5:514 --allow-private     also sends each finding to your SIEM as CEF
+sarab watch app.jsonl --syslog tls://siem.example.com:6514      the same, encrypted
 sarab watch app.jsonl --webhook https://hooks.slack.com/services/...
 ```
 
 Sarab follows the file like `tail -f` and reports each finding as soon as the line is written. It keeps
-going when the log is rotated. `--syslog` sends CEF (Common Event Format, read by ArcSight, QRadar and most
-SIEMs) over UDP; `--webhook` posts a short message to Slack, Teams or any chat that takes `{"text": ...}`,
-at most 20 a minute. `sarab scan --format cef` writes the same CEF lines for files.
+going when the log is replaced, emptied, or emptied and filled again. `--syslog` sends CEF (Common Event Format, read by
+ArcSight, QRadar and most SIEMs); `--webhook` posts a short message to Slack, Teams or any chat that takes
+`{"text": ...}`, at most 20 a minute. `sarab scan --format cef` writes the same CEF lines for files.
+
+- **Where it may send:** addresses inside your own network need `--allow-private`, so a wrong setting cannot reach
+  internal machines. Cloud metadata and link-local addresses are always refused, and redirects are not followed.
+- **Encryption:** nothing goes over the internet without TLS, and the certificate is always checked.
+- **If the other side is down:** Sarab waits 1, 2, 4... seconds and tries again, and says at the end what did not arrive.
+  Error messages never show the webhook address, because it is a secret. Plain syslog (UDP) gives no sign that a message
+  arrived.
 
 ## Team settings and your own checks
 

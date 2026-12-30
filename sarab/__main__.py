@@ -49,6 +49,11 @@ def ask_virustotal(results, key):
     return problem is None
 
 
+def warn_about(rules):
+    for warning in allow.warnings(rules or []):
+        print(warning, file=sys.stderr)
+
+
 def cmd_scan(a):
     status, results, text = 0, [], []
     key = virustotal.key_from_environment()
@@ -63,6 +68,7 @@ def cmd_scan(a):
         except allow.AllowError as e:
             print(e, file=sys.stderr)
             return 2
+    warn_about(rules)
     names = batch.expand(a.files)
     if not names:
         print("No log files found there.", file=sys.stderr)
@@ -115,8 +121,8 @@ def cmd_scan(a):
 def cmd_watch(a):
     from . import watch
     try:
-        syslog = watch.Syslog(a.syslog) if a.syslog else None
-        hook = watch.Webhook(a.webhook) if a.webhook else None
+        syslog = watch.Syslog(a.syslog, a.allow_private) if a.syslog else None
+        hook = watch.Webhook(a.webhook, private=a.allow_private) if a.webhook else None
     except (ValueError, OSError) as e:
         print(e, file=sys.stderr)
         return 2
@@ -136,16 +142,21 @@ def cmd_watch(a):
         if hook:
             hook.send(a.file, finding)
 
+    senders = [s for s in (syslog, hook) if s]
     deadline = time.monotonic() + a.stop_after if a.stop_after else None
     print(f"Watching {a.file}. Press Ctrl+C to stop.", file=sys.stderr)
     try:
         watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
-                     stop=lambda: deadline is not None and time.monotonic() > deadline)
+                     stop=lambda: deadline is not None and time.monotonic() > deadline,
+                     idle=lambda: [s.flush() for s in senders])
     except KeyboardInterrupt:
         pass
     except (OSError, LookupError) as e:
         print(f"{a.file}: {e}", file=sys.stderr)
         return 2
+    finally:
+        for s in senders:
+            s.close()
     return 0
 
 
@@ -177,6 +188,7 @@ def cmd_code(a):
     except changes.ChangeError as e:
         print(e, file=sys.stderr)
         return 2
+    warn_about(rules)
     if a.format == "text":
         lines = [f"{reveal(name)}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
                  + describe(f).split("\n", 2)[2] + "\n" for name, r in results for f in r.findings]
@@ -302,8 +314,11 @@ def _main(argv):
     s = sub.add_parser("watch", help="follow a growing log and report findings as they happen")
     s.add_argument("file", help="the log file to follow (JSON lines or text)")
     s.add_argument("--format", choices=["text", "json", "cef"], default="text", help="how findings are printed")
-    s.add_argument("--syslog", help="also send each finding as CEF to this syslog server, HOST:PORT (UDP)")
+    s.add_argument("--syslog", help="also send each finding as CEF to this syslog server: HOST:PORT for UDP, "
+                                      "tls://HOST:PORT for encrypted")
     s.add_argument("--webhook", help="also post each finding to this chat webhook (Slack, Teams), at most 20 a minute")
+    s.add_argument("--allow-private", action="store_true",
+                   help="the syslog server or webhook may be inside your own network")
     s.add_argument("--from-start", action="store_true", help="check what is already in the file first")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.add_argument("--config", help="a settings file with your own checks")

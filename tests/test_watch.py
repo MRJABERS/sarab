@@ -73,9 +73,7 @@ class FollowTests(unittest.TestCase):
         self.add(TRICK * 2)
         follower = watch.Follower(self.log, from_start=True)
         self.assertEqual(len(list(follower.lines())), 3)
-        # copytruncate: the file is emptied and starts again. The new content is shorter than what was read,
-        # which is how Sarab notices. (If it grows past that between two checks, no tool can tell, tail -F
-        # neither: keep --interval short, or rotate by renaming.)
+        # copytruncate: the file is emptied and starts again, with less in it than what was read before
         with open(self.log, "w", encoding="utf-8", newline="") as f:
             f.write(TRICK)
         self.assertEqual([n for n, _ in follower.lines()], [1])
@@ -90,6 +88,38 @@ class FollowTests(unittest.TestCase):
         self.assertEqual([n for n, _ in follower.lines()], [1, 2, 3])
         follower.file.close()
 
+    def test_emptied_and_already_longer_than_before(self):
+        follower = watch.Follower(self.log, from_start=True)
+        self.assertEqual(len(list(follower.lines())), 1)
+        self.log.write_text('{"a": "new"}\n' * 50, encoding="utf-8")
+        self.assertEqual([n for n, _ in follower.lines()], list(range(1, 51)))
+        self.add("last\n")
+        self.assertEqual([n for n, _ in follower.lines()], [51])
+        follower.file.close()
+
+    def test_line_without_an_end_before_the_file_was_emptied(self):
+        follower = watch.Follower(self.log)
+        self.add("no end yet")
+        self.assertEqual(list(follower.lines()), [])
+        self.log.write_text("x\n", encoding="utf-8", newline="")
+        self.assertEqual([line for _, line in follower.lines()], [b"no end yet", b"x"])
+        follower.file.close()
+
+    @unittest.skipIf(os.name == "nt", "Windows cannot rename a file another program has open")
+    def test_lines_written_just_before_and_while_the_file_is_gone(self):
+        follower = watch.Follower(self.log)
+        self.add("one\n")
+        old = self.log.with_suffix(".log.1")
+        self.log.rename(old)
+        with open(old, "a", encoding="utf-8") as f:
+            f.write("two\n")
+        self.assertEqual([line for _, line in follower.lines()], [b"one", b"two"])
+        with open(old, "a", encoding="utf-8") as f:
+            f.write("three\n")
+        self.log.write_text("four\n", encoding="utf-8")
+        self.assertEqual([line for _, line in follower.lines()], [b"three", b"four"])
+        follower.file.close()
+
     def test_check_line(self):
         self.assertEqual([f.check for f in watch.check_line("x.csv", 7, TRICK.encode())], ["direction-in-program"])
         self.assertEqual(watch.check_line("x", 1, b"plain text"), [])
@@ -102,7 +132,7 @@ class FollowTests(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(io.StringIO()):
             status = main(["watch", str(self.log), "--from-start", "--format", "json", "--syslog",
-                           f"127.0.0.1:{port}", "--interval", "0.05", "--stop-after", "0.3"])
+                           f"127.0.0.1:{port}", "--allow-private", "--interval", "0.05", "--stop-after", "0.3"])
         message = server.recv(70000).decode()
         server.close()
         self.assertEqual(status, 0)
@@ -133,7 +163,7 @@ class WebhookTests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            hook = watch.Webhook(f"http://127.0.0.1:{server.server_port}/", per_minute=2)
+            hook = watch.Webhook(f"http://127.0.0.1:{server.server_port}/", per_minute=2, private=True)
             for _ in range(5):
                 hook.send("a.log", finding())
         finally:
@@ -146,7 +176,7 @@ class WebhookTests(unittest.TestCase):
         self.assertEqual(hook.held, 3)
 
     def test_unreachable_webhook_does_not_stop_watching(self):
-        hook = watch.Webhook("http://127.0.0.1:9/")
+        hook = watch.Webhook("http://127.0.0.1:9/", private=True)
         with redirect_stderr(io.StringIO()) as err:
             hook.send("a.log", finding())
         self.assertIn("did not answer", err.getvalue())

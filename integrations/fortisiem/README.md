@@ -29,7 +29,7 @@ These are the 10 Windows rules. Fortinet says its import works for Windows rules
 3. Send the findings:
 
 ```
-sarab watch app.jsonl --syslog YOUR-COLLECTOR:514
+sarab watch app.jsonl --syslog YOUR-COLLECTOR:514 --allow-private
 ```
 
 This line tests the parser:

@@ -2,7 +2,8 @@
 import html
 
 from .checks import BY_ID
-from .display import pieces, reveal, specials
+from .csp import hashes
+from .display import cells, pieces, reveal, specials
 from .normal import NORMAL
 
 CSS = """
@@ -18,6 +19,12 @@ section{background:var(--card);border:1px solid var(--line);border-radius:10px;p
 code{font:17px/1.6 Consolas,"Courier New",monospace;direction:ltr;overflow-wrap:anywhere}
 .ch{color:var(--mark);border:1px solid;border-radius:4px;padding:0 4px;font-size:13px;white-space:nowrap}
 .bad{color:var(--bad);font-weight:600}.good{color:var(--good);font-weight:600}ul{margin:4px 0;padding-left:20px}
+details{margin:6px 0}summary{cursor:pointer;color:var(--soft)}
+.cells{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 10px}
+.cells span{display:grid;justify-items:center;min-width:34px;padding:2px 3px}
+.cells span{border:1px solid transparent;border-radius:4px}
+.cells b{font:16px/1.4 Consolas,"Courier New",monospace;min-height:1.4em}.cells small{color:var(--soft);font-size:10px}
+.cells .odd{border-color:var(--mark)}.cells .moved{border-bottom:2px solid var(--mark);border-radius:0}
 @media(max-width:600px){.row{grid-template-columns:1fr}}
 """
 
@@ -27,6 +34,25 @@ def true_order(text):
     but can no longer change where its neighbours are drawn. Special characters are spelled out."""
     return "".join(f'<span class="ch">{t}</span>' if special else f"<bdi>{html.escape(t)}</bdi>" if t.strip()
                    else html.escape(t) for t, special in pieces(text))
+
+
+def compare(text):
+    """The text character by character: as it is stored, and as a screen draws it. Closed until someone opens it."""
+    rows = "".join(
+        f'<p class="soft">{name}</p><div class="cells" dir="ltr">'
+        + "".join(f'<span class="{kind if marked else ""}"><b>{html.escape(ch)}</b><small>{code}</small></span>'
+                  for ch, code, marked in row) + "</div>"
+        for name, kind, row in zip(("As stored", "As drawn"), ("odd", "moved"), cells(text), strict=True))
+    return (f"<details><summary>Every character, one by one</summary>{rows}<p class=\"soft\">With a border: hidden or "
+            "special. Underlined: drawn in another place than it is stored.</p></details>")
+
+
+def policy(css):
+    """No scripts, nothing from the internet, and only this page's own style."""
+    page = f"<style>{css}</style>"
+    return ('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+            f"style-src {hashes(page, 'style')}; base-uri 'none'; form-action 'none'\">\n"
+            '<meta name="referrer" content="no-referrer">')
 
 
 def _rules(rules):
@@ -71,7 +97,7 @@ def build(results, public_count, public_alarms, our_alarms, scan_alarms):
     hidden = sum(r.verdict == "hidden by the trick" for r in results)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+{policy(CSS)}
 <title>Sarab report</title><style>{CSS}</style></head><body><main>
 <h1>Sarab report</h1>
 <p>{len(results)} tricks tested against {public_count} public Sigma rules. {hidden} of them hid an attack

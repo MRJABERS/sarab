@@ -104,10 +104,20 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(out.count("Tor hidden service address"), 2)
 
     def test_allow_file_can_name_a_team_check(self):
-        allow = self.file('[[allow]]\ncheck = "tor-address-test"\nreason = "our test relay"\n', "allow.toml")
+        allow = self.file('[[allow]]\ncheck = "tor-address-test"\nreason = "our test relay"\nbroad = true\n', "allow.toml")
         status, out, err = self.run_sarab("scan", str(self.log), "--config", self.file(TOR), "--allow", allow)
         self.assertEqual(status, 0, err)
         self.assertNotIn("Tor hidden", out)
+
+    def test_values_that_cannot_work(self):
+        for text, message in {"[scan]\nlimit = 0\n": "limit must be at least 1", "[scan]\njobs = -1\n": "at least 0",
+                              '[watch]\nencoding = "arabic-7"\n': "unknown encoding",
+                              '[watch]\nallow-private = "yes"\n': "allow-private must be bool",
+                              "[scan]\nlimit = true\n": "limit must be int"}.items():
+            with self.subTest(text), self.assertRaisesRegex(config.ConfigError, message):
+                config.load(self.file(text))
+        self.assertEqual(config.load(self.file("[watch]\nallow-private = true\n")).options["watch"],
+                         {"allow_private": True})
 
     def test_code_exclude(self):
         src = self.root / "src"

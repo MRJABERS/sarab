@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from . import virustotal
+from .csp import hashes
 from .readers import ReadError, read
 from .view import example, result
 
@@ -18,9 +19,13 @@ MAX_UPLOAD = 10 * 1024 ** 3     # checked piece by piece, so this is about time,
 MAX_EVTX = 1024 ** 3            # the .evtx reader jumps around in the file, so it is kept in memory
 TOO_BIG = "The file is too big for this page. Use the command line for big files: sarab scan FILE"
 PAGE = Path(__file__).with_name("page.html")
-HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                                      "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-           "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+_HTML = PAGE.read_text(encoding="utf-8")
+HEADERS = {"Content-Security-Policy": f"default-src 'none'; style-src {hashes(_HTML, 'style')}; "
+                                      f"script-src {hashes(_HTML, 'script')}; connect-src 'self'; base-uri 'none'; "
+                                      "form-action 'none'; frame-ancestors 'none'; "
+                                      "require-trusted-types-for 'script'; trusted-types 'none'",
+           "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+           "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin"}
 
 
 class Upload(io.BufferedIOBase):
@@ -99,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         if self.path == "/":
-            self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            self._send(200, _HTML.encode(), "text/html; charset=utf-8")
         elif self.path == "/api/example":
             self._send(200, result(example()))
         elif self.path == "/api/virustotal":            # only whether there is a key, never the key

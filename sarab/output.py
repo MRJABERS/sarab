@@ -1,6 +1,7 @@
 """Scan results as JSON lines, CSV or SARIF, for other tools. Log text always goes through reveal(),
 so hidden and terminal characters are written as visible codes, never as themselves."""
 import csv
+import hashlib
 import io
 import json
 import re
@@ -9,6 +10,7 @@ from urllib.parse import quote
 
 from . import __version__
 from .advice import ADVICE
+from .allow import UNCHECKED
 from .checks import BY_ID, CHECKS, SEVERITIES
 from .display import reveal
 from .hashes import shown, whose
@@ -61,6 +63,11 @@ def csv_text(results):
     return buffer.getvalue()
 
 
+def _md(text):
+    """Text of a check, which a team can write itself, as plain text inside Markdown."""
+    return re.sub(r"([\\`*_\[\]<>#|~])", r"\\\1", text)
+
+
 def artifact(name):
     """A SARIF address: relative paths stay relative (GitHub needs that), others become file:/// addresses."""
     if name == "-":
@@ -77,19 +84,39 @@ def artifact(name):
     return quote(data)
 
 
+def _fingerprint(seen, uri, finding):
+    """The same finding gets the same fingerprint in every scan, also when lines were added above it. So the line is
+    not part of it. A second finding with the same text in the same file gets the number 2, and so on."""
+    field = "" if _COLUMN.match(finding.field) else finding.field
+    key = json.dumps([finding.check, uri, field, reveal(finding.text)])
+    seen[key] = seen.get(key, 0) + 1
+    return hashlib.sha256(f"{key}:{seen[key]}".encode()).hexdigest()
+
+
+def _suppression(why):
+    """Accepted if a person gave the reason. An entry that --baseline wrote and nobody checked is still under review."""
+    return {"kind": "external", "status": "underReview" if why.startswith(UNCHECKED) else "accepted",
+            "justification": reveal(why)}
+
+
 def sarif(results, checks=CHECKS):
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
               "fullDescription": {"text": c.why},
               "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n"
-                               f"{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}"},
+                               f"{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}",
+                       "markdown": f"{_md(c.why)}\n\n**What to do:** {_md(ADVICE[c.id].todo)}\n\n"
+                                   f"[{_md(ADVICE[c.id].technique)} {_md(ADVICE[c.id].name)}]"
+                                   f"({quote(ADVICE[c.id].url, safe=':/.#?=&%')})"},
               "helpUri": ADVICE[c.id].url,
               "defaultConfiguration": {"level": SARIF_LEVEL[c.severity]},
               "properties": {"security-severity": SCORE[c.severity],
                              "tags": ["security", "unicode", "external/mitre/attack/" + ADVICE[c.id].technique]}}
              for c in checks]
     index = {c.id: i for i, c in enumerate(checks)}
-    findings = []
+    findings, seen, problems = [], {}, []
     for name, report in results:
+        if report.problem:                              # the file was not read to its end
+            problems.append({"level": "error", "message": {"text": reveal(f"{name}: {report.problem}")}})
         for f, why in [(f, None) for f in report.findings] + report.allowed:
             location = {"physicalLocation": {"artifactLocation": {"uri": artifact(name)}},
                         "logicalLocations": [{"name": reveal(f"{f.where}, {f.field}")}]}
@@ -102,12 +129,15 @@ def sarif(results, checks=CHECKS):
             findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location], "rank": float(f.score),
+                             "partialFingerprints": {"sarabFinding/v1": _fingerprint(seen, artifact(name), f)},
                              "properties": {"decoded": f.decoded, **({"files": shown(f.files)} if f.files else {})}})
             if why is not None:                         # shown as dismissed, with the team's reason
-                findings[-1]["suppressions"] = [{"kind": "external", "justification": why}]
+                findings[-1]["suppressions"] = [_suppression(why)]
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
            "runs": [{"tool": {"driver": {"name": "Sarab", "version": __version__,
                                          "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},
+                     "invocations": [{"executionSuccessful": not problems,
+                                      **({"toolExecutionNotifications": problems} if problems else {})}],
                      "columnKind": "unicodeCodePoints", "results": findings}]}
     return json.dumps(doc, indent=1) + "\n"
 
@@ -123,7 +153,7 @@ def html_report(results, title="Sarab scan", checked=None):
     Everything from the log is escaped, and special characters are spelled out."""
     from html import escape
 
-    from .report import CSS, true_order
+    from .report import CSS, compare, policy, true_order
 
     def way(finding):
         """From the stored codes to the text above, one line for each step."""
@@ -152,7 +182,8 @@ def html_report(results, title="Sarab scan", checked=None):
             f'<span>{escape(reveal(name)) + ", " if len(results) > 1 else ""}{escape(reveal(f.where))}, '
             f'{escape(reveal(f.field))}</span>'
             f'<div><code dir="ltr">{true_order(f.text)}</code>{way(f)}'
-            f'<p class="soft">{escape(line(f))}</p>{hashes(f)}</div>' for name, f in groups[check][:50])
+            f'<p class="soft">{escape(line(f))}</p>'
+            f'{compare(f.text)}{hashes(f)}</div>' for name, f in groups[check][:50])
         more = len(groups[check]) - 50
         parts.append(
             f'<section><span class="sev {worst[check]}">{worst[check]}</span> '
@@ -172,7 +203,7 @@ def html_report(results, title="Sarab scan", checked=None):
              ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+{policy(CSS + extra)}
 <title>{escape(title)}</title><style>{CSS}{extra}</style></head><body><main>
 <h1>{escape(title)}</h1>
 <p class="soft">Made by Sarab {__version__}. Files: {files}</p>

@@ -26,10 +26,34 @@ _ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 def on_screen(text):
     """The order a viewer that supports Arabic draws the text in, left to right.
     Uses the standard Unicode rules, then drops the characters nobody can see."""
+    return _seen(get_display(_on_paper(text), base_dir="L"))
+
+
+def _on_paper(text):
     text = _ESCAPE.sub("", _ERASED.sub("", text))            # a terminal obeys these codes
-    text = _BROKEN.sub("\ufffd", text)                       # half of a broken emoji: the drawing code refuses it
-    shown = get_display(text, base_dir="L")
-    return "".join(ch for ch in shown if ch not in _UNSEEN and not _is_tag(ch))
+    return _BROKEN.sub("\ufffd", text)                       # half of a broken emoji: the drawing code refuses it
+
+
+def _seen(text):
+    return "".join(ch for ch in text if ch not in _UNSEEN and not _is_tag(ch))
+
+
+def moved(text):
+    """The places in on_screen(text) that show another character than the stored order has there."""
+    stored = _seen(_on_paper(text))
+    return [i for i, ch in enumerate(on_screen(text)) if i >= len(stored) or stored[i] != ch]
+
+
+def cells(text, most=200):
+    """Every character with its code, for a comparison: ([as stored], [as drawn]), each a list of
+    (character or "" if it draws nothing, code, marked). Marked means special, or drawn in another place."""
+    def cell(ch, marked):
+        draws_nothing = ch in _SPELLED_OUT or _is_tag(ch) or unicodedata.category(ch)[0] in "CZ"
+        return "" if draws_nothing else ch, f"{ord(ch):04X}", marked
+    text = text[:most]
+    places = set(moved(text))
+    return ([cell(ch, is_special(ch)) for ch in text],
+            [cell(ch, i in places) for i, ch in enumerate(on_screen(text))])
 
 
 def _is_tag(ch):

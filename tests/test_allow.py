@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 
 from sarab import allow
@@ -92,11 +93,67 @@ class AllowFileTests(unittest.TestCase):
 
     def test_sarif_shows_allowed_findings_as_dismissed(self):
         log = self.file(json.dumps(PRINTER) + "\n", "events.jsonl")
-        rules = self.file('[[allow]]\ncheck = "direction-in-program"\nreason = "printer"\n')
+        rules = self.file('[[allow]]\ncheck = "direction-in-program"\nreason = "printer"\nbroad = true\n')
         sarif = json.loads(self.run_sarab("scan", log, "--allow", rules, "--format", "sarif")[1])
         dismissed = [r for r in sarif["runs"][0]["results"] if "suppressions" in r]
         self.assertTrue(dismissed)
-        self.assertEqual(dismissed[0]["suppressions"], [{"kind": "external", "justification": "printer"}])
+        self.assertEqual(dismissed[0]["suppressions"], [{"kind": "external", "status": "accepted", "justification": "printer"}])
+
+    def test_unchecked_baseline_is_still_under_review(self):
+        log, base = self.file(json.dumps(PRINTER) + "\n", "events.jsonl"), str(Path(self.folder.name, "base.toml"))
+        self.run_sarab("scan", log, "--baseline", base)
+        sarif = json.loads(self.run_sarab("scan", log, "--allow", base, "--format", "sarif")[1])
+        states = {r["suppressions"][0]["status"] for r in sarif["runs"][0]["results"]}
+        self.assertEqual(states, {"underReview"})
+
+    def test_wrong_kinds_of_values(self):
+        start = '[[allow]]\ntext = "setup"\nreason = "x"\n'
+        for line, message in {"owner = 5": "owner must be text", 'expires = "soon"': "expires must be a date",
+                              "expires = 5": "expires must be a date", 'broad = "yes"': "broad must be true or false",
+                              "field = [1]": "field must be text"}.items():
+            with self.subTest(line), self.assertRaisesRegex(allow.AllowError, message):
+                self.rules(start + line)
+        with self.assertRaisesRegex(allow.AllowError, "add a reason"):
+            self.rules('[[allow]]\ntext = "setup"\nreason = " "\n')
+
+    def test_entries_that_silence_too_much_need_broad(self):
+        broad = ('check = "override"', 'file = "*"', 'check = "override"\nfile = "*.jsonl"', 'text = " "', 'text = "e"',
+                 'check = "override"\nfield = "*"', 'check = "override"\nfield = "[!x]*"', 'file = "logs/app.jsonl"',
+                 'check = "override"\nfile = "**/*.py"', 'where = "line 1"', 'check = "override"\nfile = "????"')
+        for entry in broad:
+            text = f'[[allow]]\n{entry}\nreason = "x"\n'
+            with self.subTest(entry):
+                with self.assertRaisesRegex(allow.AllowError, "broad = true"):
+                    self.rules(text)
+                with self.assertRaisesRegex(allow.AllowError, "broad = true"):
+                    self.rules(text + "broad = false\n")
+                self.assertEqual(len(self.rules(text + "broad = true\n")), 1)
+        for entry in ('text = "setup"', 'check = "override"\nfile = "tests/*"', 'text = "\\u202e"',
+                      'check = "override"\nfield = "CommandLine"', 'check = "override"\nwhere = "line 1"'):
+            with self.subTest(entry):
+                self.assertEqual(len(self.rules(f'[[allow]]\n{entry}\nreason = "x"\n')), 1)
+
+    def test_entries_end(self):
+        for written in ("2027-06-30", '"2027-06-30"', "2027-06-30T10:00:00"):
+            rules = self.rules(f'[[allow]]\ntext = "setup"\nreason = "x"\nowner = "Huda"\nexpires = {written}\n')
+            for day, allowed, warning in ((date(2027, 6, 1), "x", None), (date(2027, 6, 20), "x", "ends after"),
+                                          (date(2027, 6, 30), "x", "ends after"), (date(2027, 7, 1), None, "ended on")):
+                self.assertEqual(allow.reason(rules, finding(), "a", day), allowed)
+                said = allow.warnings(rules, day)
+                self.assertEqual(len(said), 1 if warning else 0)
+                if warning:
+                    self.assertIn(warning, said[0])
+                    self.assertIn("entry 1", said[0])
+                    self.assertIn("Ask Huda.", said[0])
+
+    def test_ended_entry_in_a_scan(self):
+        log = self.file(json.dumps(PRINTER) + "\n", "events.jsonl")
+        rules = self.file('[[allow]]\ncheck = "direction-in-program"\nfield = "*"\nreason = "x"\nbroad = true\n'
+                          "expires = 2020-01-01\n")
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            self.assertEqual(main(["scan", log, "--allow", rules, "--fail-on", "low"]), 1)
+        self.assertIn("ended on 2020-01-01", err.getvalue())
 
     def test_bad_allow_file_stops_the_scan(self):
         log = self.file("x\n", "a.log")

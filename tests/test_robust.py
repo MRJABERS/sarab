@@ -251,20 +251,25 @@ class WatchTests(unittest.TestCase):
 
     def test_network_problems_do_not_stop_the_watch(self):
         finding = scan([("line 1", {"x": EVIL})]).findings[0]
-        sender = watch.Syslog("127.0.0.1:9")
-        with mock.patch.object(sender, "sock") as sock, contextlib.redirect_stderr(io.StringIO()) as err:
-            sock.sendto.side_effect = socket.gaierror("no such host")
+        sender = watch.Syslog("127.0.0.1:9", private=True)
+        with mock.patch("socket.getaddrinfo", side_effect=socket.gaierror("no such host")), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
             sender.send("x", "high")
-        self.assertIn("could not be reached", err.getvalue())
+        self.assertIn("syslog server did not answer (no such host)", err.getvalue())
+        self.assertEqual(len(sender.line), 1)                       # kept, to try again
         with contextlib.redirect_stderr(io.StringIO()) as err:
-            watch.Webhook("http://bad host/").send("a.log", finding)
-        self.assertIn("did not answer", err.getvalue())
+            watch.Webhook("http://127.0.0.1:9/", private=True).send("a.log", finding)
+        self.assertIn("webhook did not answer", err.getvalue())
+        with self.assertRaises(ValueError):                         # wrong from the start: said at the start
+            watch.Webhook("http://bad host/")
 
     def test_log_text_cannot_call_everyone_in_slack(self):
         finding = scan([("line 1", {"x": f"<!channel> {EVIL}"})]).findings[0]
-        with mock.patch("urllib.request.urlopen") as urlopen:
-            watch.Webhook("http://127.0.0.1/").send("a.log", finding)
-        self.assertNotIn(b"<!channel>", urlopen.call_args[0][0].data)
+        hook = watch.Webhook("http://127.0.0.1/", private=True)
+        with mock.patch.object(hook.poster, "post", return_value=None) as post:
+            hook.send("a.log", finding)
+        self.assertIn(b"&lt;!channel&gt;", post.call_args[0][0])
+        self.assertNotIn(b"<!channel>", post.call_args[0][0])
 
     def test_utf16_logs_are_refused_clearly(self):
         self.log.write_bytes("x\n".encode("utf-16"))

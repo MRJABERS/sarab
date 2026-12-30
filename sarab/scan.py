@@ -6,7 +6,7 @@ from . import virustotal
 from .advice import ADVICE
 from .checks import BY_ID, CHECKS, ENGLISH, PLAIN, has_rtl
 from .decode import NAMES_AR, around, coded, decodings, history
-from .display import on_screen, pieces, reveal, specials
+from .display import moved, on_screen, pieces, reveal, specials
 from .hashes import files, shown, whose
 from .readers import ReadError
 from .score import SIGNALS, line, rate
@@ -35,7 +35,7 @@ class Finding:
     def as_dict(self):
         return {**self.__dict__, "layers": steps(self),
                 "signals": [{"text": SIGNALS[s][1], "text_ar": SIGNALS[s][2]} for s in self.signals],
-                "files": shown(self.files), "screen": on_screen(self.text),
+                "files": shown(self.files), "screen": on_screen(self.text), "moved": moved(self.text),
                 "pieces": pieces(self.text), "characters": specials(self.text), "real": reveal(self.text)}
 
 
