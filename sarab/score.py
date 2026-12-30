@@ -18,6 +18,8 @@ SIGNALS = {
     "program": (10, "it is in the name of a program", "هو في اسم برنامج"),
     "parent": (10, "a document or script program started it", "شغّله برنامج مستندات أو نصوص برمجية"),
     "folder": (5, "it ran from a temporary or download folder", "شُغّل من مجلد مؤقت أو مجلد التنزيلات"),
+    "critical": (10, "this file decides how the project is built, or who gets in",
+                 "هذا الملف يحدد كيف يُبنى المشروع أو من يدخل إليه"),
 }
 _PROGRAM = re.compile(PROGRAM, re.I)
 _PARENT = re.compile(r"(?:^|[\\/])(?:winword|excel|powerpnt|outlook|msaccess|mspub|onenote|acrord32|acrobat|wscript|"

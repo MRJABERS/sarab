@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import __version__, allow, batch, code, config, output, packs, virustotal
+from . import __version__, allow, batch, changes, code, config, output, packs, virustotal
 from .checks import SEVERITIES
 from .display import reveal
 from .engine_check import check
@@ -157,12 +157,26 @@ def cmd_code(a):
         except allow.AllowError as e:
             print(e, file=sys.stderr)
             return 2
-    missing = [p for p in a.paths if not Path(p).exists()]
+    paths = a.paths or ["."]
+    if a.diff and (a.since or a.paths):
+        print("--diff reads only the patch: leave out --since and the folders", file=sys.stderr)
+        return 2
+    missing = [p for p in paths if not Path(p).exists()]
     if missing:
         print(f"Not found: {', '.join(missing)}", file=sys.stderr)
         return 2
     allowed = (lambda f, name: allow.reason(rules, f, name)) if rules else None
-    results, read, skipped = code.scan_code(a.paths, exclude=a.exclude, allow=allowed)
+    try:
+        if a.diff:
+            data = sys.stdin.buffer.read() if a.diff == "-" else Path(a.diff).read_bytes()
+            patch = changes.parse(data.decode("utf-8", "replace"))
+            results, read, skipped = code.scan_patch(patch, exclude=a.exclude, allow=allowed)
+        else:
+            changed = changes.since(a.since, paths) if a.since else None
+            results, read, skipped = code.scan_code(paths, exclude=a.exclude, allow=allowed, changed=changed)
+    except changes.ChangeError as e:
+        print(e, file=sys.stderr)
+        return 2
     if a.format == "text":
         lines = [f"{reveal(name)}, {describe(f).split(chr(10), 1)[0]}\n    where:  {f.where}, {f.field}\n"
                  + describe(f).split("\n", 2)[2] + "\n" for name, r in results for f in r.findings]
@@ -329,8 +343,10 @@ def _main(argv):
     s = sub.add_parser("export", help="write the made-up events for your own SIEM lab")
     s.add_argument("file")
     s.set_defaults(run=cmd_export)
-    s = sub.add_parser("code", help="check source code for Trojan Source and other hidden characters")
-    s.add_argument("paths", nargs="+", help="files or folders")
+    s = sub.add_parser("code", help="check source code for Trojan Source, hidden messages and fake names")
+    s.add_argument("paths", nargs="*", help="files or folders (this folder if you name none)")
+    s.add_argument("--since", metavar="REF", help="only lines added since this branch, tag or commit (needs git)")
+    s.add_argument("--diff", metavar="FILE", help="only the lines that a patch adds, or - for standard input")
     s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html"], default="text")
     s.add_argument("--out", help="save the results to this file")
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",

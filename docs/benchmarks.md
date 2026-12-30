@@ -21,7 +21,7 @@ the examples and the checks, so even the first score is kinder than a stranger w
 
 Still missed: a Greek letter at the end of an ordinary word (`reporτ`), a word with Cyrillic, Armenian and Greek
 letters in it at once, one rare blank (U+3164) after `certutil`, and web addresses such as `ɡoogle`, `netflıx` and
-`amazoո`, where the odd letter is one that some language really uses.
+`amazo` with an Armenian letter (U+0578) for the n, where the odd letter is one that some language really uses.
 
 ## Harmless Arabic, Persian and Urdu
 

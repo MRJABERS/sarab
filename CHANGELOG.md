@@ -33,6 +33,17 @@
   again on each change, so a pack cannot fall behind the rules.
 - [docs/siem.md](docs/siem.md) says what each pack was tested on, and what the rules miss that the scanner finds.
 
+**Source code (`sarab code`)**
+
+- `--since origin/main` and `--diff` look only at what a change adds. The GitHub Action has the input `base` for it. A
+  change cannot hide a file with `.gitattributes`, or move the line numbers with a stray return character.
+- Reads out hidden messages: tag characters, variation selectors and zero-width characters, also as `\u` codes in JSON,
+  YAML and TOML. New: instructions in the hidden parts of a page, and file names that are not what they look like.
+- Finds many more invisible characters and lookalike letters, and styled letters that Python runs as normal ones.
+- No longer complains about Persian and Hindi words, emoji, the flag of Scotland, `2πr` or `JSONом`.
+- The Action reads all lines of `paths` (before: only the first), installs fixed versions with hashes in its own folder,
+  and leaves the project's own Python alone. Every action and the Docker image are pinned to an exact version.
+
 **Harder to hide from**
 
 - `sarab watch` skipped a line that starts like a PDF, a zip or a program. Anyone who can write into a log could use

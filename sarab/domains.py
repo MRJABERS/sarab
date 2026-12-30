@@ -44,7 +44,7 @@ def _decode(label):
 
 
 def _fake(label, coded):
-    if coded and letters(label):                        # xn-- with a letter no language uses, such as pɑypal
+    if coded and letters(label):                        # xn-- with a letter no language uses, such as U+0251 for a
         return True
     alphabetic = [ch for ch in label if ch.isalpha()]
     scripts = {_script(ch) for ch in alphabetic} - {None}

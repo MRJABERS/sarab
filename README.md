@@ -72,7 +72,7 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
 | `sarab scan FILE --virustotal` | also asks VirusTotal about the disguised files, by hash |
 | `sarab watch FILE` | follows a growing log and reports findings as they happen |
-| `sarab code FOLDER` | checks source code for Trojan Source and other hidden characters |
+| `sarab code FOLDER` | checks source code for Trojan Source, hidden messages and fake names |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
@@ -135,19 +135,30 @@ The same tricks work on code. In a **Trojan Source** attack (CVE-2021-42574), a 
 line display in a different order from how it runs, so a reviewer approves code that does something else.
 
 ```
-sarab code src/                       checks every text file, skipping .git, node_modules and similar
+sarab code src/                       every text file, skipping .git, node_modules and similar
+sarab code --since origin/main        only the lines added since your branch left main
+git diff | sarab code --diff -        only the lines a patch adds
 sarab code . --format sarif --out sarab.sarif --fail-on high
 ```
 
-It looks for direction controls, invisible characters in names, lookalike letters (CVE-2021-42694), hidden
-Unicode tag messages meant for AI coding assistants, and raw terminal codes. Arabic text with its own
-direction marks is left alone.
+It finds:
+
+- **Direction controls** that reorder a line, and **invisible characters** in names and strings.
+- **Hidden messages** that people cannot see but AI coding assistants read. Sarab shows what they say, also when the
+  characters are written as `\u` codes in JSON, YAML or TOML.
+- **Instructions in the hidden parts of a page**, such as a Markdown comment that says "ignore the previous instructions".
+- **Lookalike names** (CVE-2021-42694), and styled letters that Python runs as normal ones.
+- **File names** that are not what they look like, and raw terminal codes.
+
+A lookalike in a file that decides how the project is built, or who gets in, counts as "high". Persian and Hindi words,
+emoji, and Arabic text with its own marks are left alone. `--since` also reads files that a change tries to hide from
+`git diff`.
 
 ### On every pull request
 
 ```yaml
 name: sarab
-on: [push, pull_request]
+on: pull_request
 permissions:
   contents: read
   security-events: write
@@ -156,23 +167,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MRJABERS/sarab@main
         with:
-          fail-on: high          # or medium, low, never
+          fetch-depth: 0         # needed for base
+      - uses: MRJABERS/sarab@v0.8.0
+        with:
+          base: origin/${{ github.base_ref }}      # only what the pull request adds; leave it out to check everything
+          fail-on: high                            # or medium, low, never
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: sarab.sarif
 ```
 
-The last step puts the findings in the repository's Security tab, with the line marked in the pull request.
+The last step puts the findings in the repository's Security tab, with the line marked in the pull request. The job ends
+with code 0 if nothing is as serious as `fail-on`, 1 if something is, and 2 if the check could not run. Sarab and its
+packages are installed in their own folder, with fixed versions and hashes.
 
 Or before every commit, with [pre-commit](https://pre-commit.com):
 
 ```yaml
 repos:
   - repo: https://github.com/MRJABERS/sarab
-    rev: main
+    rev: v0.8.0
     hooks:
       - id: sarab-code
 ```

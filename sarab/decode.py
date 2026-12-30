@@ -131,7 +131,8 @@ STEPS = (
 _AUDIT_ARG = re.compile(r"\ba\d+=(?:\"([^\"]*)\"|([0-9A-F]{2,})(?=\s|$))")
 JOINED = "joined command"           # auditd splits one command into a0= a1= a2=
 JOINED_AR = "أمر مجمّع"
-NAMES_AR = {s.name: s.name_ar for s in STEPS} | {JOINED: JOINED_AR, "stored": "المخزّن"}
+NAMES_AR = {s.name: s.name_ar for s in STEPS} | {JOINED: JOINED_AR, "stored": "المخزّن",
+                                                    "hidden characters": "رموز مخفية"}
 _CODED = re.compile(r"[%=&^`]|\\[uUxN23]|<U\+|\[[cC][hH]")
 
 

@@ -177,8 +177,9 @@ def build(target, check=False):
     pack = {"target": target, "title": title, "fields": fields, "built": date.today().isoformat(),
             "converter": f"{package} {version(package)}, pySigma {version('pysigma')}", "rules": rules}
     path = PACKS / f"{target}.json"
-    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    same = {**pack, "built": None} == {**old, "built": None}
+    before = path.read_text(encoding="utf-8") if path.exists() else "{}"
+    old = json.loads(before)
+    same = before == json.dumps({**pack, "built": old.get("built")}, indent=1) + "\n"
     done = f"{target}: {sum('query' in r for r in rules)} of {len(rules)} rules converted"
     if check:
         print(f"{done}, {'the pack is up to date' if same else 'THE PACK IS DIFFERENT, build it again'}")
@@ -188,7 +189,7 @@ def build(target, check=False):
         return same
     if not same:                                        # the same content keeps its date
         PACKS.mkdir(exist_ok=True)
-        path.write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+        path.write_text(json.dumps(pack, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{done}, {'nothing changed' if same else 'written'}")
     return True
 

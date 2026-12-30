@@ -5,6 +5,7 @@ import io
 import json
 import re
 from pathlib import Path
+from urllib.parse import quote
 
 from . import __version__
 from .advice import ADVICE
@@ -65,7 +66,15 @@ def artifact(name):
     if name == "-":
         return "stdin"
     path = Path(name)
-    return path.resolve().as_uri() if path.is_absolute() else name.replace("\\", "/")
+    if path.is_absolute():
+        return path.resolve().as_uri()
+    # A space, a # or a hidden character in a name has to be a code, or the address is not valid. Linux allows any
+    # bytes in a name, and Python keeps the ones that are not text as half characters.
+    try:
+        data = name.replace("\\", "/").encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError:
+        data = name.replace("\\", "/").encode("utf-8", "replace")
+    return quote(data)
 
 
 def sarif(results, checks=CHECKS):

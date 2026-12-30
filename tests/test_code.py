@@ -1,7 +1,9 @@
 """Source code checks: Trojan Source (CVE-2021-42574) and other hidden or lookalike characters.
 Every special character here is written as an escape, so this file itself stays clean."""
+import importlib.util
 import io
 import json
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -116,9 +118,27 @@ class FolderTests(unittest.TestCase):
 class ActionTests(unittest.TestCase):
     def test_action_passes_inputs_through_the_environment(self):
         action = yaml.safe_load((ROOT / "action.yml").read_text(encoding="utf-8"))
-        self.assertEqual(set(action["inputs"]), {"paths", "fail-on", "allow", "sarif"})
+        self.assertEqual(set(action["inputs"]), {"paths", "base", "fail-on", "allow", "sarif"})
         for step in action["runs"]["steps"]:
             self.assertNotIn("${{", step.get("run", ""))          # no inputs pasted into shell code
+
+    def test_actions_are_pinned_to_a_commit(self):
+        """A tag can be moved to other code later. A commit cannot."""
+        for path in [ROOT / "action.yml", *(ROOT / ".github" / "workflows").glob("*.yml")]:
+            for used in re.findall(r"uses: (\S+)", path.read_text(encoding="utf-8")):
+                if used != "./":
+                    self.assertRegex(used, r"^[\w./-]+@[0-9a-f]{40}$", path.name)
+
+    def test_workflows_start_with_read_only_rights(self):
+        for path in (ROOT / ".github" / "workflows").glob("*.yml"):
+            workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+            self.assertEqual(workflow["permissions"], {"contents": "read"}, path.name)
+
+    def test_locked_packages_have_hashes_and_fit_the_project(self):
+        spec = importlib.util.spec_from_file_location("lock", ROOT / "tools" / "lock.py")
+        lock = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lock)
+        self.assertEqual(lock.problems(), [])
 
 
 if __name__ == "__main__":
