@@ -281,14 +281,15 @@ sarab rules --to defender --out rules/   one file per rule
 | `elastic-lucene` | Kibana search, ECS fields | 14 of 14 |
 | `defender` | Microsoft Defender XDR and Sentinel KQL (DeviceProcessEvents) | 12 of 14 |
 | `sentinel-web` | Microsoft Sentinel KQL on web logs (ASIM) | the 2 web rules |
-| `qradar` | IBM QRadar AQL | 13 of 14 |
+| `qradar` | IBM QRadar AQL | 14 of 14 |
 | `cortex` | Palo Alto Cortex XQL (process events) | 12 of 14 |
 
-Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. QRadar's converter
-refused the coded web address rule. Every pack is tested with Python's regex against Sarab's tricks and normal
-events, and the Elastic queries were also run in a real Elasticsearch (see the [Elastic lab](lab/elastic)).
-The Splunk, Microsoft, Cortex and QRadar queries have not been run in those products yet: field names differ between
-setups, so check them on your own logs first. The packs are built with [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
+Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. Both Elastic packs were run in a
+real Elasticsearch (see the [Elastic lab](lab/elastic)): 15 of 15 tricks and 4,535 of 4,535 variants. The patterns of
+the other packs are tested in the same kind of regex engine as their product (RE2, Java or PCRE), but the queries have
+not been run in those products yet: field names differ between setups, so check them on your own logs first.
+The rules find less than the scanner: 146 of the 440 exam tricks, against 434.
+[How the packs are tested, and what they miss](docs/siem.md). The packs are built with [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
 ## Do public detection rules catch these tricks?
 

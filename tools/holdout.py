@@ -274,12 +274,27 @@ def measure(seed=SEED, each=EACH):
     return caught, missed
 
 
+def measure_rules(seed=SEED, each=EACH):
+    """The same for Sarab's SIEM rules: each text as a command, a file path, a web address and a user agent."""
+    import check_packs
+
+    from sarab import packs
+
+    patterns = {part[1] for rule in packs.load("elastic-eql")["rules"]
+                for part in check_packs.parts("elastic-eql", rule["query"])}
+    everything = examples(seed, each)
+    found = set().union(*(check_packs.run_python(p, {text for _, text in everything}, True) for p in patterns))
+    missed = [(family, text) for family, text in everything if text not in found]
+    return collections.Counter(family for family, text in everything if text in found), missed
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--missed", action="store_true")
+    ap.add_argument("--rules", action="store_true", help="measure the SIEM rules, not the scanner")
     ap.add_argument("--seed", type=int, default=SEED)
     a = ap.parse_args()
-    caught, missed = measure(a.seed)
+    caught, missed = (measure_rules if a.rules else measure)(a.seed)
     for family in FAMILIES:
         print(f"{caught[family.__name__]:4} of {EACH}  {family.__name__:12} {family.__doc__}")
     print(f"{caught.total():4} of {EACH * len(FAMILIES)}  in all")

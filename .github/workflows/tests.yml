@@ -38,6 +38,30 @@ jobs:
       - name: Sarab's own code has no hidden characters
         run: sarab code sarab/*.py tests tools lab --exclude 'lab/*/rules-*' --fail-on high
 
+  packs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - packages: pysigma==2.5.0 pysigma-backend-splunk==3.3.0 pysigma-backend-elasticsearch==2.3.0
+            targets: splunk elastic-eql elastic-lucene
+          - packages: pysigma==1.5.1 pysigma-backend-kusto==1.0.1
+            targets: defender sentinel-web
+          - packages: pysigma==1.5.1 pysigma-backend-cortexxdr==0.1.6
+            targets: cortex
+          - packages: pysigma==0.11.23 pysigma-backend-qradar-aql==0.3.2
+            targets: qradar
+    runs-on: ubuntu-latest
+    name: packs (${{ matrix.targets }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install ${{ matrix.packages }}
+      - name: The rule packs are what the rules and the converters give now
+        run: python tools/build_rule_packs.py --check ${{ matrix.targets }}
+
   action:
     runs-on: ubuntu-latest
     steps:

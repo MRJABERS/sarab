@@ -101,6 +101,11 @@ tricked attacks, with 1 false alarm on the 51 normal events (the same Arabic pro
 right-to-left mark that Sarab's scanner and the Wazuh lab report). They also caught **4,535 of 4,535** variants,
 with no false alarms on the 1,746 harmless events.
 
+On 30 December 2026 both ready-made packs of `sarab rules` were run as they are, with `python packs.py`: `elastic-eql` as
+EQL searches, and `elastic-lucene` as a `query_string` search, which is what Kibana's search box sends when it is set to
+Lucene. Both caught 15 of 15 tricks and 4,535 of 4,535 variants, with the same one false alarm. It was done twice: with
+Elastic's own field types (`wildcard` for the command line and the web address), and with `keyword` for all.
+
 **The web log.** Unlike Wazuh, Elastic's Apache pipeline (Apache integration 3.0.3) read every
 line and kept the attack in `url.original`, whatever the browser name contained. But it stores
 the browser name exactly as Apache wrote it: a hidden character arrives as the 12 letters

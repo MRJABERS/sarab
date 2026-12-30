@@ -23,6 +23,16 @@
 - A new exam with other tricks, and 2,016 harmless Arabic, Persian and Urdu events. The first scores, before anything
   was fixed, are in [docs/benchmarks.md](docs/benchmarks.md).
 
+**SIEM rules**
+
+- The `elastic-lucene` pack was run in a real Elasticsearch for the first time. It works, like the EQL pack.
+- The QRadar pack has all 14 rules (before: 13).
+- The Defender, Sentinel, Cortex and QRadar queries show hidden characters as codes such as `\x{202E}`, so nothing gets
+  lost when you copy them. Splunk searches read only events that have the field, not every event.
+- Every pattern now runs in the same kind of regex engine as its product: RE2, Java or PCRE. GitHub builds every pack
+  again on each change, so a pack cannot fall behind the rules.
+- [docs/siem.md](docs/siem.md) says what each pack was tested on, and what the rules miss that the scanner finds.
+
 **Harder to hide from**
 
 - `sarab watch` skipped a line that starts like a PDF, a zip or a program. Anyone who can write into a log could use

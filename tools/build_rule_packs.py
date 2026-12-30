@@ -2,20 +2,23 @@
 Builds Sarab's ready-made rule packs: its 14 Sigma rules converted for each SIEM with pySigma.
 The converters need different pySigma versions, so each runs in its own environment:
 
-    pip install "pysigma==2.5.0" pysigma-backend-splunk==3.3.0 pysigma-backend-elasticsearch==2.3.0
+    pip install pysigma==2.5.0 pysigma-backend-splunk==3.3.0 pysigma-backend-elasticsearch==2.3.0
     python tools/build_rule_packs.py splunk elastic-eql elastic-lucene
 
-    pip install pysigma-backend-kusto==1.0.1          (pySigma 1.x)
+    pip install pysigma==1.5.1 pysigma-backend-kusto==1.0.1
     python tools/build_rule_packs.py defender sentinel-web
 
-    pip install pysigma-backend-cortexxdr==0.1.6      (pySigma 1.x)
+    pip install pysigma==1.5.1 pysigma-backend-cortexxdr==0.1.6
     python tools/build_rule_packs.py cortex
 
-    pip install pysigma-backend-qradar-aql==0.3.2     (pySigma 0.11)
+    pip install pysigma==0.11.23 pysigma-backend-qradar-aql==0.3.2
     python tools/build_rule_packs.py qradar
 
 Each pack is written to sarab/packs/<target>.json. `sarab rules --to <target>` prints it.
+With --check nothing is written: it stops with an error if a pack is not what the rules and the converter give now.
+GitHub runs that on every change, and tools/check_packs.py runs every pattern in the regex engine of each product.
 """
+import hashlib
 import json
 import re
 import sys
@@ -29,6 +32,17 @@ from sigma.collection import SigmaCollection
 ROOT = Path(__file__).resolve().parent.parent
 RULES = ROOT / "sarab" / "rules"
 PACKS = ROOT / "sarab" / "packs"
+
+
+def fingerprint(text):
+    """Of a rule, kept in the pack, so a test can see that the rule changed and the pack did not."""
+    return hashlib.sha256(text.replace("\r\n", "\n").encode()).hexdigest()
+
+
+def visible(query, slash="\\"):
+    """The query with every hidden or non-English character as a code, for the products whose patterns have
+    codes. A hidden character can get lost when someone copies a query, and then the rule finds nothing."""
+    return re.sub(r"[^\n\x20-\x7e]", lambda m: f"{slash}x{{{ord(m[0]):04X}}}", query)
 
 
 def mapping(name, windows=None, linux=None, web=None, proxy=None):
@@ -50,7 +64,14 @@ def splunk():
     from sigma.pipelines.splunk import splunk_windows_pipeline
     cim = mapping("Splunk CIM web fields", web={"cs-user-agent": "http_user_agent", "c-uri": "url"},
                   proxy={"c-uri": "url", "c-useragent": "http_user_agent"})
-    return SplunkBackend(splunk_windows_pipeline() + cim), "pysigma-backend-splunk"
+
+    class Backend(SplunkBackend):
+        def convert(self, collection):
+            """The converter starts from *, every event there is. Only events with the field can match."""
+            query = super().convert(collection)[0]
+            field = re.match(r"\*\n\| regex ([\w.-]+)=", query)[1]
+            return [f"{field}=*" + query[1:]]
+    return Backend(splunk_windows_pipeline() + cim), "pysigma-backend-splunk"
 
 
 def elastic(backend):
@@ -63,24 +84,50 @@ def elastic(backend):
     return getattr(elasticsearch, backend)(ecs_windows() + ecs), "pysigma-backend-elasticsearch"
 
 
-def defender():
+def kusto(pipeline):
     from sigma.backends.kusto import KustoBackend
+
+    class Backend(KustoBackend):
+        def convert(self, collection):
+            """_Im_WebSession() comes with every Sentinel workspace; imWebSession has to be installed."""
+            query = visible(super().convert(collection)[0], "\\\\")
+            return [re.sub(r"^imWebSession\b", "_Im_WebSession()", query)]
+    return Backend(pipeline), "pysigma-backend-kusto"
+
+
+def defender():
     from sigma.pipelines.microsoftxdr import microsoft_xdr_pipeline
-    return KustoBackend(microsoft_xdr_pipeline()), "pysigma-backend-kusto"
+    return kusto(microsoft_xdr_pipeline())
 
 
 def sentinel_web():
-    from sigma.backends.kusto import KustoBackend
     from sigma.pipelines.sentinelasim import sentinel_asim_pipeline
     asim = mapping("ASIM web names", web={"cs-user-agent": "HttpUserAgent", "c-uri": "Url"},
                    proxy={"c-uri": "Url", "c-useragent": "HttpUserAgent"})
-    return KustoBackend(asim + sentinel_asim_pipeline()), "pysigma-backend-kusto"
+    return kusto(asim + sentinel_asim_pipeline())
 
 
 def qradar():
     from sigma.backends.QRadarAQL import QRadarAQLBackend
-    from sigma.pipelines.QRadarAQL import QRadarAQL_fields_pipeline
-    return QRadarAQLBackend(QRadarAQL_fields_pipeline()), "pySigma-backend-QRadar-AQL"
+    from sigma.pipelines.QRadarAQL import QRadarAQL, QRadarAQL_fields_pipeline
+    from sigma.types import SigmaRegularExpression
+
+    class ExceptPatterns(QRadarAQL.UnstructuredFieldsTransformation):
+        """The converter reads the pattern of some fields, such as URL, a second time and then refuses it."""
+        def apply_detection_item(self, detection_item):
+            if any(isinstance(v, SigmaRegularExpression) for v in detection_item.value):
+                return None                             # leave it as it is
+            return super().apply_detection_item(detection_item)
+
+    class Backend(QRadarAQLBackend):
+        def convert(self, collection):
+            return [visible(super().convert(collection)[0])]
+
+    pipeline = QRadarAQL_fields_pipeline()
+    for item in pipeline.items:
+        if type(item.transformation) is QRadarAQL.UnstructuredFieldsTransformation:
+            item.transformation = ExceptPatterns()
+    return Backend(pipeline), "pySigma-backend-QRadar-AQL"
 
 
 def cortex():
@@ -90,7 +137,7 @@ def cortex():
         def convert(self, collection):
             """The converter leaves " inside a pattern as it is, which would end the text early."""
             head, pattern, tail = re.fullmatch(r'(.*? ~= ")(.*)("\))', super().convert(collection)[0], re.S).groups()
-            return [head + pattern.replace('"', r"\x22") + tail]
+            return [visible(head + pattern.replace('"', r"\x22") + tail)]
     return Backend(), "pysigma-backend-cortexxdr"
 
 
@@ -104,12 +151,14 @@ TARGETS = {
                  "Sentinel has them through the Defender XDR connector."),
     "sentinel-web": (sentinel_web, "Microsoft Sentinel KQL, web logs (ASIM)", "ASIM imWebSession. Only the web rules."),
     "cortex": (cortex, "Palo Alto Cortex XDR and XSIAM XQL", "Process events of the Cortex agent (xdr_process)."),
-    "qradar": (qradar, "IBM QRadar AQL", "QRadar's default field names and log source types."),
+    "qradar": (qradar, "IBM QRadar AQL", "QRadar's default field names and log source types. "
+               "Without START or LAST, AQL reads only the last 5 minutes."),
 }
 SKIP = {"sentinel-web": lambda rule: rule["logsource"].get("category") not in ("webserver", "proxy")}
 
 
-def build(target):
+def build(target, check=False):
+    """Writes the pack. With check: writes nothing, and returns False if the pack in sarab/packs is different."""
     make, title, fields = TARGETS[target]
     rules = []
     for path in sorted(RULES.glob("*.yml")):
@@ -117,7 +166,8 @@ def build(target):
         meta = yaml.safe_load(text)
         if SKIP.get(target, lambda _: False)(meta):
             continue
-        entry = {"file": path.name, "title": meta["title"], "id": meta["id"], "level": meta["level"]}
+        entry = {"file": path.name, "title": meta["title"], "id": meta["id"], "level": meta["level"],
+                 "rule_sha256": fingerprint(text)}
         backend, package = make()
         try:
             entry["query"] = backend.convert(SigmaCollection.from_yaml(text))[0]
@@ -126,12 +176,26 @@ def build(target):
         rules.append(entry)
     pack = {"target": target, "title": title, "fields": fields, "built": date.today().isoformat(),
             "converter": f"{package} {version(package)}, pySigma {version('pysigma')}", "rules": rules}
-    PACKS.mkdir(exist_ok=True)
-    (PACKS / f"{target}.json").write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    done = sum("query" in r for r in rules)
-    print(f"{target}: {done} of {len(rules)} rules converted")
+    path = PACKS / f"{target}.json"
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    same = {**pack, "built": None} == {**old, "built": None}
+    done = f"{target}: {sum('query' in r for r in rules)} of {len(rules)} rules converted"
+    if check:
+        print(f"{done}, {'the pack is up to date' if same else 'THE PACK IS DIFFERENT, build it again'}")
+        for new, before in zip(rules, old.get("rules", []), strict=False):
+            if new != before:
+                print(f"  now:    {ascii(new)}\n  before: {ascii(before)}")
+        return same
+    if not same:                                        # the same content keeps its date
+        PACKS.mkdir(exist_ok=True)
+        path.write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"{done}, {'nothing changed' if same else 'written'}")
+    return True
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or sys.exit(f"Name one or more targets: {', '.join(TARGETS)}"):
-        build(name)
+    names = [a for a in sys.argv[1:] if a != "--check"]
+    if not names or set(names) - set(TARGETS):
+        sys.exit(f"Name one or more targets: {', '.join(TARGETS)}")
+    results = [build(name, "--check" in sys.argv) for name in names]
+    sys.exit(not all(results))
