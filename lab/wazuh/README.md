@@ -19,7 +19,7 @@ Run these from this folder (`lab/wazuh`):
 ```
 python lab.py setup      first time only: downloads Wazuh 5.0.0 (about 1.4 GB)
 python lab.py start      takes 2 to 5 minutes
-python lab.py password   the dashboard password
+python lab.py password   where to find the dashboard password
 ```
 
 Then open https://127.0.0.1:8443 and log in as `admin`. Your browser will warn about

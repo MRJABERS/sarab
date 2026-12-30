@@ -177,6 +177,13 @@ repos:
       - id: sarab-code
 ```
 
+## Export a report
+
+- **PDF:** in the app or on the web page, press **Export report as PDF**. Choose the title, who prepared it, a full or
+  short report, and which severities to include, then pick "Save as PDF" in the print window. There is no PDF option in
+  the commands yet.
+- **HTML:** `sarab scan FILE --format html --out report.html` writes one page that opens anywhere, without scripts.
+
 ## Silence what you have checked
 
 Some findings are honest: an Arabic program name can really end in a right-to-left mark. Write those in an

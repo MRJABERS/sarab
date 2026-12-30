@@ -68,8 +68,11 @@ def setup():
     print("Ready. Next: python lab.py start")
 
 
+PASSWORDS = NODE / "config" / "credentials" / "indexer.env"
+
+
 def password():
-    for line in (NODE / "config" / "credentials" / "indexer.env").read_text(encoding="utf-8").splitlines():
+    for line in PASSWORDS.read_text(encoding="utf-8").splitlines():
         if line.startswith("WAZUH_INDEXER_ADMIN_PASSWORD="):
             return line.split("=", 1)[1]
     sys.exit("No password found. Run: python lab.py setup")
@@ -91,7 +94,8 @@ def main():
     elif command == "status":
         compose("ps")
     elif command == "password":
-        print(password())
+        # Not printed: terminals and screen recordings keep what they show.
+        print(f"The user is admin. The password is the WAZUH_INDEXER_ADMIN_PASSWORD line in:\n{PASSWORDS}")
     elif command == "remove":
         if input("This deletes the lab's data, but not Sarab. Type yes: ") == "yes":
             compose("down", "-v")

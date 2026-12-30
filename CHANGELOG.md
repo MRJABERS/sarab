@@ -1,5 +1,14 @@
 # Changes
 
+## 0.8.0 (not released yet)
+
+**Fixed**
+
+- A crafted event with one very long line of spaces could keep the hash finder busy for more than a minute.
+- An answer from VirusTotal that was cut off or nested too deeply stopped the scan. It now gives a message.
+- The web page's answer to a refused request could get lost on Windows.
+- The labs' `password` command says which file the password is in, instead of printing it.
+
 ## 0.7.0 (30 December 2026)
 
 - **File hashes in findings.** When the log has the hash of a file, every output shows it with a link to the file's
@@ -18,7 +27,7 @@
   test runs, and what each antivirus engine calls the file.
 - CEF lines have `fileHash` for the disguised file, and CSV has three new columns at the end.
 
-## 0.6.0 (29 December 2026)
+## 0.6.0 (30 December 2026)
 
 - **Windows app**: `sarab.exe` opens Sarab in its own window. No Python and no installation. `sarab-cli.exe` in the
   same zip has every command.

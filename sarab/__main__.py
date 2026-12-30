@@ -342,7 +342,8 @@ def _main(argv):
     s.set_defaults(run=cmd_code)
     subs["code"] = s
     s = sub.add_parser("rules",
-                       help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, or QRadar")
+                       help="Sarab's rules ready for Splunk, Elastic, Microsoft Sentinel and Defender, "
+                            "QRadar, or Palo Alto Cortex")
     s.add_argument("--to", help="the SIEM: " + ", ".join(packs.targets()))
     s.add_argument("--out", help="a folder: one file per rule, instead of printing them")
     s.set_defaults(run=cmd_rules)

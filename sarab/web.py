@@ -76,11 +76,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _refuse(self, status, error, unread=True):
+        """An error for a request that was not read. A short one is read first: Windows may drop the answer when a
+        connection is closed with something still waiting in it."""
+        size = self.headers.get("Content-Length", "")
+        try:
+            if unread and size.isdecimal() and len(size) < 7:
+                self.rfile.read(int(size))
+            self._send(status, {"error": error})
+        except OSError:
+            pass                                        # the browser went away
+
     def _allowed(self):
         """Only this page may talk to Sarab. Stops other websites open in the same browser."""
         port = self.server.server_port
         if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
-            self._send(403, {"error": "Wrong address."})
+            self._refuse(403, "Wrong address.")
             return False
         return True
 
@@ -101,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         if self.path not in ("/api/scan", "/api/virustotal") or self.headers.get("X-Sarab") != "1":
-            self._send(403, {"error": "Not allowed."})
+            self._refuse(403, "Not allowed.")
             return
         try:
             size = int(self.headers.get("Content-Length", ""))
@@ -138,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             asked = json.loads(self.rfile.read(size)) if size <= 4096 else None
             value, key = str(asked["hash"]), str(asked.get("key") or self.server.virustotal_key)
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
-            self._send(400, {"error": "Not a question Sarab understands."})
+            self._refuse(400, "Not a question Sarab understands.", unread=size > 4096)
             return
         try:
             answer = virustotal.lookup(value, key)

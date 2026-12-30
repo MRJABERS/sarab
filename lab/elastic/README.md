@@ -22,7 +22,7 @@ Run these from this folder (`lab/elastic`):
 python lab.py setup            first time only: downloads Elasticsearch and Kibana 9.6.0 (about 5 GB)
 python lab.py start            Elasticsearch only, about 1 minute
 python lab.py start --kibana   with Kibana too, about 2 to 3 minutes
-python lab.py password         the password for the user elastic
+python lab.py password         where to find the password for the user elastic
 ```
 
 Kibana is at http://127.0.0.1:5601. Log in as `elastic`.
