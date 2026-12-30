@@ -15,7 +15,6 @@ import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 from sarab import resume, watch
 from sarab.__main__ import main
@@ -74,6 +73,20 @@ class RestartTests(Folder):
         self.add(trick(2))
         self.assertEqual(self.watch()[1], [2])
 
+    def test_a_line_written_right_after_the_first_message(self):
+        """"Watching" was said before the log was opened, so a line written at that moment was skipped."""
+        test = self
+
+        class Said(io.StringIO):
+            def write(self, text):
+                if "Watching" in text:
+                    test.add(trick(1))
+                return super().write(text)
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(Said()):
+            main(["watch", str(self.log), "--format", "json", "--interval", "0.02", "--stop-after", "1"])
+        self.assertEqual(len(out.getvalue().splitlines()), 1)
+
     def test_half_a_line_at_the_end(self):
         text = trick(1)
         self.assertEqual(self.watch()[1], [])
@@ -130,6 +143,38 @@ class RestartTests(Folder):
         self.add(trick(9), self.root / "application.log.1")
         self.assertEqual(self.watch()[1], [2, 3, 4, 5])
         self.assertEqual(self.watch()[1], [])
+
+    def test_stopped_at_any_line_of_several_old_files(self):
+        """A stop right between two old files used to skip the rest of them, or to read them all again."""
+        self.add("one\n")
+        spot = watch.Follower(self.log, True)
+        list(spot.lines())
+        spot.file.close()
+        self.add("two\n")
+        os.rename(self.log, self.root / "app.log.4")
+        self.add("three\nfour", self.root / "app.log.3")
+        self.add("", self.root / "app.log.2")
+        with gzip.open(self.root / "app.log.1.gz", "wb") as f:
+            f.write(b"five\nsix\n")
+        self.add("seven\n")
+        for year in (2001, 2100):                               # the clock of the log's computer may be wrong
+            for n, name in enumerate(("app.log.4", "app.log.3", "app.log.2", "app.log.1.gz", "app.log")):
+                written = (year - 1970) * 31_556_952 + n
+                os.utime(self.root / name, (written, written))
+            for stop in range(1, 7):
+                with self.subTest(year=year, stop=stop):
+                    place, read = spot.place(), []
+                    for _ in range(20):                         # each start deals with this many lines at most
+                        follower, dealt = watch.Follower(self.log, True, place), 0
+                        for _, line in follower.lines():
+                            if dealt == stop:
+                                break
+                            read.append(line.decode())
+                            dealt += 1
+                        place = follower.place()
+                        follower.file.close()
+                        self.assertFalse(follower.missed)
+                    self.assertEqual(read, ["two", "three", "four", "five", "six", "seven"])
 
     def test_the_old_file_is_gone(self):
         self.add(trick(1))
@@ -270,7 +315,9 @@ class SinkTests(Folder):
         p = subprocess.Popen([sys.executable, "-m", "sarab", "watch", str(self.log), "--state", str(self.state), "--interval",
                               "0.02", "--format", "cef", *more], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              text=True, encoding="utf-8")
-        self.addCleanup(lambda: (p.kill(), p.communicate()))
+        limit = threading.Timer(60, p.kill)                     # so a mistake cannot make the tests wait forever
+        limit.start()
+        self.addCleanup(lambda: (limit.cancel(), p.kill(), p.communicate()))
         self.assertIn("Watching", p.stderr.readline())
         return p
 
@@ -346,22 +393,37 @@ class AnyOrderTests(Folder):
                 f.write(self.log.read_bytes())
             self.log.unlink()
             self.log.write_bytes(b"")
-        newest = min(self.root.glob("app.log.*"), key=lambda p: int(p.name.split(".")[2]))
-        self.now += 1000                                        # the real clock is too coarse for this speed
-        os.utime(newest, ns=(self.now, self.now))
-        self.now += 1000
+        self.stamp(min(self.root.glob("app.log.*"), key=lambda p: int(p.name.split(".")[2])))
+        self.stamp(self.log)
 
-    now = 1_798_000_000_000_000_000
+    def stamp(self, path):
+        self.now += 1000                                        # the real clock is too coarse for this speed
+        os.utime(path, ns=(self.now, self.now))
+
+    def read(self, follower, rng, seen):
+        """Reads what is new. Sometimes stops at a line, as at the end of the program. Returns the follower or None."""
+        stop = rng.choice((None, None, None, 0, 1, 2))
+        for n, (_, line) in enumerate(follower.lines()):
+            if n == stop:
+                self.spot = follower.place()                    # this line was not dealt with
+                follower.file.close()
+                return None
+            seen.append(line)
+        return follower
 
     def test_every_line_once(self):
-        clock = mock.patch("sarab.watch.time.time_ns", lambda: self.now)
-        clock.start()
-        self.addCleanup(clock.stop)
-        for seed in range(int(os.environ.get("SARAB_FUZZ", 1)) * 150):
+        for start in (1_000_000_000, 1_798_000_000, 4_000_000_000):         # the clock of the files can be wrong
+            with self.subTest(start=start):
+                self.now = start * 10**9
+                self.any_order()
+
+    def any_order(self):
+        for seed in range(int(os.environ.get("SARAB_FUZZ", 1)) * 100):
             rng, written, seen = random.Random(seed), 0, []
             for path in self.root.iterdir():
                 path.unlink()
             self.log.write_bytes(b"")
+            self.stamp(self.log)
             follower, half = watch.Follower(self.log), ""
             for _ in range(rng.randrange(5, 30)):
                 do = rng.choice(("write", "write", "write", "read", "read", "rotate", "restart"))
@@ -376,22 +438,23 @@ class AnyOrderTests(Folder):
                     if cut:                                     # the rest of the line comes at once with the next step
                         self.add(text[len(text) - cut:])
                         half = ""
+                    self.stamp(self.log)
                 elif do == "read" and follower:
-                    seen += [line for _, line in follower.lines()]
+                    follower = self.read(follower, rng, seen)
                 elif do == "rotate":
                     self.rotate(follower is not None, rng)
                     if follower:                                # two rotations between two looks are not possible live
-                        seen += [line for _, line in follower.lines()]
+                        follower = self.read(follower, rng, seen)
                 elif do == "restart":
                     if follower:
-                        spot = follower.place()
+                        self.spot = follower.place()
                         follower.file.close()
                         follower = None
                     else:
-                        follower = watch.Follower(self.log, place=spot)
+                        follower = watch.Follower(self.log, place=self.spot)
                         self.assertFalse(follower.missed, seed)
-                        seen += [line for _, line in follower.lines()]      # follow() reads at once, too
-            follower = follower or watch.Follower(self.log, place=spot)
+                        follower = self.read(follower, rng, seen)           # follow() reads at once, too
+            follower = follower or watch.Follower(self.log, place=self.spot)
             seen += [line for _, line in follower.lines()]
             follower.file.close()
             self.assertEqual([int(line.split()[1]) for line in seen], list(range(1, written + 1)), f"seed {seed}")

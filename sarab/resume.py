@@ -30,7 +30,8 @@ def fingerprint(data):
 
 def place(pos, number, before, head, since=0):
     """A place in a log: how many bytes were read, the line number, the bytes before it, and the first bytes of the
-    file. since: when the file was opened, which counts only while nothing was read from it."""
+    file. since: files written after this time are new, which counts only while nothing was read from this one. It is
+    taken from the dates of the files, because the clock of the computer that writes them can be another one."""
     return {"position": pos, "line": number, "before": fingerprint(before), "start": fingerprint(head[:pos]),
             "since": 0 if pos else since}
 
@@ -48,10 +49,8 @@ def is_there(file, spot):
         return False
 
 
-
-def older(path, since=0):
-    """The rotated files of a log, the oldest first: app.log.1, app.log.2.gz, app.log-20261230, app-2026-12-30.log.
-    since: only files that were written after this time."""
+def _rotated(path):
+    """[(time written, path)] of the rotated files of a log, the oldest first."""
     folder, name = os.path.split(os.path.abspath(path))
     stem, ending = os.path.splitext(name)
     shape = re.compile(rf"(?:{re.escape(name)}[._-]\d[\dT._-]*|{re.escape(stem)}[._-]\d[\dT._-]*{re.escape(ending)})"
@@ -63,7 +62,18 @@ def older(path, since=0):
                 found.append((entry.stat().st_mtime_ns, entry.path))
     except OSError:
         pass
-    return [p for written, p in sorted(found) if written > since]
+    return sorted(found)
+
+
+def newest(path):
+    """When the newest rotated file was written, or 0."""
+    return max((written for written, _ in _rotated(path)), default=0)
+
+
+def older(path, since=0):
+    """The rotated files of a log, the oldest first: app.log.1, app.log.2.gz, app.log-20261230, app-2026-12-30.log.
+    since: only files that were written after this time."""
+    return [p for written, p in _rotated(path) if written > since]
 
 
 def open_old(path):

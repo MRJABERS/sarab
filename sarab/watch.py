@@ -228,9 +228,10 @@ class Follower:
         new = open(self.path, "rb", buffering=0)        # if this fails, the old file stays in use
         if self.file:
             self.file.close()
-        self.file, self.pos, self.head, self.tail, self.number, self.since = new, 0, b"", b"", 0, time.time_ns()
+        self.file, self.pos, self.head, self.tail, self.number = new, 0, b"", b"", 0
         stat = os.fstat(new.fileno())
         self.id = (stat.st_dev, stat.st_ino)
+        self.since = max(resume.newest(self.path), stat.st_mtime_ns - (stat.st_size > 0))
         if not from_start:
             self.pos = new.seek(0, os.SEEK_END)
             new.seek(0)
@@ -242,11 +243,11 @@ class Follower:
     def _settle(self):
         """Everything read so far has been dealt with."""
         self.before = self.tail                         # the bytes before self.partial
-        self.done = (self.pos, self.number, self.tail)
+        self.done = (self.pos, self.number, self.tail, self.head, self.since)
 
     def place(self):
         """How far the lines were read and dealt with, for resume.State."""
-        return resume.place(*self.done, self.head, self.since)
+        return resume.place(*self.done)
 
     def _resume(self, spot):
         """Goes on from a place that was saved earlier."""
@@ -260,7 +261,8 @@ class Follower:
         if not spot["position"]:                        # the log was empty: files since then, and then this one
             self.number = 0
             if self.later:
-                self.pos, self.since = 0, spot["since"]
+                self.since = spot["since"]
+                self._settle()
             return
         if old is None:                                 # deleted, or somewhere else
             self.missed, self.number = True, 0
@@ -340,8 +342,8 @@ class Follower:
             return
         if self.file:
             self.file.close()
-        self.file, self.pos, self.head, self.tail, self.number, self.id = file, 0, b"", b"", 0, None
-        self._settle()
+        # Not settled yet: until a line of this file is dealt with, the place is the end of the file before it.
+        self.file, self.pos, self.head, self.tail, self.before, self.number, self.id = file, 0, b"", b"", b"", 0, None
         yield from self._rest()
         yield from self._last()
 
@@ -360,12 +362,12 @@ class Follower:
                 self.number += 1
                 yield from self._pieces(line)
                 at += len(line) + 1
-                self.done = (start + at, self.number, whole[max(0, at - self.KEEP):at])
+                self.done = (start + at, self.number, whole[max(0, at - self.KEEP):at], self.head, self.since)
             while len(self.partial) > MAX_LINE:         # still the same line, so the number stays
                 yield self.number + 1, self.partial[:MAX_LINE]
                 self.partial = self.partial[MAX_LINE - OVERLAP:]
                 at += MAX_LINE - OVERLAP
-                self.done = (start + at, self.number, whole[max(0, at - self.KEEP):at])
+                self.done = (start + at, self.number, whole[max(0, at - self.KEEP):at], self.head, self.since)
             self.before = whole[max(0, at - self.KEEP):at]
 
     def _pieces(self, line):
@@ -381,9 +383,10 @@ def check_line(name, number, line, encoding=None, known=None):
 
 
 def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None,
-           idle=lambda: None, place=None, save=lambda place: None):
+           idle=lambda: None, place=None, save=lambda place: None, ready=lambda: None):
     """Calls emit(finding) for every finding in lines added to path, until stop() is true, and idle() in between.
-    place: where to go on, from save(place), which is called when lines have been dealt with."""
+    place: where to go on, from save(place), which is called when lines have been dealt with.
+    ready() is called once, when every line added from then on will be seen."""
     with open(path, "rb") as f:
         start = f.read(2)
     wide = (encoding or "").lower()
@@ -392,6 +395,7 @@ def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encod
     codecs.lookup(encoding or "utf-8")                  # an unknown name gives a message now, not later
     follower, known = Follower(path, from_start, place), {}
     try:
+        ready()
         while not stop():
             emitted = False
             for number, line in follower.lines():

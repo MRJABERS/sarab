@@ -50,6 +50,7 @@
 
 **Watching a live log**
 
+- "Watching" is said once the log is open. A line written just after the message could be skipped before.
 - `--state FILE` remembers the place. After a restart no line is lost and no finding is repeated, also when the log was
   renamed, copied or packed in between. Findings your SIEM has not taken yet are sent then.
 - When a log is replaced, the last lines of the old file are read first if that file is still there.

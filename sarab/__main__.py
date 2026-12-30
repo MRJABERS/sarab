@@ -170,12 +170,14 @@ def cmd_watch(a):
 
     deadline = time.monotonic() + a.stop_after if a.stop_after else None
     where = f" from line {spot['line'] + 1}" if spot else ""
-    print(f"Watching {a.file}{where}. Press Ctrl+C to stop.", file=sys.stderr)
+
+    def ready():
+        print(f"Watching {a.file}{where}. Press Ctrl+C to stop.", file=sys.stderr, flush=True)
     try:
         with stop_signals() as asked:
             watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
                          stop=lambda: bool(asked) or deadline is not None and time.monotonic() > deadline,
-                         idle=lambda: [s.flush() for s in senders], place=spot, save=save)
+                         idle=lambda: [s.flush() for s in senders], place=spot, save=save, ready=ready)
     except KeyboardInterrupt:
         pass
     except (OSError, LookupError) as e:
