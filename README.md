@@ -13,13 +13,14 @@ A file called `invoice[U+202E]fdp.exe` appears on screen as `invoiceexe.pdf`. A 
 tricks in your logs and shows what is really there. It is built with Arabic in mind, so normal Arabic text
 should not set it off.
 
-Everything runs on your own computer. Sarab does not send your logs anywhere. If you ask it to, it can look up a file's
-hash on VirusTotal.
+Everything runs on your own computer. Sarab sends nothing anywhere unless you ask: it can look up a file's hash on
+VirusTotal, and `sarab watch` can send its findings to a server or chat that you name.
 
 **What you get**
 
 - **19 log checks** for Windows `.evtx`, JSON, CSV and plain text, including lookalike web addresses (`xn--`).
-- **A source code check** for Trojan Source (CVE-2021-42574), with a GitHub Action for pull requests.
+- **A source code check** for Trojan Source (CVE-2021-42574) and hidden messages to AI assistants, with a GitHub Action
+  for pull requests.
 - **Packages for your SIEM**: [Microsoft Sentinel, Palo Alto Cortex and Fortinet FortiSIEM](integrations), and rules
   for Splunk, Elastic, Defender and QRadar.
 - **Advice in every finding**: what to do next and the MITRE ATT&CK technique, in English and Arabic.
@@ -30,7 +31,8 @@ hash on VirusTotal.
 
 The page also works in Arabic: [screenshot](docs/web-ar.png).
 
-**Guides:** [rolling out Sarab in a team](docs/teams.md) · [every check, with advice](docs/checks.md)
+**Guides:** [rolling out Sarab in a team](docs/teams.md) · [every check, with advice](docs/checks.md) ·
+[rules in your SIEM](docs/siem.md) · [test results](docs/benchmarks.md)
 
 ## Start
 
@@ -90,6 +92,9 @@ ones, and asks whether it pretends to be something else:
 One check finds web addresses that imitate others, such as
 `xn--80ak6aa92e.com`, which a browser shows as аррӏе.com in Cyrillic letters. Sarab also decodes web
 addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux auditd uses.
+
+Every finding has a score from 0 to 100 that says how sure Sarab is, and why. If the text was coded, it also shows each
+step from the stored text to what it means.
 
 Every finding says what to do next and names its [MITRE ATT&CK](https://attack.mitre.org) technique, such as
 T1036.002 Right-to-Left Override, in English and Arabic.
@@ -203,9 +208,8 @@ repos:
 ## Silence what you have checked
 
 Some findings are honest: an Arabic program name can really have a number and a right-to-left mark before its ending.
-Write those in an
-allow file, with the reason, and Sarab stops reporting them. It still counts them, and SARIF shows them as
-dismissed with your reason.
+Write those in an allow file, with the reason, and Sarab stops reporting them. It still counts them, and SARIF shows
+them as dismissed with your reason.
 
 ```toml
 [[allow]]
@@ -279,6 +283,7 @@ and allow files can name them. They are regular expressions run on every value, 
 
 Every change runs on GitHub before it is merged:
 
+- the rule packs, built again and compared, so they cannot fall behind the rules;
 - the tests on Windows and Linux, with the oldest and newest Python Sarab supports, and at least 85% of the
   code covered by tests;
 - `ruff` for mistakes and security problems in the code, CodeQL for deeper security analysis, and
@@ -286,7 +291,7 @@ Every change runs on GitHub before it is merged:
 - Sarab's own code check on its own code, the GitHub Action, the Docker image, the Windows app, and the browser
   page in a real browser.
 
-Dependabot proposes updates for the packages and actions every week.
+Every action and package it uses is pinned to an exact version or commit, and Dependabot proposes updates every week.
 
 ## Use the rules in your SIEM
 
@@ -316,7 +321,8 @@ real Elasticsearch (see the [Elastic lab](lab/elastic)): 15 of 15 tricks and 4,5
 the other packs are tested in the same kind of regex engine as their product (RE2, Java or PCRE), but the queries have
 not been run in those products yet: field names differ between setups, so check them on your own logs first.
 The rules find less than the scanner: 146 of the 440 exam tricks, against 434.
-[How the packs are tested, and what they miss](docs/siem.md). The packs are built with [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
+[How the packs are tested, and what they miss](docs/siem.md). They are built with
+[`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
 ## Do public detection rules catch these tricks?
 
@@ -396,6 +402,10 @@ nobody chose:
 | Each of 18 unusual spaces, in `net user` | 0 | all caught |
 | False alarms on 77,503 real words and dates from 889 language settings of Windows | not measured | 1 |
 
+A later exam used 440 examples of other kinds of tricks. The scanner found 332 the first time it saw them, and 434 after
+the fixes; version 0.7.0 finds 276. On 2,016 harmless Arabic, Persian and Urdu events it now raises no false alarm
+(0.7.0: 72). These events are made up: [all results, with the first scores](docs/benchmarks.md).
+
 You can repeat it: `python tools/variants.py`, `python tools/holdout.py`, `python tools/benign.py`, `python tools/harmless_words.py` (Windows), and
 `python -m unittest tests.test_disguise tests.test_robust`.
 
@@ -404,7 +414,7 @@ Smaller checks from earlier versions:
 - On 321 records from Sigma's real Windows event files, Sarab found the three files that use a reversed name
   and raised no false alarms.
 - On 51 harder normal events, chosen because they look close to a trick, the scanner and the rules raise
-  1 false alarm each. [All results, with the first scores](docs/benchmarks.md).
+  1 false alarm each.
 - The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
 ## Limits

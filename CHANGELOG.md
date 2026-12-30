@@ -1,6 +1,6 @@
 # Changes
 
-## 0.8.0 (not released yet)
+## 0.8.0 (30 December 2026)
 
 **Finds more**
 
@@ -10,7 +10,6 @@
 - **How sure is it?** Every finding has a score from 0 to 100 with the reasons, such as "another trick in the same
   record" or "a document program started it". A medium finding becomes high only with a second trick beside it.
 - Port numbers and addresses in the digits of any script, also mixed with normal digits.
-
 - Codes in octal, `<U+200B>`, `\x{200b}` and `\N{U+200B}`, messages hidden in variation selectors or zero-width
   characters, more terminal codes, more kinds of blank space, and more fake web addresses.
 
