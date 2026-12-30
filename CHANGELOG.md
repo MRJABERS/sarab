@@ -1,6 +1,13 @@
 # Changes
 
-## 0.9.0 (not released yet)
+## 0.9.0 (30 December 2026)
+
+**Know before you update**
+
+- Reading a log is 7 to 13% slower than in 0.8.0, because Sarab checks more. Starting is faster and memory is lower.
+- Some false alarms are left. On 20,000 made-up harmless Arabic, Persian and Urdu events there are 191 (about 1%), all
+  "low" and all from the check "Names may appear swapped". They are copy commands with two right-to-left names side by
+  side. An allow file can silence them, and `--fail-on medium` does not stop a pipeline for them.
 
 **Finds more**
 
