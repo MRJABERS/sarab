@@ -107,7 +107,8 @@ def main():
     elif a.command == "status":
         compose("ps", kibana=True)
     elif a.command == "password":
-        print(settings()["ELASTIC_PASSWORD"])
+        settings()                                      # stops with advice if the lab is not set up
+        print(f"The user is elastic. The password is the ELASTIC_PASSWORD line in:\n{SETTINGS}")
     elif a.command == "remove":
         if input("This deletes the lab's data, but not Sarab. Type yes: ") == "yes":
             compose("down", "-v", kibana=True)

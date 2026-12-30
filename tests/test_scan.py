@@ -37,9 +37,9 @@ class CheckTests(unittest.TestCase):
                 # the plain version of the padding trick uses 24 real spaces, which is suspicious too
                 self.assertEqual(noticed(t.plain), ["padded-extension"] if t.id == "blank-padding" else [])
 
-    def test_normal_text_is_quiet_except_two_known_cases(self):
+    def test_normal_text_is_quiet_except_one_known_case(self):
         self.assertEqual(sorted(n for _, names in scanner_alarms() for n in names),
-                         ["Direction character in a program name", "Names may appear swapped"])
+                         ["Names may appear swapped"])
 
     def test_checks_the_tricks_do_not_cover(self):
         self.assertEqual(ids("hello" + "".join(chr(0xE0000 + ord(c)) for c in "ignore")), ["invisible-tags"])
@@ -57,8 +57,8 @@ class CheckTests(unittest.TestCase):
         for text in ("GET /invoice%E2%80%AEfdp.exe", "file invoice\\u202efdp.exe",
                      "type=PATH name=" + "a\u202efdp.exe".encode().hex().upper()):
             with self.subTest(text):
-                (check, _, decoded), = check_text(text)
-                self.assertEqual((check.id, decoded), ("direction-in-program", True))
+                (check, _, layers), = check_text(text)
+                self.assertEqual((check.id, bool(layers)), ("direction-in-program", True))
 
     def test_arabic_text_is_complete(self):
         for c in CHECKS:

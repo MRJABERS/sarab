@@ -23,6 +23,7 @@ Sarab reads a settings file only when it is named with --config. Options typed o
 A team's checks are regular expressions run on every value, so keep them simple: a pattern such as
 (a+)+ can make a scan very slow on a crafted line.
 """
+import codecs
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -32,9 +33,12 @@ from .checks import BY_ID, SEVERITIES, Check, register
 
 OPTIONS = {
     "scan": {"format": str, "out": str, "fail-on": str, "allow": str, "limit": int, "encoding": str, "jobs": int},
-    "code": {"format": str, "out": str, "fail-on": str, "allow": str, "exclude": list},
-    "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str},
+    "code": {"format": str, "out": str, "fail-on": str, "allow": str, "exclude": list,
+             "since": str},
+    "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str,
+              "allow-private": bool},
 }
+LEAST = {"limit": 1, "jobs": 0}
 CHECK_KEYS = {"id", "severity", "title", "why", "title-ar", "why-ar", "pattern", "unless", "needs",
               "ignore-case", "todo", "todo-ar", "technique", "technique-name", "url"}
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
@@ -120,8 +124,15 @@ def load(path):
         for key, value in section.items():
             if key not in allowed:
                 raise ConfigError(f"{path}, [{command}]: unknown option {key}. Use: {', '.join(allowed)}")
-            if not isinstance(value, allowed[key]) or isinstance(value, bool):
+            if not isinstance(value, allowed[key]) or isinstance(value, bool) != (allowed[key] is bool):
                 raise ConfigError(f"{path}, [{command}]: {key} must be {allowed[key].__name__}")
+            if key in LEAST and value < LEAST[key]:
+                raise ConfigError(f"{path}, [{command}]: {key} must be at least {LEAST[key]}")
+            if key == "encoding":
+                try:
+                    codecs.lookup(value)
+                except (LookupError, ValueError) as e:
+                    raise ConfigError(f"{path}, [{command}]: {e}") from e
             if isinstance(value, list) and not all(isinstance(v, str) for v in value):
                 raise ConfigError(f"{path}, [{command}]: {key} must be a list of texts")
         config.options[command] = {key.replace("-", "_"): value for key, value in section.items()}

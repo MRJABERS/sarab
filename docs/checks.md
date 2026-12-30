@@ -19,7 +19,7 @@ Severity: **high** means the text is very likely a trick; **medium** means it is
 | [Lookalike letters from another alphabet](#lookalike-letters-from-another-alphabet) | `lookalike-letters` | medium | T1036 |
 | [Arabic digit inside a Latin word](#arabic-digit-inside-a-latin-word) | `digit-in-word` | medium | T1036 |
 | [Foreign mark inside a Latin word](#foreign-mark-inside-a-latin-word) | `marks-in-word` | medium | T1027.010 |
-| [Port or address in Arabic digits](#port-or-address-in-arabic-digits) | `arabic-port` | medium | T1027 |
+| [Port or address in Arabic or other digits](#port-or-address-in-arabic-or-other-digits) | `arabic-port` | medium | T1027 |
 | [Wide characters in a command or address](#wide-characters-in-a-command-or-address) | `wide-characters` | medium | T1027.010 |
 | [Unusual dash in a PowerShell command](#unusual-dash-in-a-powershell-command) | `odd-dash` | medium | T1027.010 |
 | [Word disguised as a known program](#word-disguised-as-a-known-program) | `imitates-program` | high | T1036.005 |
@@ -114,13 +114,13 @@ These codes can erase or hide part of the line when the log is viewed in a termi
 
 `invisible-tags`, **high**, [AML.T0051 LLM Prompt Injection (MITRE ATLAS)](https://atlas.mitre.org/techniques/AML.T0051)
 
-Unicode tag characters can carry a whole hidden message. AI tools may read it even though people can't.
+A row of unseen characters can carry a whole hidden message. AI tools may read it even when people can't.
 
 **What to do:** Decode the hidden message before any AI tool reads this text. Check whether an AI assistant already acted on it.
 
 <div dir="rtl" lang="ar">
 
-**رسالة غير مرئية**: رموز الوسوم في يونيكود قد تحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.
+**رسالة غير مرئية**: صف من الرموز غير المرئية قد يحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.
 
 **ماذا تفعل:** فكّ الرسالة المخفية قبل أن تقرأ أي أداة ذكاء اصطناعي هذا النص، وتحقّق إن كان مساعد ذكي قد نفّذ ما فيها.
 
@@ -174,17 +174,17 @@ Tatweel, a vowel mark or a similar sign splits a Latin word, so searches and rul
 
 </div>
 
-### Port or address in Arabic digits
+### Port or address in Arabic or other digits
 
 `arabic-port`, **medium**, [T1027 Obfuscated Files or Information](https://attack.mitre.org/techniques/T1027/)
 
-Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.
+Some programs read these digits as normal numbers, but a search for the normal number misses them.
 
 **What to do:** Convert the digits to 0-9 and search for that port or address in your network logs.
 
 <div dir="rtl" lang="ar">
 
-**منفذ أو عنوان بأرقام عربية**: بعض البرامج تقرأ الأرقام العربية كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.
+**منفذ أو عنوان بأرقام عربية أو غيرها**: بعض البرامج تقرأ الأرقام العربية وغيرها كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.
 
 **ماذا تفعل:** حوّل الأرقام إلى 0-9 وابحث عن ذلك المنفذ أو العنوان في سجلات الشبكة.
 
@@ -334,7 +334,7 @@ The name mixes Latin letters with Greek or Cyrillic ones, or uses only letters t
 
 </div>
 
-## Source code checks (6)
+## Source code checks (8)
 
 `sarab code` and the GitHub Action run these.
 
@@ -344,8 +344,10 @@ The name mixes Latin letters with Greek or Cyrillic ones, or uses only letters t
 | [Invisible character in source code](#invisible-character-in-source-code) | `code-invisible` | high | T1195.001 |
 | [Lookalike letters in a name](#lookalike-letters-in-a-name) | `code-lookalike` | medium | T1195.001 |
 | [Hidden message for AI tools](#hidden-message-for-ai-tools) | `code-hidden-message` | high | AML.T0051 |
+| [Instruction that the page does not show](#instruction-that-the-page-does-not-show) | `code-hidden-instruction` | medium | AML.T0051 |
 | [Terminal codes in source code](#terminal-codes-in-source-code) | `code-terminal-codes` | high | T1564 |
 | [Direction mark with no right-to-left text](#direction-mark-with-no-right-to-left-text) | `code-direction-mark` | medium | T1195.001 |
+| [File name that is not what it looks like](#file-name-that-is-not-what-it-looks-like) | `code-file-name` | high | T1036.002 |
 
 ### Direction control in source code
 
@@ -383,13 +385,13 @@ An invisible character can hide inside a name or string, so two names that look 
 
 `code-lookalike`, **medium**, [T1195.001 Supply Chain Compromise: Compromise Software Dependencies and Development Tools](https://attack.mitre.org/techniques/T1195/001/)
 
-A word mixes Latin letters with Greek or Cyrillic ones that look the same (CVE-2021-42694), so a name can imitate another one.
+A word uses letters of another alphabet, or styled ones, that look like Latin letters (CVE-2021-42694), so a name can imitate another one.
 
 **What to do:** Rewrite the name with Latin letters only, and check whether another name in the project looks the same.
 
 <div dir="rtl" lang="ar">
 
-**حروف متشابهة داخل اسم**: كلمة تخلط حروفًا لاتينية بحروف يونانية أو سيريلية لها الشكل نفسه، فقد يقلّد اسمٌ اسمًا آخر.
+**حروف متشابهة داخل اسم**: كلمة تستخدم حروفًا من أبجدية أخرى أو حروفًا مزخرفة تشبه الحروف اللاتينية، فقد يقلّد اسمٌ اسمًا آخر.
 
 **ماذا تفعل:** أعد كتابة الاسم بحروف لاتينية فقط، وتحقّق إن كان في المشروع اسم آخر يبدو مثله.
 
@@ -399,15 +401,31 @@ A word mixes Latin letters with Greek or Cyrillic ones that look the same (CVE-2
 
 `code-hidden-message`, **high**, [AML.T0051 LLM Prompt Injection (MITRE ATLAS)](https://atlas.mitre.org/techniques/AML.T0051)
 
-Unicode tag characters spell out text that people cannot see but AI coding assistants can read and follow.
+A row of characters that people cannot see spells out text. AI coding assistants can read and follow it.
 
 **What to do:** Decode the hidden text before an AI assistant reads the file. Remove it, and check what assistants did in this project since it was added.
 
 <div dir="rtl" lang="ar">
 
-**رسالة مخفية لأدوات الذكاء الاصطناعي**: رموز الوسوم في يونيكود تكتب نصًا لا يراه الناس، لكن مساعدي البرمجة بالذكاء الاصطناعي يقرؤونه وقد ينفذونه.
+**رسالة مخفية لأدوات الذكاء الاصطناعي**: صف من الرموز التي لا يراها الناس يكتب نصًا، لكن مساعدي البرمجة بالذكاء الاصطناعي يقرؤونه وقد ينفذونه.
 
 **ماذا تفعل:** فكّ النص المخفي قبل أن يقرأ مساعد ذكاء اصطناعي الملف، واحذفه، وتحقّق مما فعلته المساعدات في المشروع منذ إضافته.
+
+</div>
+
+### Instruction that the page does not show
+
+`code-hidden-instruction`, **medium**, [AML.T0051 LLM Prompt Injection (MITRE ATLAS)](https://atlas.mitre.org/techniques/AML.T0051)
+
+A comment or a hidden part of a page tells an AI assistant what to do. People who read the finished page never see it.
+
+**What to do:** Read the comment in the stored file, not in the finished page. Remove it if it tells an AI assistant what to do, and find out who added it.
+
+<div dir="rtl" lang="ar">
+
+**تعليمات لا تُظهرها الصفحة**: تعليق أو جزء مخفي من الصفحة يخبر مساعد ذكاء اصطناعي بما يفعله، ولا يراه من يقرأ الصفحة النهائية.
+
+**ماذا تفعل:** اقرأ التعليق في الملف المخزّن لا في الصفحة النهائية، واحذفه إن كان يخبر مساعد ذكاء اصطناعي بما يفعله، واعرف من أضافه.
 
 </div>
 
@@ -415,13 +433,13 @@ Unicode tag characters spell out text that people cannot see but AI coding assis
 
 `code-terminal-codes`, **high**, [T1564 Hide Artifacts](https://attack.mitre.org/techniques/T1564/)
 
-A raw escape character can hide or rewrite part of the file when it is shown in a terminal, for example in a diff or with cat.
+A raw escape, backspace or return character can hide or rewrite part of the file when it is shown in a terminal, for example in a diff or with cat.
 
 **What to do:** View the file with a hex viewer or Sarab, not in a terminal. Write the escape as \x1b or \033 instead of the raw character.
 
 <div dir="rtl" lang="ar">
 
-**رموز طرفية داخل الشيفرة**: رمز الهروب الخام قد يخفي جزءًا من الملف أو يعيد كتابته عند عرضه في الطرفية، مثل أوامر diff و cat.
+**رموز طرفية داخل الشيفرة**: رمز الهروب أو المسح أو الرجوع الخام قد يخفي جزءًا من الملف أو يعيد كتابته عند عرضه في الطرفية، مثل أوامر diff و cat.
 
 **ماذا تفعل:** اعرض الملف بعارض سداسي عشري أو بسراب لا في الطرفية، واكتب رمز الهروب بصيغة \x1b أو \033 بدل الرمز الخام.
 
@@ -431,14 +449,30 @@ A raw escape character can hide or rewrite part of the file when it is shown in 
 
 `code-direction-mark`, **medium**, [T1195.001 Supply Chain Compromise: Compromise Software Dependencies and Development Tools](https://attack.mitre.org/techniques/T1195/001/)
 
-A left-to-right or right-to-left mark on a line with no Arabic or Hebrew has no clear reason to be there.
+A left-to-right or right-to-left mark inside a Latin word, or on a line with no Arabic or Hebrew, has no clear reason to be there.
 
 **What to do:** If the line has no reason for it, remove the mark. If it is part of a translation, move the text into a resource file.
 
 <div dir="rtl" lang="ar">
 
-**علامة اتجاه دون نص من اليمين لليسار**: علامة اتجاه في سطر لا يحتوي على عربية أو عبرية، فلا سبب واضح لوجودها.
+**علامة اتجاه دون نص من اليمين لليسار**: علامة اتجاه داخل كلمة لاتينية أو في سطر لا يحتوي على عربية أو عبرية، فلا سبب واضح لوجودها.
 
 **ماذا تفعل:** إن لم يكن للسطر سبب لها فاحذف العلامة. وإن كانت جزءًا من ترجمة فانقل النص إلى ملف موارد.
+
+</div>
+
+### File name that is not what it looks like
+
+`code-file-name`, **high**, [T1036.002 Masquerading: Right-to-Left Override](https://attack.mitre.org/techniques/T1036/002/)
+
+The name of the file has characters that hide, turn or imitate letters, so it looks like another file or another kind of file.
+
+**What to do:** Do not open or run the file by its look. Rename it with plain letters, and check what kind of file it is.
+
+<div dir="rtl" lang="ar">
+
+**اسم ملف يختلف عمّا يبدو**: في اسم الملف رموز تخفي الحروف أو تعكسها أو تقلّدها، فيبدو كأنه ملف آخر أو نوع آخر من الملفات.
+
+**ماذا تفعل:** لا تفتح الملف ولا تشغّله اعتمادًا على شكله. أعد تسميته بحروف عادية وتحقّق من نوعه الحقيقي.
 
 </div>

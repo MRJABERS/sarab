@@ -19,6 +19,7 @@ from .scan import scan
 LOG_ENDINGS = (".log", ".txt", ".json", ".jsonl", ".ndjson", ".csv", ".evtx", ".out", ".audit")
 # Logs that usually have no ending: /var/log/syslog, access_log and so on.
 LOG_NAMES = ("syslog", "messages", "secure", "maillog", "kern", "dmesg", "cron", "_log")
+GROWN, GROWTH = 256 * 1024 * 1024, 500       # bytes, and times the stored size. Text logs shrink about 10 times
 SKIP_FOLDERS = {".git", "node_modules", ".venv", "venv", "__pycache__"}
 
 
@@ -49,12 +50,59 @@ def expand(names):
     return out
 
 
+class _Gzip(gzip.GzipFile):
+    """Stops at a file that grows far more than a log can: a "gzip bomb" of 1 MB can hold 1 GB of nothing."""
+
+    def __init__(self, name):
+        self.stored = os.path.getsize(name)
+        super().__init__(name, "rb")
+
+    def _checked(self, data):
+        if self.tell() > GROWN and self.tell() > self.stored * GROWTH:
+            raise ReadError(f"This .gz file grows to more than {GROWTH} times its size, which no normal log does. "
+                            "Sarab stopped there. If you trust it, unpack it first.")
+        return data
+
+    def read(self, size=-1):
+        return self._checked(super().read(size))
+
+    def read1(self, size=-1):
+        return self._checked(super().read1(size))
+
+
+class _Pipe(io.BufferedIOBase):
+    """Standard input, read as it arrives. Only the start is kept, so read() can go back to it once."""
+
+    def __init__(self, stream):
+        self.stream, self.pos, self.head = stream, 0, stream.read(65536)
+
+    def readable(self):
+        return True
+
+    def read(self, size=-1):
+        start = self.head[self.pos:] if size is None or size < 0 else self.head[self.pos:self.pos + size]
+        self.pos += len(start)
+        if size is None or size < 0:
+            return start + self.stream.read()
+        return start or self.stream.read(size)
+
+    read1 = read
+
+    def seek(self, offset, whence=0):
+        if offset or whence or self.pos > len(self.head):
+            raise io.UnsupportedOperation("seek")
+        self.pos = 0
+        return 0
+
+
 def open_log(name):
     """(a seekable binary stream, the name to use for the file type). "-" is standard input."""
     if name == "-":
-        return io.BytesIO(sys.stdin.buffer.read()), "stdin"
+        pipe = _Pipe(sys.stdin.buffer)
+        # the .evtx reader jumps around in the file, so it needs all of it
+        return (io.BytesIO(pipe.read()) if pipe.head.startswith(b"ElfFile\x00") else pipe), "stdin"
     if name.lower().endswith(".gz"):
-        return gzip.open(name, "rb"), name[:-3]
+        return _Gzip(name), name[:-3]
     return open(name, "rb"), name
 
 

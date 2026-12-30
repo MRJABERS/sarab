@@ -104,6 +104,14 @@ ADVICE = {
         "in this project since it was added.",
         "فكّ النص المخفي قبل أن يقرأ مساعد ذكاء اصطناعي الملف، واحذفه، "
         "وتحقّق مما فعلته المساعدات في المشروع منذ إضافته."),
+    "code-hidden-instruction": Advice(*PROMPT,
+        "Read the comment in the stored file, not in the finished page. Remove it if it tells an AI assistant what "
+        "to do, and find out who added it.",
+        "اقرأ التعليق في الملف المخزّن لا في الصفحة النهائية، واحذفه إن كان يخبر مساعد ذكاء اصطناعي بما يفعله، "
+        "واعرف من أضافه."),
+    "code-file-name": Advice(*RTLO,
+        "Do not open or run the file by its look. Rename it with plain letters, and check what kind of file it is.",
+        "لا تفتح الملف ولا تشغّله اعتمادًا على شكله. أعد تسميته بحروف عادية وتحقّق من نوعه الحقيقي."),
     "code-terminal-codes": Advice(*HIDE,
         "View the file with a hex viewer or Sarab, not in a terminal. Write the escape as \\x1b or \\033 instead "
         "of the raw character.",

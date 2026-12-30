@@ -14,7 +14,7 @@ LENGTH = {"sha256": 64, "sha1": 40, "md5": 32}
 _PAIR = re.compile(r"\b(SHA256|SHA1|MD5)=([0-9A-Fa-f]+)\b", re.I)
 _NAMED = re.compile(r"^(.*?)[._]?(sha-?256|sha-?1|md5)$", re.I)
 _NOT_FILES = re.compile(r"tls|ssl|cert|x509|thumbprint|signature|ja3|password|key", re.I)
-_TEXT_LINE = re.compile(r"^\s*(\w+): (.*?)\s*$", re.M)
+_TEXT_LINE = re.compile(r"^[ \t]*(\w+): (.*)$", re.M)      # not \s*$ at the end: slow on a long line of spaces
 # Where the owner's name is, for each kind of hash field. The first one present wins.
 _SYSMON = ("ImageLoaded", "TargetFilename", "Image")
 _BESIDE = ("executable", "path", "FolderPath", "_path", "FileName", "name")
@@ -41,7 +41,7 @@ def _nested(fields):
         if len(value) > 100_000 or "ash" not in value:
             continue
         if "\n" in value:
-            yield dict(_TEXT_LINE.findall(value))
+            yield {k: v.strip() for k, v in _TEXT_LINE.findall(value)}
         elif value[:1] == "{":
             try:
                 inside = json.loads(value)

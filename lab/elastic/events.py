@@ -40,11 +40,13 @@ def variant_events():
     return events | {f"harmless:{n}": e for n, e in enumerate(normal())}
 
 
-def load_events(events=None):
+def load_events(events=None, wildcard=()):
+    """Loads the events in a new index. wildcard: the fields that get Elastic's type of that name."""
+    templates = [{"wide": {"path_match": list(wildcard), "mapping": {"type": "wildcard"}}}] if wildcard else []
+    templates.append({"text": {"match_mapping_type": "string", "mapping": {"type": "keyword"}}})
     call("DELETE", f"/{INDEX}")
     status, answer = call("PUT", f"/{INDEX}", {"mappings": {
-        "dynamic_templates": [{"text": {"match_mapping_type": "string", "mapping": {"type": "keyword"}}}],
-        "properties": {"@timestamp": {"type": "date"}}}})
+        "dynamic_templates": templates, "properties": {"@timestamp": {"type": "date"}}}})
     if status != 200:
         sys.exit(f"Could not make the index: {answer}")
     lines = []

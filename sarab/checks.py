@@ -6,13 +6,21 @@ Log text can come from an attacker, so a pattern must never use an open-ended re
 at many places (such as "word.*x"): a long crafted line would freeze the scan. Use limits like {0,200}.
 """
 import re
+import sys
+import unicodedata
 from dataclasses import dataclass
 
+from bidi import get_display
+
 from . import disguise
-from .display import BLANK, DIRECTION, HIDDEN
+from .display import BLANK, DIRECTION, HIDDEN, rare
 
 RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
 DIGITS = "\u0660-\u0669\u06f0-\u06f9"
+# Digits of every script, apart from wide and styled ones, which have their own checks.
+_NUMBERS = "".join(ch for ch in map(chr, range(0x80, sys.maxunicode + 1)) if unicodedata.category(ch) == "Nd"
+                   and not "\uff10" <= ch <= "\uff19" and not "\U0001d7ce" <= ch <= "\U0001d7ff")
+ODD_DIGITS = "".join(f"{ch}-{chr(ord(ch) + 9)}" for ch in _NUMBERS if unicodedata.digit(ch) == 0)
 PROGRAM = (r"\.(?:exe|scr|com|pif|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|msi|msc|cpl|dll|jar|iso|img|"
            r"sh|py|pl|rb|elf|bin|run|apk|desktop)(?![A-Za-z0-9])")
 # Greek and Cyrillic letters that look the same as Latin ones.
@@ -21,6 +29,7 @@ LOOKALIKE = ("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1
              "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d")
 INVISIBLE = frozenset(HIDDEN + BLANK + DIRECTION) | {chr(c) for c in range(0xE0000, 0xE0080)}
 _TURNS = DIRECTION.replace("\u202d", "").replace("\u202e", "")         # those two have their own check
+FINE_LIMIT = 50
 SEVERITIES = ("high", "medium", "low")
 
 
@@ -39,14 +48,19 @@ class Check:
     finder: object = None       # a function used instead of the pattern (see domains.py)
     only_with: frozenset = None     # the pattern needs one of these characters: a quick look keeps it fast
     also: object = None         # a function to try when the pattern finds nothing (see disguise.py)
+    fine: object = None         # a function that says a match is ordinary after all; then the next one is tried
     plain: bool = False         # also run on plain English text (most checks look for special characters)
 
     def find(self, text):
         if self.finder:
             return self.finder(text)
-        if self.only_with and self.only_with.isdisjoint(text):
+        if self.only_with and self.only_with.isdisjoint(rare(text)):
             return None
         m = _compiled(self.pattern, self.flags).search(text)
+        for _ in range(FINE_LIMIT):                     # after that many, a match counts whatever it is
+            if not (m and self.fine and self.fine(text, m)):
+                break
+            m = _compiled(self.pattern, self.flags).search(text, m.end())
         if m and self.unless and _compiled(self.unless, 0).search(text):
             return None
         if m and self.needs and not _compiled(self.needs, re.I).search(text):
@@ -68,12 +82,13 @@ CHECKS = [
           "A hidden character changes the order the name is drawn in, so a program can look like a document.",
           "رمز اتجاه مخفي داخل اسم برنامج",
           "رمز مخفي يغيّر ترتيب عرض الاسم، فقد يظهر البرنامج كأنه مستند.",
-          rf"[{DIRECTION}][^\\/\r\n\"]{{0,200}}{PROGRAM}", flags=re.I),
+          rf"[{DIRECTION}][^\\/\r\n\"]{{0,200}}{PROGRAM}|\.[{DIRECTION}]{{1,5}}{PROGRAM[2:]}", flags=re.I,
+          only_with=frozenset(DIRECTION), fine=lambda text, m: _drawn_the_same(text, m)),
     Check("override", "high", "Text forced to display backwards",
           "U+202E or U+202D forces letters to be drawn in a chosen order. Normal Arabic typing does not need them.",
           "نص مُجبَر على الظهور بالعكس",
           "الرمزان U+202E و U+202D يفرضان ترتيبًا معيّنًا للحروف، والكتابة العربية العادية لا تحتاج إليهما.",
-          "[\u202d\u202e]"),
+          "[\u202d\u202e]", only_with=frozenset("\u202d\u202e")),
     Check("hidden-in-word", "high", "Hidden character inside a word",
           "An invisible character splits a Latin word. It looks normal, but searches and rules for the word miss it.",
           "رمز مخفي داخل كلمة",
@@ -87,17 +102,23 @@ CHECKS = [
           "A long blank gap hides the real file ending, so only the harmless-looking part is visible.",
           "امتداد الملف مدفوع خارج الشاشة",
           "فراغ طويل يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.",
-          rf"(?:[ \u00a0\u2000-\u200a\u3000{BLANK}]{{10}}|[{BLANK}]{{2}}){PROGRAM}", flags=re.I),
+          rf"(?:[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000{BLANK}]{{10}}|[{BLANK}]{{2}}){PROGRAM}", flags=re.I),
     Check("terminal-codes", "high", "Codes that rewrite the terminal",
           "These codes can erase or hide part of the line when the log is viewed in a terminal.",
           "رموز تعيد كتابة شاشة الطرفية",
           "هذه الرموز قد تمسح جزءًا من السطر أو تخفيه عند عرض السجل في الطرفية.",
-          r"\x1b\[[0-9;]{0,40}[A-HJKSTfsu]|\x1b\[(?:[0-9;]{0,40};)?8m|\x1b\]|\x9b|\x08"),
+          r"\x1b\[[0-9;]{0,40}[A-HJKSTfsu]|\x1b\[(?:[0-9;]{0,40};)?8m|\x1b\]|\x9b|\x08"
+          # start over, go back to a saved place, device messages, a second screen, text in its background's colour
+          r"|\x1b[c78PX^_]|\x1b\[\?(?:47|104[79])[hl]|\x1b\[(?:[0-9;]{0,40};)?3([0-7]);4\1m",
+          only_with=frozenset("\x1b\x9b\x08")),
     Check("invisible-tags", "high", "Invisible message",
-          "Unicode tag characters can carry a whole hidden message. AI tools may read it even though people can't.",
+          "A row of unseen characters can carry a whole hidden message. AI tools may read it even when people can't.",
           "رسالة غير مرئية",
-          "رموز الوسوم في يونيكود قد تحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.",
-          "[\U000e0020-\U000e007e]{2}", unless="\U0001f3f4[\U000e0020-\U000e007f]"),
+          "صف من الرموز غير المرئية قد يحمل رسالة مخفية كاملة، وقد تقرؤها أدوات الذكاء الاصطناعي دون أن يراها الناس.",
+          # A flag such as Scotland's is a black flag and up to 6 tags, so those are left out. Then two tricks with
+          # the same goal: a row of variation selectors, one for each letter, and a row of zero-width characters.
+          "(?<![\U0001f3f4\U000e0020-\U000e007e])[\U000e0020-\U000e007e]{2}|\U0001f3f4[\U000e0020-\U000e007e]{7}"
+          "|[\ufe00-\ufe0f\U000e0100-\U000e01ef]{3}|[\u200b-\u200d\u2060-\u2064\ufeff]{8}", only_with=INVISIBLE),
     Check("lookalike-letters", "medium", "Lookalike letters from another alphabet",
           "A Latin word contains a letter from another alphabet, or a fancy version of a letter, that looks the same.",
           "حروف متشابهة من أبجدية أخرى",
@@ -107,20 +128,22 @@ CHECKS = [
           "Some Arabic digits look like letters, for example \u0665 and o.",
           "رقم عربي داخل كلمة لاتينية",
           "بعض الأرقام العربية تشبه الحروف اللاتينية، مثل \u0665 والحرف o.",
-          rf"[A-Za-z][{DIGITS}]+[A-Za-z0-9]|[0-9][{DIGITS}]+[A-Za-z]"),
+          rf"[A-Za-z][{DIGITS}]+[A-Za-z0-9]|[0-9][{DIGITS}]+[A-Za-z]", only_with=frozenset(_NUMBERS)),
     Check("marks-in-word", "medium", "Foreign mark inside a Latin word",
           "Tatweel, a vowel mark or a similar sign splits a Latin word, so searches and rules for the word miss it.",
           "علامة من كتابة أخرى داخل كلمة لاتينية",
           "تطويل أو حركة أو علامة مشابهة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
           "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]", also=disguise.marks),
-    Check("arabic-port", "medium", "Port or address in Arabic digits",
-          "Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.",
-          "منفذ أو عنوان بأرقام عربية",
-          "بعض البرامج تقرأ الأرقام العربية كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.",
+    Check("arabic-port", "medium", "Port or address in Arabic or other digits",
+          "Some programs read these digits as normal numbers, but a search for the normal number misses them.",
+          "منفذ أو عنوان بأرقام عربية أو غيرها",
+          "بعض البرامج تقرأ الأرقام العربية وغيرها كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.",
           # the number may be in quotes, and end at a quote or < when the log is JSON or XML
-          rf"(?:^|[\s\"'>])--?(?:l|r|local|remote)?-?p(?:ort)?[ =:]?\\{{0,2}}[\"']?[{DIGITS}]{{2,5}}"
+          rf"(?<!mkdir)(?<!cp)(?<!rsync)(?:^|[\s\"'>])--?(?:local|remote|[a-z]{{0,5}})?-?p(?:ort)?[ =:]?\\{{0,2}}[\"']?"
+          rf"(?=[0-9]{{0,4}}[{ODD_DIGITS}])[0-9{ODD_DIGITS}]{{2,5}}"
           rf"(?![^\s\"'\\<,;)\]}}&])"
-          rf"|(?<![{DIGITS}.])(?:[{DIGITS}]{{1,3}}\.){{3}}[{DIGITS}]{{1,3}}(?![{DIGITS}.])", flags=re.I),
+          rf"|(?<![0-9{ODD_DIGITS}.])(?=[0-9.]{{0,14}}[{ODD_DIGITS}])(?:[0-9{ODD_DIGITS}]{{1,3}}\.){{3}}"
+          rf"[0-9{ODD_DIGITS}]{{1,3}}(?![0-9{ODD_DIGITS}.])", flags=re.I, only_with=frozenset(_NUMBERS)),
     Check("wide-characters", "medium", "Wide characters in a command or address",
           "Some Windows programs quietly turn wide characters into normal ones. Rules see them as different.",
           "حروف عريضة داخل أمر أو عنوان",
@@ -162,7 +185,7 @@ CHECKS = [
           "سطر يكتب فوق نفسه",
           "رمز الرجوع في منتصف السطر يجعل الطرفية تعرض نهايته فوق بدايته.",
           # not when only a quote, or a \n written as text, follows: scripts and recorded keys look like that
-          r"[^\r\n]\r(?!\\n|[\"']?(?:[\r\n]|$))[^\r\n]"),
+          r"[^\r\n]\r(?!\\n|[\"']?(?:[\r\n]|$))[^\r\n]", only_with=frozenset("\r")),
     Check("swapped-names", "low", "Names may appear swapped",
           "Two Arabic names side by side are drawn right to left, so source and destination can look swapped. "
           "This is often normal: check the real order.",
@@ -172,7 +195,8 @@ CHECKS = [
           "", finder=lambda text: _swapped(text)),
 ]
 _COPY = re.compile(r"\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?(?:\\*\")?\s", re.I)
-_VALUE = re.compile(r"\\*\"[^\"]*\"|[^\s\"<]+")        # "in quotes" or \"in quotes\", or up to a space
+# "in quotes" or \"in quotes\" or 'in quotes', or up to a space
+_VALUE = re.compile(r"\\*\"[^\"]*\"|'[^'\n]*'|[^\s\"<]+")
 _LATIN = re.compile("[A-Za-z]")
 _RTL = re.compile(f"[{RTL}]")
 
@@ -198,9 +222,35 @@ _DATE = re.compile(
     rf"{_M}[0-9]{{1,4}}{_M}[-/.]{_M}[0-9]{{1,2}}{_M}[-/.]{_M}[0-9]{{1,4}}{_M}"
     rf"|{_M}[0-9]{{1,2}}{_M}:{_M}[0-9]{{2}}{_M}(?::{_M}[0-9]{{2}}{_M})?(?:\s{_M}[AP]M{_M})?"
     rf"|{_M}(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]{{0,6}}{_M},? {_M}(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-    rf"[a-z]{{0,6}}{_M} {_M}[0-9]{{1,2}}{_M},? {_M}[0-9]{{2,4}}{_M}")
+    rf"[a-z]{{0,6}}{_M} {_M}[0-9]{{1,2}}{_M},? {_M}[0-9]{{2,4}}{_M}"
+    # a telephone number copied from Windows contacts: only digits and signs, so there is nothing to mislead
+    "|\u202a[0-9+() -]{3,30}\u202c")
 _ANY_DIRECTION = re.compile(f"[{DIRECTION}]")
 _RTL_LETTER = re.compile("[" + RTL.replace("\u0590-\u08ff", "\u0590-\u061b\u061d-\u08ff") + "]")
+
+
+def has_rtl(text):
+    return _RTL_LETTER.search(text) is not None
+
+
+_MARKS = frozenset("\u200e\u200f\u061c")
+_NAME_START = re.compile(r"[^\\/\r\n\"'<>|:*?]*$")
+
+
+def _drawn_the_same(text, m):
+    """A mark at the edge of an Arabic name, as in a printer installer someone typed on an Arabic keyboard. It is
+    ordinary if the name looks exactly the same without it, in left-to-right and in right-to-left text, and has
+    only one file ending. Any mark that moves something is still a trick."""
+    name = _NAME_START.search(text, max(0, m.start() - 200), m.start()).group() + m.group()
+    used = {ch for ch in name if ch in DIRECTION}
+    if not used <= _MARKS or name.count(".") != 1 or "." in name[-1:] or not _RTL_LETTER.search(name):
+        return False
+    stem, ending = name.split(".")
+    if not _RTL_LETTER.search(stem.strip(DIRECTION)[-1:]) or not ending.isascii():
+        return False                                    # Latin letters or digits beside the ending can move it
+    clean = "".join(ch for ch in name if ch not in _MARKS)
+    return all("".join(ch for ch in get_display(name, base_dir=way) if ch not in _MARKS)
+               == get_display(clean, base_dir=way) for way in "LR")
 
 
 def _direction(text):

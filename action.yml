@@ -1,13 +1,18 @@
 name: Sarab code check
-description: Find Trojan Source and other hidden or lookalike characters in source code, as SARIF for code scanning.
+description: Find Trojan Source, hidden messages to AI tools and lookalike names in source code, as SARIF for code scanning.
 author: MRJABERS
 branding:
   icon: eye
   color: orange
 inputs:
   paths:
-    description: Files or folders to check, separated by spaces.
+    description: Files or folders to check, separated by spaces or new lines.
     default: "."
+  base:
+    description: >-
+      Check only what was added since this branch, tag or commit, for example origin/main.
+      Give actions/checkout the setting fetch-depth 0, so git knows it.
+    default: ""
   fail-on:
     description: Fail the job if anything this serious or worse is found (high, medium, low or never).
     default: high
@@ -24,22 +29,39 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v7
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.12"
+        update-environment: false
+      id: python
+    # In its own folder, so the project's own Python packages do not change. Every package has a fixed hash.
     - name: Install Sarab
       shell: bash
-      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+      env:
+        SARAB_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: |
+        "$SARAB_PYTHON" -m venv "$RUNNER_TEMP/sarab-check"
+        bin="$RUNNER_TEMP/sarab-check/bin"
+        if [ ! -d "$bin" ]; then bin="$RUNNER_TEMP/sarab-check/Scripts"; fi
+        "$bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: \
+          -r "$GITHUB_ACTION_PATH/requirements-lock.txt"
+        "$bin/python" -m pip install --quiet --disable-pip-version-check --no-deps --no-build-isolation "$GITHUB_ACTION_PATH"
+    # Exit code 0: nothing as serious as fail-on. 1: something is. 2: the check could not run.
     - name: Check the code
       shell: bash
       env:
         SARAB_PATHS: ${{ inputs.paths }}
+        SARAB_BASE: ${{ inputs.base }}
         SARAB_FAIL_ON: ${{ inputs.fail-on }}
         SARAB_ALLOW: ${{ inputs.allow }}
         SARAB_SARIF: ${{ inputs.sarif }}
       run: |
-        read -ra paths <<< "$SARAB_PATHS"
-        allow=()
-        if [ -n "$SARAB_ALLOW" ]; then allow=(--allow "$SARAB_ALLOW"); fi
-        sarab code "${paths[@]}" "${allow[@]}" --fail-on never
-        sarab code "${paths[@]}" "${allow[@]}" --format sarif --out "$SARAB_SARIF" --fail-on "$SARAB_FAIL_ON"
+        bin="$RUNNER_TEMP/sarab-check/bin"
+        if [ ! -d "$bin" ]; then bin="$RUNNER_TEMP/sarab-check/Scripts"; fi
+        read -r -d '' -a paths <<< "$SARAB_PATHS" || true
+        if [ "${#paths[@]}" -eq 0 ]; then echo "paths is empty"; exit 2; fi
+        options=()
+        if [ -n "$SARAB_BASE" ]; then options+=("--since=$SARAB_BASE"); fi
+        if [ -n "$SARAB_ALLOW" ]; then options+=("--allow=$SARAB_ALLOW"); fi
+        "$bin/sarab" code "${options[@]}" --fail-on never -- "${paths[@]}"
+        "$bin/sarab" code "${options[@]}" --format sarif "--out=$SARAB_SARIF" "--fail-on=$SARAB_FAIL_ON" -- "${paths[@]}"

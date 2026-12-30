@@ -2,7 +2,7 @@
  "target": "splunk",
  "title": "Splunk SPL",
  "fields": "Windows rules use Sysmon field names; web rules use CIM (http_user_agent, url).",
- "built": "2026-12-29",
+ "built": "2026-12-30",
  "converter": "pysigma-backend-splunk 3.3.0, pySigma 2.5.0",
  "rules": [
   {
@@ -10,98 +10,112 @@
    "title": "Arabic Digit Inside A Latin Word",
    "id": "7c1e9a64-52b4-4d0c-b5b1-2f6a4e8d3c33",
    "level": "medium",
-   "query": "*\n| regex CommandLine=\"[A-Za-z][٠-٩۰-۹]+[A-Za-z0-9]|[0-9][٠-٩۰-۹]+[A-Za-z]\""
+   "rule_sha256": "c445e812dd677fa3e9363ad483e2a96d3bd8d2f0161f4655d6f314a4b6dc175c",
+   "query": "CommandLine=*\n| regex CommandLine=\"[A-Za-z][\u0660-\u0669\u06f0-\u06f9]+[A-Za-z0-9]|[0-9][\u0660-\u0669\u06f0-\u06f9]+[A-Za-z]\""
   },
   {
    "file": "arabic_digits_as_port.yml",
    "title": "Port Number Written In Arabic Digits",
    "id": "e2d4b8f7-90a3-4b61-8c47-6a9f0d5e7b44",
    "level": "medium",
-   "query": "*\n| regex CommandLine=\"(?i)\\\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\\\"']?[٠-٩۰-۹]{2,5}([\\\"'\\\\s]|$)\""
+   "rule_sha256": "257eee2ed576be6025728f4de7b736ba12989e7661f555e4e3db1f82dee7a65e",
+   "query": "CommandLine=*\n| regex CommandLine=\"(?i)\\\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\\\"']?[\u0660-\u0669\u06f0-\u06f9]{2,5}([\\\"'\\\\s]|$)\""
   },
   {
    "file": "arabic_mark_inside_latin_word.yml",
    "title": "Arabic Mark Inside A Latin Word",
    "id": "5e922379-dc4b-4e27-af81-2abf458f1ca9",
    "level": "high",
-   "query": "*\n| regex CommandLine=\"[A-Za-z0-9][ـً-ٰٟ]+[A-Za-z0-9]\""
+   "rule_sha256": "12b1a330b31349475c41585bba20b2b92566e0ba75ba5b12cc49a21b36af085e",
+   "query": "CommandLine=*\n| regex CommandLine=\"[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]\""
   },
   {
    "file": "blank_padding_before_file_ending.yml",
    "title": "Blank Characters Before Program File Ending",
    "id": "be66daa7-32f6-479b-a626-9ff1bd1ba6de",
    "level": "high",
-   "query": "*\n| regex Image=\"[ㅤ⠀ﾠᅟᅠ]{2,}\\\\.[A-Za-z0-9]+$\""
+   "rule_sha256": "1799d5cc4a0a8fd1a4f413222a79ade6bda0b9e72625f2d524df2c5f77f62399",
+   "query": "Image=*\n| regex Image=\"[\u3164\u2800\uffa0\u115f\u1160]{2,}\\\\.[A-Za-z0-9]+$\""
   },
   {
    "file": "coded_direction_control_in_web_address.yml",
    "title": "Coded Reversing Character In Web Address",
    "id": "a31121ca-b3a1-4b0a-94a9-5335224e282b",
    "level": "high",
-   "query": "*\n| regex url=\"(?i)%e2%80%a[de]\""
+   "rule_sha256": "f15a27bd9d5ed429cc2b08f0177717536452ffc06526dc6c6c7e7350fc560efc",
+   "query": "url=*\n| regex url=\"(?i)%e2%80%a[de]\""
   },
   {
    "file": "direction_control_in_linux_script.yml",
    "title": "Text Direction Character In Script Name",
    "id": "21f0939b-f267-49c8-8490-21c3f8ff809f",
    "level": "high",
-   "query": "*\n| regex CommandLine=\"[؜‎‏‪-‮⁦-⁩][^/\\\\s]*\\\\.(sh|py|pl|elf|run|bin)(\\\\s|$)\""
+   "rule_sha256": "f76ec91edf186c296c6bbe63d0d74c450a0d11f1bde2c682ceba930e8d051697",
+   "query": "CommandLine=*\n| regex CommandLine=\"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069][^/\\\\s]*\\\\.(sh|py|pl|elf|run|bin)(\\\\s|$)\""
   },
   {
    "file": "direction_control_in_program_name.yml",
    "title": "Text Direction Character In Program Name",
    "id": "5b8d6d0e-6c0f-4f6e-9a57-0c1f7d6b2a11",
    "level": "high",
-   "query": "*\n| regex Image=\"[؜‎‏‪-‮⁦-⁩][^\\\\\\\\]*$\""
+   "rule_sha256": "5fd4b1d9337db27854882d73cb048ac6e1c667799928a32cad9f745dc297ae64",
+   "query": "Image=*\n| regex Image=\"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069][^\\\\\\\\]*$\""
   },
   {
    "file": "hidden_character_in_user_agent.yml",
    "title": "Hidden Character In User Agent",
    "id": "6cc6abd1-d1a9-4dc7-bf79-162ba8e64630",
    "level": "high",
-   "query": "*\n| regex http_user_agent=\"[­​-‍⁠﻿؜‎‏‪-‮⁦-⁩]|\\\\\\\\x([eE]2\\\\\\\\x80\\\\\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\\\\\x81\\\\\\\\x[aA][06-9]|[cC]2\\\\\\\\x[aA][dD]|[dD]8\\\\\\\\x9[cC]|[eE][fF]\\\\\\\\x[bB][bB]\\\\\\\\x[bB][fF])\""
+   "rule_sha256": "da7ff4501ec255e81fe69593eb7429701c23dd0e954b103f1216f1443f9f45b2",
+   "query": "http_user_agent=*\n| regex http_user_agent=\"[\u00ad\u200b-\u200d\u2060\ufeff\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]|\\\\\\\\x([eE]2\\\\\\\\x80\\\\\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\\\\\x81\\\\\\\\x[aA][06-9]|[cC]2\\\\\\\\x[aA][dD]|[dD]8\\\\\\\\x9[cC]|[eE][fF]\\\\\\\\x[bB][bB]\\\\\\\\x[bB][fF])\""
   },
   {
    "file": "hidden_character_inside_latin_word.yml",
    "title": "Hidden Character Inside A Latin Word",
    "id": "0b7a3f52-3b0c-4f0a-8a3e-5d0b8f1c9e22",
    "level": "high",
-   "query": "*\n| regex CommandLine=\"[A-Za-z0-9][­​-‍⁠﻿]+[A-Za-z0-9./\\\\\\\\_:@=+-]|(^|[ ./\\\\\\\\_:@=+(\\\"-])[­​-‍⁠﻿]+[A-Za-z0-9]\""
+   "rule_sha256": "d6952c64fdeeb731c3fe95cc38c37aa629457af00ff7189e5f3508c61df362fc",
+   "query": "CommandLine=*\n| regex CommandLine=\"[A-Za-z0-9][\u00ad\u200b-\u200d\u2060\ufeff]+[A-Za-z0-9./\\\\\\\\_:@=+-]|(^|[ ./\\\\\\\\_:@=+(\\\"-])[\u00ad\u200b-\u200d\u2060\ufeff]+[A-Za-z0-9]\""
   },
   {
    "file": "long_dash_in_powershell.yml",
    "title": "Long Dash In PowerShell Command",
    "id": "c3c5cf56-b983-4581-97e4-7c33f95def0b",
    "level": "medium",
-   "query": "*\n| regex CommandLine=\"(?i)(powershell|pwsh).*\\\\s[–-―][A-Za-z]\""
+   "rule_sha256": "96186d7a6005ca96d5d7c38d3cf0e4c5cf619b35de3b6bd9f965f09e35100540",
+   "query": "CommandLine=*\n| regex CommandLine=\"(?i)(powershell|pwsh).*\\\\s[\u2013-\u2015][A-Za-z]\""
   },
   {
    "file": "lookalike_letter_inside_latin_word.yml",
    "title": "Lookalike Letter Inside A Latin Word",
    "id": "27402f17-516d-4cfa-a538-dee6fd758fa6",
    "level": "medium",
-   "query": "*\n| regex CommandLine=\"[A-Za-z][ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ]|[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ][A-Za-z]\""
+   "rule_sha256": "14e5197c29b6f128f842abab254b6c6d6386ed7b484b06dc9f0ea10af7bdb2eb",
+   "query": "CommandLine=*\n| regex CommandLine=\"[A-Za-z][\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d]|[\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7\u03bf\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d][A-Za-z]\""
   },
   {
    "file": "swapped_names_in_destructive_copy.yml",
    "title": "Swapped Names In A Copy That Deletes",
    "id": "beebf8e3-303e-400f-8ab4-56fa71e04ff8",
    "level": "low",
-   "query": "*\n| regex CommandLine=\"[rR][oO][bB][oO][cC][oO][pP][yY](\\\\.[eE][xX][eE])?\\\"?\\\\s+(\\\"[^\\\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\\\"A-Za-z]*\\\"|[^\\\\s\\\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\\\\s\\\"A-Za-z]*)\\\\s+\\\"?[^\\\\s\\\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ].*\\\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\\\s|$)\""
+   "rule_sha256": "96cd6d7d5aae2ed3028736892d9c430b0c503866090b160cf99fa4bb8ebf3ce4",
+   "query": "CommandLine=*\n| regex CommandLine=\"[rR][oO][bB][oO][cC][oO][pP][yY](\\\\.[eE][xX][eE])?\\\"?\\\\s+(\\\"[^\\\"A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc][^\\\"A-Za-z]*\\\"|[^\\\\s\\\"A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc][^\\\\s\\\"A-Za-z]*)\\\\s+\\\"?[^\\\\s\\\"A-Za-z\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc].*\\\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\\\s|$)\""
   },
   {
    "file": "terminal_codes_in_command.yml",
    "title": "Terminal Erase Codes In Command",
    "id": "733eae01-1165-4060-8ca3-e393122be698",
    "level": "high",
-   "query": "*\n| regex CommandLine=\"\u001b\\\\[[0-9;]*[A-HJKSTfsu]|\u001b\\\\[([0-9;]*;)?8m\""
+   "rule_sha256": "bc6737841c49709a9524ffd5dc749129d4457ef861b468e7012c75b1bdac20c6",
+   "query": "CommandLine=*\n| regex CommandLine=\"\u001b\\\\[[0-9;]*[A-HJKSTfsu]|\u001b\\\\[([0-9;]*;)?8m\""
   },
   {
    "file": "wide_characters_in_web_address.yml",
    "title": "Wide Characters In Web Address",
    "id": "f4d2c616-4c11-4748-8650-bcd9d981b16d",
    "level": "medium",
-   "query": "*\n| regex CommandLine=\"[hH][tT][tT][pP][sS]?://[^/\\\\s]*[！-～]\""
+   "rule_sha256": "31b023e71444bbe78b34149398163b03cf6545fe31f481059bd5d83bbaa11df6",
+   "query": "CommandLine=*\n| regex CommandLine=\"[hH][tT][tT][pP][sS]?://[^/\\\\s]*[\uff01-\uff5e]\""
   }
  ]
 }

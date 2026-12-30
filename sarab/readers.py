@@ -8,10 +8,13 @@ cannot be read as JSON or CSV is read as plain text, and damaged .evtx records a
 import csv
 import io
 import json
-from itertools import chain
 
 MAX_WHOLE_JSON = 100 * 1024 * 1024
 MAX_DEPTH = 40
+MAX_LINE = 16 * 1024 * 1024     # characters. A longer line is checked in pieces, so memory use has a limit
+PIECE, OVERLAP = 1024 * 1024, 1000      # pieces share some text, so a trick at the cut is still seen
+MAX_FIELDS = 1_000_000          # in one record. More are checked as one text instead
+MAX_COLUMNS = 10_000            # in one CSV row
 # The first bytes of common files that are not logs: zip, gzip, 7z, programs, images, PDF, SQLite, journald.
 NOT_LOGS = (b"PK\x03\x04", b"\x1f\x8b", b"7z\xbc\xaf", b"\x7fELF", b"MZ\x90", b"\x89PNG", b"\xff\xd8\xff", b"%PDF",
             b"SQLite format 3", b"LPKSHHRH")
@@ -50,12 +53,15 @@ def flatten(value, name="", depth=0):
 
 def fields(pairs):
     """{name: text}, keeping every value: a repeated name gets a number."""
-    out = {}
+    out, last = {}, {}                                  # last: the last number each repeated name got
     for name, value in pairs:
-        key, n = name, 2
+        key = name
         while key in out:
-            key, n = f"{name} ({n})", n + 1
+            last[name] = last.get(name, 1) + 1
+            key = f"{name} ({last[name]})"
         out[key] = value
+        if len(out) > MAX_FIELDS:
+            raise ValueError("too many fields")
     return out
 
 
@@ -122,11 +128,38 @@ def _is_json(line):
         return False
 
 
-def _lines(lines):
+def _long(first, text):
+    """The rest of a very long line, in pieces that overlap."""
+    line, tail = first, ""
+    while line:
+        for start in range(0, len(line), PIECE):
+            yield tail + line[start:start + PIECE]
+            tail = line[start + PIECE - OVERLAP:start + PIECE] if start + PIECE < len(line) else line[-OVERLAP:]
+        if line.endswith("\n"):
+            return
+        line = text.readline(MAX_LINE)
+
+
+def _bounded(text):
+    """(number, line or piece, is it a whole line?)"""
+    number = 0
+    while line := text.readline(MAX_LINE):
+        number += 1
+        if len(line) < MAX_LINE or line.endswith("\n"):
+            yield number, line, True
+        else:
+            for piece in _long(line, text):
+                yield number, piece, False
+
+
+def _lines(text):
     """JSON lines or plain text. A line that is not JSON after all is checked as text."""
-    for i, line in enumerate(lines, 1):
+    for i, line, whole in _bounded(text):
         line = line.rstrip("\r\n")
         if not line:
+            continue
+        if not whole:
+            yield f"line {i}", {"line": line}
             continue
         if line[0] in "{[":
             try:
@@ -152,16 +185,29 @@ def _whole_json(text):
             for i, value in enumerate(values, 1):
                 yield f"event {i}", value
             return
-    yield from _lines(chain(io.StringIO(body + text.readline(), newline="\n"), text))
+    yield from _lines(_Joined(body, text))
+
+
+class _Joined:
+    """Text that was already read, followed by the rest of the file."""
+
+    def __init__(self, start, rest):
+        self.start, self.rest = io.StringIO(start, newline="\n"), rest
+
+    def readline(self, size):
+        line = self.start.readline(size)
+        if line.endswith("\n") or len(line) == size:
+            return line
+        return line + self.rest.readline(size - len(line))
 
 
 def _csv(text):
     csv.field_size_limit(10 * 1024 * 1024)
-    last = [""]
+    pending = []                                        # the lines read since the last good row
 
     def remember():
-        for line in text:
-            last[0] = line
+        for _, line, _ in _bounded(text):
+            pending.append(line)
             yield line
     rows, names, i = csv.reader(remember()), None, 0
     while True:
@@ -170,8 +216,15 @@ def _csv(text):
             row = next(rows)
         except StopIteration:
             return
-        except csv.Error:                               # not a proper row: check the line as text
-            yield f"row {i}", {"line": last[0].rstrip("\r\n")}
+        except csv.Error:                               # not a proper row: check its lines as text. An open quote
+            for line in pending:                        # can swallow many lines, so all of them are checked
+                yield f"row {i}", {"line": line.rstrip("\r\n")}
+            pending.clear()
+            continue
+        lines, pending[:] = pending[:], []
+        if len(row) > MAX_COLUMNS:
+            for line in lines:
+                yield f"row {i}", {"line": line.rstrip("\r\n")}
             continue
         if not row:
             i -= 1
@@ -182,6 +235,26 @@ def _csv(text):
                                      for n, v in enumerate(row))
 
 
+def read_line(line, encoding=None):
+    """The records in one line (bytes) of a growing log. Nothing here can be refused as "not a log": a line
+    that starts like a PDF would otherwise be a way to hide."""
+    try:
+        text = line.decode(encoding or _encoding(line), "replace")
+    except LookupError as e:
+        raise ReadError(f"Unknown text encoding: {encoding}") from e
+    yield from _lines(io.StringIO(text, newline="\n"))
+
+
+def _is_binary(head, encoding):
+    """Not a log? The first bytes of a PDF or a program are not enough: anyone can write them into a log."""
+    if encoding.lower().replace("_", "-").startswith(("utf-16", "utf-32")):
+        return False
+    # A few zero bytes are normal in web logs (anyone can send them), so they must not stop the scan.
+    control = len(head) - len(head.translate(None, _CONTROL))
+    return control > len(head) * 0.3 or head.startswith(NOT_LOGS) and (
+        control > len(head) * 0.02 or head.decode("utf-8", "replace").count("\ufffd") > len(head) * 0.02)
+
+
 def read(stream, name, encoding=None):
     """stream: an open binary file that can seek. name: used only for its ending."""
     head = stream.read(65536)
@@ -190,10 +263,7 @@ def read(stream, name, encoding=None):
         yield from _evtx(stream)
         return
     encoding = encoding or _encoding(head)
-    # A few zero bytes are normal in web logs (anyone can send them), so they must not stop the scan.
-    control = len(head) - len(head.translate(None, _CONTROL))
-    if not encoding.lower().replace("_", "-").startswith(("utf-16", "utf-32")) \
-            and (head.startswith(NOT_LOGS) or control > len(head) * 0.3):
+    if _is_binary(head, encoding):
         raise ReadError("This looks like a binary file, not a log.")
     try:
         text = io.TextIOWrapper(stream, encoding=encoding, errors="replace", newline="\n")

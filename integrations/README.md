@@ -15,7 +15,7 @@ There are two ways, and they work together:
 | Splunk, QRadar, Defender | `sarab rules --to splunk` | CEF over syslog |
 
 ```
-sarab watch /var/log/nginx/access.log --syslog YOUR-COLLECTOR:514
+sarab watch /var/log/nginx/access.log --syslog YOUR-COLLECTOR:514 --allow-private
 ```
 
 This sends CEF over UDP, which is not encrypted, so use it inside your own network.

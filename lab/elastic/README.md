@@ -22,7 +22,7 @@ Run these from this folder (`lab/elastic`):
 python lab.py setup            first time only: downloads Elasticsearch and Kibana 9.6.0 (about 5 GB)
 python lab.py start            Elasticsearch only, about 1 minute
 python lab.py start --kibana   with Kibana too, about 2 to 3 minutes
-python lab.py password         the password for the user elastic
+python lab.py password         where to find the password for the user elastic
 ```
 
 Kibana is at http://127.0.0.1:5601. Log in as `elastic`.
@@ -100,6 +100,11 @@ After the fix all of them converted. With the two rules added since, Sarab's 14 
 tricked attacks, with 1 false alarm on the 51 normal events (the same Arabic program name ending in a
 right-to-left mark that Sarab's scanner and the Wazuh lab report). They also caught **4,535 of 4,535** variants,
 with no false alarms on the 1,746 harmless events.
+
+On 30 December 2026 both ready-made packs of `sarab rules` were run as they are, with `python packs.py`: `elastic-eql` as
+EQL searches, and `elastic-lucene` as a `query_string` search, which is what Kibana's search box sends when it is set to
+Lucene. Both caught 15 of 15 tricks and 4,535 of 4,535 variants, with the same one false alarm. It was done twice: with
+Elastic's own field types (`wildcard` for the command line and the web address), and with `keyword` for all.
 
 **The web log.** Unlike Wazuh, Elastic's Apache pipeline (Apache integration 3.0.3) read every
 line and kept the attack in `url.original`, whatever the browser name contained. But it stores

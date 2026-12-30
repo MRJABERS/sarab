@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from . import virustotal
+from .csp import hashes
 from .readers import ReadError, read
 from .view import example, result
 
@@ -18,9 +19,13 @@ MAX_UPLOAD = 10 * 1024 ** 3     # checked piece by piece, so this is about time,
 MAX_EVTX = 1024 ** 3            # the .evtx reader jumps around in the file, so it is kept in memory
 TOO_BIG = "The file is too big for this page. Use the command line for big files: sarab scan FILE"
 PAGE = Path(__file__).with_name("page.html")
-HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                                      "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-           "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+_HTML = PAGE.read_text(encoding="utf-8")
+HEADERS = {"Content-Security-Policy": f"default-src 'none'; style-src {hashes(_HTML, 'style')}; "
+                                      f"script-src {hashes(_HTML, 'script')}; connect-src 'self'; base-uri 'none'; "
+                                      "form-action 'none'; frame-ancestors 'none'; "
+                                      "require-trusted-types-for 'script'; trusted-types 'none'",
+           "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+           "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin"}
 
 
 class Upload(io.BufferedIOBase):
@@ -76,11 +81,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _refuse(self, status, error, unread=True):
+        """An error for a request that was not read. A short one is read first: Windows may drop the answer when a
+        connection is closed with something still waiting in it."""
+        size = self.headers.get("Content-Length", "")
+        try:
+            if unread and size.isdecimal() and len(size) < 7:
+                self.rfile.read(int(size))
+            self._send(status, {"error": error})
+        except OSError:
+            pass                                        # the browser went away
+
     def _allowed(self):
         """Only this page may talk to Sarab. Stops other websites open in the same browser."""
         port = self.server.server_port
         if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
-            self._send(403, {"error": "Wrong address."})
+            self._refuse(403, "Wrong address.")
             return False
         return True
 
@@ -88,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         if self.path == "/":
-            self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            self._send(200, _HTML.encode(), "text/html; charset=utf-8")
         elif self.path == "/api/example":
             self._send(200, result(example()))
         elif self.path == "/api/virustotal":            # only whether there is a key, never the key
@@ -101,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         if self.path not in ("/api/scan", "/api/virustotal") or self.headers.get("X-Sarab") != "1":
-            self._send(403, {"error": "Not allowed."})
+            self._refuse(403, "Not allowed.")
             return
         try:
             size = int(self.headers.get("Content-Length", ""))
@@ -138,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
             asked = json.loads(self.rfile.read(size)) if size <= 4096 else None
             value, key = str(asked["hash"]), str(asked.get("key") or self.server.virustotal_key)
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
-            self._send(400, {"error": "Not a question Sarab understands."})
+            self._refuse(400, "Not a question Sarab understands.", unread=size > 4096)
             return
         try:
             answer = virustotal.lookup(value, key)

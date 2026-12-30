@@ -32,7 +32,7 @@ header div{margin-inline-start:auto;display:flex;gap:8px}
 #line{display:block;width:100%;font-family:var(--mono);resize:vertical;background:var(--card);padding:10px 14px;margin:0 0 12px}
 .row{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center}
 
-#status{margin-top:26px;font-size:17px}#status:empty{display:none}.has #status{font-size:27px;font-weight:650;line-height:1.3;margin-top:30px}.has #status.error{font-size:18px}
+#status{margin-top:26px;font-size:17px}#status:empty{display:none}#status:focus{outline:none}.has #status{font-size:27px;font-weight:650;line-height:1.3;margin-top:30px}.has #status.error{font-size:18px}
 #busy{height:3px;border-radius:2px;background:var(--line);margin-top:12px;overflow:hidden}#busy::after{content:"";display:block;width:30%;height:100%;background:var(--accent);animation:go 1.3s ease-in-out infinite alternate}
 @keyframes go{to{transform:translateX(233%)}}[dir=rtl] #busy::after{animation-name:og}@keyframes og{to{transform:translateX(-233%)}}
 @media(prefers-reduced-motion:reduce){#busy::after{animation:none;width:100%}}
@@ -62,6 +62,7 @@ dl{display:grid;align-content:start;grid-template-columns:max-content minmax(0,1
 .score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center}.score strong{font-size:34px;line-height:1;font-weight:650;font-variant-numeric:tabular-nums;grid-row:span 2}.score strong small{font-size:17px;font-weight:400;color:var(--soft)}
 strong.high{color:var(--high)}strong.good{color:var(--good)}
 .more{margin-top:12px;font-size:15px}.more summary{display:inline-block;padding:2px 0;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.more summary::after{content:none}
+.steps p{margin-top:12px}.cells{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}.cells span{display:grid;justify-items:center;min-width:36px;border:1px solid transparent;border-radius:5px;padding:2px 3px}.cells b{font:16px/1.4 var(--mono);min-height:1.4em}.cells small{color:var(--soft);font-size:11px}.cells .odd{border-color:var(--accent)}.cells .moved{border-bottom:2px solid var(--accent);border-radius:0}
 .more ul{margin:8px 0 0;padding:0;list-style:none;columns:2 300px;column-gap:34px}.more li{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:3px 0;break-inside:avoid}.more li bdi:last-child{color:var(--soft);text-align:end;overflow-wrap:anywhere}
 footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;font-size:15px}
 dialog{width:min(480px,calc(100vw - 28px));color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px}dialog::backdrop{background:#0009}
@@ -92,7 +93,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:5px}legend{padding:0 0 5px
 <textarea id="line" rows="2" dir="ltr" spellcheck="false" data-label="paste"></textarea>
 <div class="row"><button id="check" type="button" class="main" data-t="check"></button><button id="example" type="button" data-t="example"></button><span class="soft" data-t="private"></span></div>
 </section>
-<div id="status" role="status" aria-live="polite"></div>
+<div id="status" role="status" aria-live="polite" tabindex="-1"></div>
 <div id="busy" hidden></div>
 <section id="results" hidden>
 <p id="source" class="soft"></p>
@@ -131,7 +132,7 @@ const T = {
   search:"Search the findings",
   working:"Checking the file…", slow:"Checking the file… Big files can take several minutes.", none:"Nothing suspicious found. Records checked: {r}.", nonenote:"This does not prove the log is safe: Sarab only looks for misleading text.",
   some:"Findings: {n}. Records checked: {r}.", cut:"Showing the first {s}.", nomatch:"No finding matches.", failed:"Sarab stopped responding. Check that it is still running.", pasted:"Pasted text", sample:"Example log, made up",
-  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", foundin:"Found in", chars:"Special characters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form",
+  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", foundin:"Found in", chars:"Special characters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", score:"How sure", steps:"Show every character and step", stored:"As stored", drawn:"As drawn on a screen", marks:"With a border: hidden or special. Underlined: drawn in another place than it is stored.",
   finding:"The finding", event:"What happened", time:"When", computer:"Computer", user:"User", parent:"Started by", program:"Program", command:"Command", address:"Address",
   nohash:"This log line has no file hash, so there is nothing to check on VirusTotal. Sysmon can log hashes when a program starts. The Windows Security log does not.",
   hash:"The file", noowner:"The log does not say which file this hash belongs to.", notowner:"This is the hash of {f}, not of the disguised name.", copy:"Copy the hash", copied:"Copied",
@@ -149,7 +150,7 @@ const T = {
   search:"ابحث في النتائج",
   working:"جارٍ فحص الملف…", slow:"جارٍ فحص الملف… قد تستغرق الملفات الكبيرة عدة دقائق.", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}.", nonenote:"هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
   some:"النتائج: {n}. السجلات المفحوصة: {r}.", cut:"المعروض أول {s}.", nomatch:"لا توجد نتيجة مطابقة.", failed:"توقف سراب عن الاستجابة. تأكد من أنه ما زال يعمل.", pasted:"نص ملصق", sample:"سجل تجريبي مصطنع",
-  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", foundin:"وُجد في", chars:"الرموز الخاصة", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة",
+  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", foundin:"وُجد في", chars:"الرموز الخاصة", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", score:"درجة التأكد", steps:"اعرض كل رمز وكل خطوة", stored:"كما هو مخزّن", drawn:"كما يظهر على الشاشة", marks:"داخل إطار: رمز مخفي أو خاص. تحته خط: ظهر في غير مكانه المخزّن.",
   finding:"النتيجة", event:"ماذا حدث", time:"الوقت", computer:"الجهاز", user:"المستخدم", parent:"شغّله", program:"البرنامج", command:"الأمر", address:"العنوان",
   nohash:"لا يحتوي هذا السطر من السجل على بصمة ملف، فلا يوجد ما يُفحص في VirusTotal. يستطيع Sysmon تسجيل البصمات عند تشغيل البرامج، أما سجل أمان ويندوز فلا يسجّلها.",
   hash:"الملف", noowner:"لا يذكر السجل لأي ملف تعود هذه البصمة.", notowner:"هذه بصمة الملف {f}، وليست بصمة الاسم المموَّه.", copy:"انسخ البصمة", copied:"تم النسخ",
@@ -198,7 +199,7 @@ function draw() {
   for (const s of ["all", ...LEVELS]) {
     const n = count(s);
     if (!n) continue;
-    const b = button(`${t(s)} ${n}`, () => { show = s; draw(); }); b.setAttribute("aria-pressed", show === s); $("filters").append(b);
+    const b = button(`${t(s)} ${n}`, () => { show = s; draw(); $("filters").querySelector("[aria-pressed=true]").focus(); }); b.setAttribute("aria-pressed", show === s); $("filters").append(b);
     if (s === "all") continue;
     b.prepend(el("i", null, s)); const part = el("i", null, s); part.style.flex = n; $("levels").append(part);
   }
@@ -241,14 +242,36 @@ function body(f, c) {
   const ar = lang === "ar", b = el("div", null, "body"), compare = el("div", null, "compare"), two = el("div", null, "two"), left = el("div"), right = el("div");
   const terminal = f.check === "terminal-codes" || f.check === "overwritten-line";
   compare.append(el("span", t("see")), el("code", terminal ? f.screen : f.text), el("span", t("real")), stored(f));
-  left.append(el("h3", t("finding")), facts([[t("todo"), ar ? c.todo_ar : c.todo], [t("chars"), f.characters.join(", ")],
+  const why = f.signals.map(s => ar ? s.text_ar : s.text).join(ar ? "، " : ", ");
+  left.append(el("h3", t("finding")), facts([[t("todo"), ar ? c.todo_ar : c.todo], [t("score"), sure(f.score, why)], [t("chars"), f.characters.join(", ")],
     [t("foundin"), f.where + " · " + f.fields.join(", ") + (f.decoded ? ` (${t("coded")})` : "")], [t("attack"), away(c.technique, c.url)]]));
   const event = ["time", "computer", "user", "parent", "program", "command", "address"].filter(k => f.event[k]);
   two.append(left);
   if (event.length) { right.append(el("h3", t("event")), facts(event.map(k => [t(k), inOrder(f.event[k])]))); two.append(right); }
-  b.append(compare, el("p", ar ? c.why_ar : c.why), two, ...f.files.map(file));
+  b.append(compare, el("p", ar ? c.why_ar : c.why), two, everyCharacter(f), ...f.files.map(file));
   if (!f.files.length && (f.event.program || f.event.command)) { const none = el("div", null, "file nohash"); none.append(el("h3", t("hash")), el("p", t("nohash"), "soft")); b.append(none); }
   return b;
+}
+
+function sure(score, why) { const all = el("span"), n = el("bdi", score + " / 100"); n.dir = "ltr"; all.append(n); if (why) all.append(" · ", el("bdi", why)); return all; }
+// From the stored codes to the text, and then the text itself, one character at a time.
+function everyCharacter(f) {
+  const more = el("details", null, "more steps"), most = 200;
+  const row = (name, characters, marked, cls) => {
+    const cells = el("div", null, "cells"); cells.dir = "ltr";
+    characters.slice(0, most).forEach((ch, i) => { const c = el("span", null, marked(i) ? cls : ""); c.append(el("b", /[\p{C}\p{Z}\p{DI}\u2800]/u.test(ch) ? "" : ch), el("small", ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"))); cells.append(c); });
+    more.append(el("p", name, "soft"), cells);
+  };
+  more.append(el("summary", t("steps")));
+  more.addEventListener("toggle", () => {               // made when it is opened: there can be hundreds of findings
+    if (!more.open || more.children.length > 1) return;
+    for (const s of f.layers.slice(0, -1)) more.append(el("p", lang === "ar" ? s.step_ar : s.step, "soft"), el("code", s.text));
+    const characters = [], odd = new Set(), moved = new Set(f.moved);
+    for (const [text, special] of f.pieces) if (special) { odd.add(characters.length); characters.push(String.fromCodePoint(parseInt(text.slice(2), 16))); } else characters.push(...text);
+    row(t("stored"), characters, i => odd.has(i), "odd"); row(t("drawn"), [...f.screen], i => moved.has(i), "moved");
+    more.append(el("p", t("marks"), "soft"));
+  });
+  return more;
 }
 
 // File hashes. Nothing is sent until the person presses the button, and then only the hash.
@@ -319,7 +342,7 @@ async function load(answer, name, key = "working") {
   data = null; show = "all"; source = name; open = new Set([0]); $("search").value = ""; message = {key}; draw();
   try { const [ok, body] = await answer; if (ok) { data = body; cards = group(data.findings); message = null; } else message = {error: body.error}; }
   catch { message = {key: "failed", error: true}; }
-  draw(); scrollTo(0, 0);
+  draw(); $("status").focus(); scrollTo(0, 0);
 }
 function send(file, name, title = name) {
   if (!file) return;
@@ -364,6 +387,7 @@ function report() {
     const a = el("article"), line = el("div", null, "title"), all = body(c, data.checks[c.check]);
     line.append(el("span", t(c.severity), "sev " + c.severity), el("h2", `${i + 1}. ${title(c)}`), el("bdi", c.where));
     if (!vt) all.querySelectorAll("[data-answer]").forEach(e => e.remove());
+    all.querySelectorAll(".steps").forEach(e => e.remove());
     all.querySelectorAll(".more").forEach(e => { if ($("rengines").checked) e.open = true; else e.remove(); });
     a.append(line, all); out.append(a);
   });

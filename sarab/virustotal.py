@@ -5,6 +5,7 @@ Nothing here runs unless the person asks for it, with their own key from virusto
 A free key allows 4 questions a minute and 500 a day, and VirusTotal does not allow it in commercial products
 or in business workflows. See https://docs.virustotal.com/reference/public-vs-premium-api
 """
+import http.client
 import json
 import os
 import re
@@ -122,7 +123,8 @@ def lookup(value, key):
             raise LimitReached("Your VirusTotal key has reached its limit. A free key allows 4 questions a "
                                "minute and 500 a day.") from None
         raise VirusTotalError(f"VirusTotal answered with error {e.code}. Try again later.") from None
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError,
+            RecursionError):
         raise VirusTotalError("VirusTotal could not be reached, or its answer could not be read.") from None
 
 

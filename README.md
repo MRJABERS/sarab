@@ -13,13 +13,14 @@ A file called `invoice[U+202E]fdp.exe` appears on screen as `invoiceexe.pdf`. A 
 tricks in your logs and shows what is really there. It is built with Arabic in mind, so normal Arabic text
 should not set it off.
 
-Everything runs on your own computer. Sarab does not send your logs anywhere. If you ask it to, it can look up a file's
-hash on VirusTotal.
+Everything runs on your own computer. Sarab sends nothing anywhere unless you ask: it can look up a file's hash on
+VirusTotal, and `sarab watch` can send its findings to a server or chat that you name.
 
 **What you get**
 
 - **19 log checks** for Windows `.evtx`, JSON, CSV and plain text, including lookalike web addresses (`xn--`).
-- **A source code check** for Trojan Source (CVE-2021-42574), with a GitHub Action for pull requests.
+- **A source code check** for Trojan Source (CVE-2021-42574) and hidden messages to AI assistants, with a GitHub Action
+  for pull requests.
 - **Packages for your SIEM**: [Microsoft Sentinel, Palo Alto Cortex and Fortinet FortiSIEM](integrations), and rules
   for Splunk, Elastic, Defender and QRadar.
 - **Advice in every finding**: what to do next and the MITRE ATT&CK technique, in English and Arabic.
@@ -30,7 +31,8 @@ hash on VirusTotal.
 
 The page also works in Arabic: [screenshot](docs/web-ar.png).
 
-**Guides:** [rolling out Sarab in a team](docs/teams.md) · [every check, with advice](docs/checks.md)
+**Guides:** [rolling out Sarab in a team](docs/teams.md) · [every check, with advice](docs/checks.md) ·
+[rules in your SIEM](docs/siem.md) · [test results](docs/benchmarks.md)
 
 ## Start
 
@@ -72,7 +74,7 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
 | `sarab scan FILE --virustotal` | also asks VirusTotal about the disguised files, by hash |
 | `sarab watch FILE` | follows a growing log and reports findings as they happen |
-| `sarab code FOLDER` | checks source code for Trojan Source and other hidden characters |
+| `sarab code FOLDER` | checks source code for Trojan Source, hidden messages and fake names |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
@@ -90,6 +92,9 @@ ones, and asks whether it pretends to be something else:
 One check finds web addresses that imitate others, such as
 `xn--80ak6aa92e.com`, which a browser shows as аррӏе.com in Cyrillic letters. Sarab also decodes web
 addresses (`%E2%80%AE`), `\u202e` codes and the hex that Linux auditd uses.
+
+Every finding has a score from 0 to 100 that says how sure Sarab is, and why. If the text was coded, it also shows each
+step from the stored text to what it means.
 
 Every finding says what to do next and names its [MITRE ATT&CK](https://attack.mitre.org) technique, such as
 T1036.002 Right-to-Left Override, in English and Arabic.
@@ -135,19 +140,30 @@ The same tricks work on code. In a **Trojan Source** attack (CVE-2021-42574), a 
 line display in a different order from how it runs, so a reviewer approves code that does something else.
 
 ```
-sarab code src/                       checks every text file, skipping .git, node_modules and similar
+sarab code src/                       every text file, skipping .git, node_modules and similar
+sarab code --since origin/main        only the lines added since your branch left main
+git diff | sarab code --diff -        only the lines a patch adds
 sarab code . --format sarif --out sarab.sarif --fail-on high
 ```
 
-It looks for direction controls, invisible characters in names, lookalike letters (CVE-2021-42694), hidden
-Unicode tag messages meant for AI coding assistants, and raw terminal codes. Arabic text with its own
-direction marks is left alone.
+It finds:
+
+- **Direction controls** that reorder a line, and **invisible characters** in names and strings.
+- **Hidden messages** that people cannot see but AI coding assistants read. Sarab shows what they say, also when the
+  characters are written as `\u` codes in JSON, YAML or TOML.
+- **Instructions in the hidden parts of a page**, such as a Markdown comment that says "ignore the previous instructions".
+- **Lookalike names** (CVE-2021-42694), and styled letters that Python runs as normal ones.
+- **File names** that are not what they look like, and raw terminal codes.
+
+A lookalike in a file that decides how the project is built, or who gets in, counts as "high". Persian and Hindi words,
+emoji, and Arabic text with its own marks are left alone. `--since` also reads files that a change tries to hide from
+`git diff`.
 
 ### On every pull request
 
 ```yaml
 name: sarab
-on: [push, pull_request]
+on: pull_request
 permissions:
   contents: read
   security-events: write
@@ -156,37 +172,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: MRJABERS/sarab@main
         with:
-          fail-on: high          # or medium, low, never
+          fetch-depth: 0         # needed for base
+      - uses: MRJABERS/sarab@v0.8.0
+        with:
+          base: origin/${{ github.base_ref }}      # only what the pull request adds; leave it out to check everything
+          fail-on: high                            # or medium, low, never
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: sarab.sarif
 ```
 
-The last step puts the findings in the repository's Security tab, with the line marked in the pull request.
+The last step puts the findings in the repository's Security tab, with the line marked in the pull request. The job ends
+with code 0 if nothing is as serious as `fail-on`, 1 if something is, and 2 if the check could not run. Sarab and its
+packages are installed in their own folder, with fixed versions and hashes.
 
 Or before every commit, with [pre-commit](https://pre-commit.com):
 
 ```yaml
 repos:
   - repo: https://github.com/MRJABERS/sarab
-    rev: main
+    rev: v0.8.0
     hooks:
       - id: sarab-code
 ```
 
+## Export a report
+
+- **PDF:** in the app or on the web page, press **Export report as PDF**. Choose the title, who prepared it, a full or
+  short report, and which severities to include, then pick "Save as PDF" in the print window. There is no PDF option in
+  the commands yet.
+- **HTML:** `sarab scan FILE --format html --out report.html` writes one page that opens anywhere, without scripts.
+
 ## Silence what you have checked
 
-Some findings are honest: an Arabic program name can really end in a right-to-left mark. Write those in an
-allow file, with the reason, and Sarab stops reporting them. It still counts them, and SARIF shows them as
-dismissed with your reason.
+Some findings are honest: an Arabic program name can really have a number and a right-to-left mark before its ending.
+Write those in an allow file, with the reason, and Sarab stops reporting them. It still counts them, and SARIF shows
+them as dismissed with your reason.
 
 ```toml
 [[allow]]
 check = "direction-in-program"
-text = "تثبيت الطابعة"
+text = "تثبيت الطابعة 2"
 reason = "Our Arabic printer installer, checked on 29 Dec 2026"
 ```
 
@@ -196,20 +224,31 @@ sarab scan logs.jsonl --baseline sarab.toml     starts a file with every finding
 ```
 
 An entry can match on `check`, `text`, `field`, `file` and `where`; `field` and `file` take `*` and `?`.
+Two more lines are optional: `owner = "IT desktop team"`, and `expires = 2027-06-30`. Sarab warns two weeks before that
+day, and reports the finding again after it. An entry that would silence much more than one finding, such as a whole check
+or every `.jsonl` file, is refused unless it also says `broad = true`.
 Sarab only reads an allow file when you name it, so nobody can silence it by dropping a file in a folder.
 
 ## Watch a live log
 
 ```
 sarab watch /var/log/nginx/access.log
-sarab watch app.jsonl --syslog 10.0.0.5:514          also sends each finding to your SIEM as CEF
+sarab watch app.jsonl --syslog 10.0.0.5:514 --allow-private     also sends each finding to your SIEM as CEF
+sarab watch app.jsonl --syslog tls://siem.example.com:6514      the same, encrypted
 sarab watch app.jsonl --webhook https://hooks.slack.com/services/...
 ```
 
 Sarab follows the file like `tail -f` and reports each finding as soon as the line is written. It keeps
-going when the log is rotated. `--syslog` sends CEF (Common Event Format, read by ArcSight, QRadar and most
-SIEMs) over UDP; `--webhook` posts a short message to Slack, Teams or any chat that takes `{"text": ...}`,
-at most 20 a minute. `sarab scan --format cef` writes the same CEF lines for files.
+going when the log is replaced, emptied, or emptied and filled again. `--syslog` sends CEF (Common Event Format, read by
+ArcSight, QRadar and most SIEMs); `--webhook` posts a short message to Slack, Teams or any chat that takes
+`{"text": ...}`, at most 20 a minute. `sarab scan --format cef` writes the same CEF lines for files.
+
+- **Where it may send:** addresses inside your own network need `--allow-private`, so a wrong setting cannot reach
+  internal machines. Cloud metadata and link-local addresses are always refused, and redirects are not followed.
+- **Encryption:** nothing goes over the internet without TLS, and the certificate is always checked.
+- **If the other side is down:** Sarab waits 1, 2, 4... seconds and tries again, and says at the end what did not arrive.
+  Error messages never show the webhook address, because it is a secret. Plain syslog (UDP) gives no sign that a message
+  arrived.
 
 ## Team settings and your own checks
 
@@ -244,6 +283,7 @@ and allow files can name them. They are regular expressions run on every value, 
 
 Every change runs on GitHub before it is merged:
 
+- the rule packs, built again and compared, so they cannot fall behind the rules;
 - the tests on Windows and Linux, with the oldest and newest Python Sarab supports, and at least 85% of the
   code covered by tests;
 - `ruff` for mistakes and security problems in the code, CodeQL for deeper security analysis, and
@@ -251,7 +291,7 @@ Every change runs on GitHub before it is merged:
 - Sarab's own code check on its own code, the GitHub Action, the Docker image, the Windows app, and the browser
   page in a real browser.
 
-Dependabot proposes updates for the packages and actions every week.
+Every action and package it uses is pinned to an exact version or commit, and Dependabot proposes updates every week.
 
 ## Use the rules in your SIEM
 
@@ -273,14 +313,16 @@ sarab rules --to defender --out rules/   one file per rule
 | `elastic-lucene` | Kibana search, ECS fields | 14 of 14 |
 | `defender` | Microsoft Defender XDR and Sentinel KQL (DeviceProcessEvents) | 12 of 14 |
 | `sentinel-web` | Microsoft Sentinel KQL on web logs (ASIM) | the 2 web rules |
-| `qradar` | IBM QRadar AQL | 13 of 14 |
+| `qradar` | IBM QRadar AQL | 14 of 14 |
 | `cortex` | Palo Alto Cortex XQL (process events) | 12 of 14 |
 
-Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. QRadar's converter
-refused the coded web address rule. Every pack is tested with Python's regex against Sarab's tricks and normal
-events, and the Elastic queries were also run in a real Elasticsearch (see the [Elastic lab](lab/elastic)).
-The Splunk, Microsoft, Cortex and QRadar queries have not been run in those products yet: field names differ between
-setups, so check them on your own logs first. The packs are built with [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
+Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. Both Elastic packs were run in a
+real Elasticsearch (see the [Elastic lab](lab/elastic)): 15 of 15 tricks and 4,535 of 4,535 variants. The patterns of
+the other packs are tested in the same kind of regex engine as their product (RE2, Java or PCRE), but the queries have
+not been run in those products yet: field names differ between setups, so check them on your own logs first.
+The rules find less than the scanner: 146 of the 440 exam tricks, against 434.
+[How the packs are tested, and what they miss](docs/siem.md). They are built with
+[`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
 ## Do public detection rules catch these tricks?
 
@@ -344,8 +386,9 @@ One example of each trick proves little: Sarab once passed all 15 and still miss
 - **1,746 made-up harmless events** in 11 languages, in the same 4 forms: no false alarms from either.
 - **2,103,546 real records** (5.4 GB) from two public collections recorded in attack labs,
   [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) and
-  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms. The first run had 147, and
-  they were fixed, so this is not a blind test. Another 20 files could not be read, because antivirus blocked them.
+  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms, and 6 lines of a real web attack that
+  used wide dots (`/%uff0e%uff0e/`) to climb out of a folder. The first run, with an older version, had 147 false alarms,
+  and they were fixed, so this is not a blind test. Another 20 files could not be read, because antivirus blocked them.
 - **Damaged and hostile input:** random text, broken files, cut-off archives and lines made to be slow, on
   every test run. This found real mistakes, now fixed: one zero byte used to hide a whole log.
 
@@ -360,15 +403,19 @@ nobody chose:
 | Each of 18 unusual spaces, in `net user` | 0 | all caught |
 | False alarms on 77,503 real words and dates from 889 language settings of Windows | not measured | 1 |
 
-You can repeat it: `python tools/variants.py`, `python tools/harmless_words.py` (Windows), and
+A later exam used 440 examples of other kinds of tricks. The scanner found 332 the first time it saw them, and 434 after
+the fixes; version 0.7.0 finds 276. On 2,016 harmless Arabic, Persian and Urdu events it now raises no false alarm
+(0.7.0: 72). These events are made up: [all results, with the first scores](docs/benchmarks.md).
+
+You can repeat it: `python tools/variants.py`, `python tools/holdout.py`, `python tools/benign.py`, `python tools/harmless_words.py` (Windows), and
 `python -m unittest tests.test_disguise tests.test_robust`.
 
 Smaller checks from earlier versions:
 
 - On 321 records from Sigma's real Windows event files, Sarab found the three files that use a reversed name
   and raised no false alarms.
-- On 51 harder normal events, chosen because they look close to a trick, the scanner raises 2 false alarms and
-  the rules raise 1.
+- On 51 harder normal events, chosen because they look close to a trick, the scanner and the rules raise
+  1 false alarm each.
 - The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
 ## Limits

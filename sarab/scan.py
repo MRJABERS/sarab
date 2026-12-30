@@ -1,24 +1,20 @@
 """Runs every check on every field of a log and collects what it finds."""
-import re
 from collections import Counter
 from dataclasses import dataclass, field
-from urllib.parse import unquote
 
 from . import virustotal
 from .advice import ADVICE
-from .checks import BY_ID, CHECKS, ENGLISH, PLAIN
-from .display import on_screen, pieces, reveal, specials
-from .event import about
+from .checks import BY_ID, CHECKS, ENGLISH, PLAIN, has_rtl
+from .decode import NAMES_AR, around, coded, decodings, history
+from .display import moved, on_screen, pieces, reveal, specials
 from .hashes import files, shown, whose
 from .readers import ReadError
+from .score import SIGNALS, line, rate
 
-CONTEXT = 120                   # characters shown on each side of a finding
-_AUDIT_HEX = re.compile(r"\b(?:proctitle|name|exe|comm|cwd|cmd|a\d+)=((?:[0-9A-F]{2}){4,})\b")
-_AUDIT_ARG = re.compile(r"\ba\d+=(?:\"([^\"]*)\"|([0-9A-F]{2,})(?=\s|$))")
-_ESCAPED = re.compile(r"\\u([0-9a-fA-F]{4})")
-_ENTITY = re.compile(r"&#(?:x([0-9a-fA-F]{2,6})|([0-9]{2,7}));")
-MAX_LAYERS = 3                  # text can be coded more than once: %25E2 is %E2 coded again
-_BYTES = re.compile(r"(?:\\x[0-9a-fA-F]{2})+")
+
+def steps(finding):
+    """How the stored text became the text of the finding, ready to show."""
+    return [{"step": name, "step_ar": NAMES_AR[name], "text": reveal(text)} for name, text in finding.layers]
 
 
 @dataclass
@@ -28,12 +24,18 @@ class Finding:
     where: str
     field: str
     text: str                   # the part of the stored text around the finding
-    decoded: bool               # True if it was hidden behind URL, audit, \\u or \\x coding
+    decoded: bool               # True if it was hidden behind URL, audit, \\u or another code
     files: list = field(default_factory=list)   # the hashed files of this record (see hashes.py)
     event: dict = field(default_factory=dict)   # who, where and when (see event.py)
+    layers: list = field(default_factory=list)  # if decoded: [(step, text)] from stored to decoded (see decode.py)
+    score: int = 0              # how sure it is, 0 to 100, and why (see score.py)
+    signals: list = field(default_factory=list)
+    raised: bool = False        # True if other signs in the record made it more serious
 
     def as_dict(self):
-        return {**self.__dict__, "files": shown(self.files), "screen": on_screen(self.text),
+        return {**self.__dict__, "layers": steps(self),
+                "signals": [{"text": SIGNALS[s][1], "text_ar": SIGNALS[s][2]} for s in self.signals],
+                "files": shown(self.files), "screen": on_screen(self.text), "moved": moved(self.text),
                 "pieces": pieces(self.text), "characters": specials(self.text), "real": reveal(self.text)}
 
 
@@ -52,76 +54,6 @@ class Report:
         return sum(self.counts.values())
 
 
-def _audit_value(quoted, coded):
-    value = quoted
-    if value is None:
-        try:
-            value = bytes.fromhex(coded).decode("utf-8")
-        except ValueError:                              # an ordinary number, or not text
-            value = coded
-    return f'"{value}"' if " " in value else value      # so one name with a space is not read as two
-
-
-def _from_bytes(m):
-    try:
-        return bytes.fromhex(m[0].replace("\\x", "")).decode("utf-8")
-    except ValueError:
-        return m[0]
-
-
-def _from_entity(m):
-    code = int(m[1], 16) if m[1] else int(m[2])
-    return chr(code) if code < 0x110000 and not 0xD800 <= code <= 0xDFFF else m[0]
-
-
-def decodings(text):
-    """Other forms of the same text: logs often store special characters in coded form, sometimes twice."""
-    seen, layer = {text}, [text]
-    for _ in range(MAX_LAYERS):
-        new = []
-        for version in layer:
-            for plain in _decode_once(version):
-                if plain not in seen:
-                    seen.add(plain)
-                    new.append(plain)
-                    yield plain
-        layer = [v for v in new if len(new) <= 20]      # a line made of many coded parts: one layer is enough
-
-
-def _decode_once(text):
-    if "%" in text:
-        plain = unquote(text)
-        if plain != text:
-            yield plain
-    if "=" in text:
-        for m in _AUDIT_HEX.finditer(text):             # Linux auditd writes unusual text as hex
-            try:
-                yield bytes.fromhex(m[1]).decode("utf-8").replace("\x00", " ")
-            except ValueError:
-                pass
-        if "type=EXECVE" in text:                       # and splits one command into a0= a1= a2=
-            command = " ".join(_audit_value(*m.groups()) for m in _AUDIT_ARG.finditer(text))
-            if command:
-                yield command
-    if "\\x" in text:                                   # Apache and nginx write other letters as \\xe2\\x80\\x8c
-        plain = _BYTES.sub(_from_bytes, text)
-        if plain != text:
-            yield plain
-    if "&#" in text:                                    # XML and HTML: &#x202E;
-        plain = _ENTITY.sub(_from_entity, text)
-        if plain != text:
-            yield plain
-    if "\\u" in text:
-        plain = _ESCAPED.sub(lambda m: chr(int(m[1], 16)) if not 0xD800 <= int(m[1], 16) <= 0xDFFF else m[0], text)
-        if plain != text:
-            yield plain
-
-
-def _around(text, m):
-    a, b = max(0, m.start() - CONTEXT), min(len(text), m.end() + CONTEXT)
-    return ("…" if a else "") + text[a:b] + ("…" if b < len(text) else "")
-
-
 def _plain(text):
     """Ordinary English text with no long gaps: nothing for most checks to find. Tabs and line ends are
     ordinary too, but a carriage return on its own is not."""
@@ -135,23 +67,27 @@ def _checks_for(text):
 
 
 def check_text(text):
-    """[(check, text around it, decoded?)] for one piece of text, at most one of each check."""
+    """[(check, text around it, layers)] for one piece of text, at most one of each check. layers is empty if
+    the trick was stored as it is, or [(step, text)] if it was behind a code."""
     out, seen, places = [], set(), {}
-    if not ("%" in text or "=" in text or "\\u" in text or "\\x" in text or "&#" in text) and _plain(text):
+    if not coded(text) and _plain(text):
         if not PLAIN:
             return out
-        versions = [(False, text)]                      # nothing coded: only the plain-text checks can match
+        versions = [((), text)]                         # nothing coded: only the plain-text checks can match
     else:
-        versions = [(False, text), *((True, d) for d in decodings(text))]
-    for decoded, version in versions:
+        versions = [((), text), *((way, d) for d, way in decodings(text))]
+    for way, version in versions:
         for c in _checks_for(version):
             if c.id in seen:
                 continue
             m = c.find(version)
             if m:
                 seen.add(c.id)
-                places[c.id] = (decoded, m.start(), m.end())
-                out.append((c, _around(version, m) + getattr(m, "note", ""), decoded))
+                places[c.id] = (way, m.start(), m.end())
+                out.append((c, around(version, m.start(), m.end()) + getattr(m, "note", ""),
+                            history(text, way, m.start(), m.end()) if way else []))
+    if "direction-without-arabic" in seen and any(has_rtl(v) for _, v in versions):
+        out = [x for x in out if x[0].id != "direction-without-arabic"]     # the Arabic was still coded there
     if seen & {"direction-in-program", "override", "hidden-in-word"}:       # the general one adds nothing
         out = [x for x in out if x[0].id != "direction-without-arabic"]
     if {"imitates-program", "hidden-in-word"} <= seen:  # one hidden character in one word: one finding
@@ -191,31 +127,40 @@ def scan(records, limit=2000, allow=None, file=""):
 
     for where, fields in _until_problem(records, report):
         report.records += 1
-        for name, value in fields.items():
-            for label, results in ((name, check(value)), ("field name", check(name))):
-                for c, around, decoded in results:
-                    finding = Finding(c.id, c.severity, where, label, around, decoded)
-                    why = allow(finding, file) if allow else None
-                    if why is not None:
-                        report.allowed_count += 1
-                        if len(report.allowed) < limit:
-                            report.allowed.append((finding, why))
-                        continue
-                    report.counts[c.severity] += 1
-                    report.checks[c.id] += 1
-                    if len(report.findings) < limit:
-                        finding.files, finding.event = files(fields, value, check), about(fields)
-                        report.findings.append(finding)
+        found = [(Finding(c.id, c.severity, where, label, text, bool(layers), layers=layers), value)
+                 for name, value in fields.items()
+                 for label, results in ((name, check(value)), ("field name", check(name)))
+                 for c, text, layers in results]
+        if not found:
+            continue
+        kept = []
+        for finding, value in found:
+            why = allow(finding, file) if allow else None
+            if why is None:
+                kept.append((finding, value))
+                continue
+            report.allowed_count += 1
+            if len(report.allowed) < limit:
+                report.allowed.append((finding, why))
+        rate([f for f, _ in kept], fields)              # what a team allowed is not a sign of anything
+        for finding, value in kept:
+            report.counts[finding.severity] += 1
+            report.checks[finding.check] += 1
+            if len(report.findings) < limit:
+                finding.files = files(fields, value, check)
+                report.findings.append(finding)
     return report
 
 
 def describe(finding):
     """Plain text for the terminal. Everything from the log goes through reveal() first."""
     c = BY_ID[finding.check]
+    how = "".join(f"\n    {name + ':':<16}{reveal(text)}" for name, text in finding.layers[:-1])
     return (f"[{finding.severity.upper()}] {c.title}\n    where:  {reveal(finding.where)}, {reveal(finding.field)}"
-            f"{' (was stored in coded form)' if finding.decoded else ''}\n    stored: {reveal(finding.text)}\n"
+            f"{' (was stored in coded form)' if finding.decoded else ''}{how}\n"
+            f"    {finding.layers[-1][0] + ' undone:' if finding.layers else 'stored:'} {reveal(finding.text)}\n"
             f"    why:    {c.why}\n    do:     {ADVICE[c.id].todo}\n"
-            f"    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}"
+            f"    sure:   {line(finding)}\n    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}"
             + "".join(f"\n    hash:   {f['kind'].upper()} {f['hash']} ({whose(f)})\n            "
                       + (reveal(virustotal.describe(f["virustotal"])) + "\n            " if "virustotal" in f else "")
                       + f["link"] for f in shown(finding.files)))

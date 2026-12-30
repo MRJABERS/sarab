@@ -19,7 +19,7 @@ Deploying a newer version updates the same rules.
 To send the scanner's findings, point Sarab at the Linux machine that forwards your CEF logs:
 
 ```
-sarab watch app.jsonl --syslog YOUR-CEF-FORWARDER:514
+sarab watch app.jsonl --syslog YOUR-CEF-FORWARDER:514 --allow-private
 ```
 
 Not run in a real Sentinel workspace yet: see [what has been tested](../README.md#what-has-been-tested).

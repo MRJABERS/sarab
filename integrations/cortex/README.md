@@ -19,7 +19,7 @@ Invoke-RestMethod "https://api-YOURTENANT.xdr.REGION.paloaltonetworks.com/public
 **Scanner findings:** turn on the Syslog Collector of a Broker VM with the format CEF, then:
 
 ```
-sarab watch app.jsonl --syslog YOUR-BROKER-VM:514
+sarab watch app.jsonl --syslog YOUR-BROKER-VM:514 --allow-private
 ```
 
 Cortex names the dataset after the sender, so the findings are in `mrjabers_sarab_raw`. Send one finding before

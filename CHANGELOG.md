@@ -1,5 +1,78 @@
 # Changes
 
+## 0.8.0 (30 December 2026)
+
+**Finds more**
+
+- **More kinds of coded text**: long and short `\u` codes, HTML names such as `&zwnj;`, characters that PowerShell
+  builds from numbers, coded mail subjects, and escape signs around an odd letter.
+- **Shows the way**: a coded finding lists every step from the stored text to what it means (`layers` in JSON).
+- **How sure is it?** Every finding has a score from 0 to 100 with the reasons, such as "another trick in the same
+  record" or "a document program started it". A medium finding becomes high only with a second trick beside it.
+- Port numbers and addresses in the digits of any script, also mixed with normal digits.
+- Codes in octal, `<U+200B>`, `\x{200b}` and `\N{U+200B}`, messages hidden in variation selectors or zero-width
+  characters, more terminal codes, more kinds of blank space, and more fake web addresses.
+
+**Fewer false alarms**
+
+- An Arabic, Persian or Hebrew program name with a right-to-left mark before `.exe` is quiet when the mark changes
+  nothing you see. If it moves anything, or the name has a second ending such as `.pdf`, it is still reported. The
+  SIEM rules cannot draw the name, so they still report both.
+- `cp -p` before an Arabic file name is no longer read as a port.
+- A new exam with other tricks, and 2,016 harmless Arabic, Persian and Urdu events. The first scores, before anything
+  was fixed, are in [docs/benchmarks.md](docs/benchmarks.md).
+
+**SIEM rules**
+
+- The `elastic-lucene` pack was run in a real Elasticsearch for the first time. It works, like the EQL pack.
+- The QRadar pack has all 14 rules (before: 13).
+- The Defender, Sentinel, Cortex and QRadar queries show hidden characters as codes such as `\x{202E}`, so nothing gets
+  lost when you copy them. Splunk searches read only events that have the field, not every event.
+- Every pattern now runs in the same kind of regex engine as its product: RE2, Java or PCRE. GitHub builds every pack
+  again on each change, so a pack cannot fall behind the rules.
+- [docs/siem.md](docs/siem.md) says what each pack was tested on, and what the rules miss that the scanner finds.
+
+**Source code (`sarab code`)**
+
+- `--since origin/main` and `--diff` look only at what a change adds. The GitHub Action has the input `base` for it. A
+  change cannot hide a file with `.gitattributes`, or move the line numbers with a stray return character.
+- Reads out hidden messages: tag characters, variation selectors and zero-width characters, also as `\u` codes in JSON,
+  YAML and TOML. New: instructions in the hidden parts of a page, and file names that are not what they look like.
+- Finds many more invisible characters and lookalike letters, and styled letters that Python runs as normal ones.
+- No longer complains about Persian and Hindi words, emoji, the flag of Scotland, `2πr` or `JSONом`.
+- The Action reads all lines of `paths` (before: only the first), installs fixed versions with hashes in its own folder,
+  and leaves the project's own Python alone. Every action and the Docker image are pinned to an exact version.
+
+**For teams**
+
+- **Changed:** `sarab watch` needs `--allow-private` to send to an address inside your own network, and nothing goes over
+  the internet without TLS any more. New: `--syslog tls://HOST:PORT`. Cloud metadata addresses and redirects are refused,
+  the webhook address never appears in an error, and a server that is down gets more tries, further and further apart.
+- **Changed:** an allow entry that would silence a whole check or every file of a kind needs `broad = true`. New: `owner`
+  and `expires`, with a warning two weeks before.
+- `sarab watch` notices a log that was emptied and has already grown past the old place.
+- SARIF: a fingerprint for each finding that stays the same when lines move, advice as Markdown, "under review" for
+  baseline entries nobody has checked, and a note when a file was not read to its end.
+- The page and the HTML report show every character with its code, as stored and as drawn, and the page shows how sure
+  Sarab is and each step of the decoding. Only their own script and style can run (CSP hashes), and the keyboard keeps
+  its place after a click.
+
+**Harder to hide from**
+
+- `sarab watch` skipped a line that starts like a PDF, a zip or a program. Anyone who can write into a log could use
+  that. Now every line is checked, and a log file that only starts that way is read too.
+- One open quote in a CSV file could hide the next 10 MB.
+- Very long lines, records with many repeated names, files that grow enormously from a small `.gz`, and big standard
+  input no longer fill the memory or take minutes. When Sarab stops early, it says so and exits with code 2.
+
+**Fixed**
+
+- A crafted event with one very long line of spaces could keep the hash finder busy: 13 seconds for 40,000 spaces, and
+  4 times as long for twice as many.
+- An answer from VirusTotal that was cut off or nested too deeply stopped the scan. It now gives a message.
+- The web page's answer to a refused request could get lost on Windows.
+- The labs' `password` command says which file the password is in, instead of printing it.
+
 ## 0.7.0 (30 December 2026)
 
 - **File hashes in findings.** When the log has the hash of a file, every output shows it with a link to the file's
@@ -18,7 +91,7 @@
   test runs, and what each antivirus engine calls the file.
 - CEF lines have `fileHash` for the disguised file, and CSV has three new columns at the end.
 
-## 0.6.0 (29 December 2026)
+## 0.6.0 (30 December 2026)
 
 - **Windows app**: `sarab.exe` opens Sarab in its own window. No Python and no installation. `sarab-cli.exe` in the
   same zip has every command.

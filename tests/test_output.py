@@ -13,6 +13,7 @@ from sarab import output
 from sarab.__main__ import main
 from sarab.checks import CHECKS
 from sarab.display import DIRECTION, HIDDEN
+from sarab.scan import Report
 
 EVENTS = ('{"Image": "C:\\\\Users\\\\huda\\\\invoice\\u202efdp.exe"}\n'
           '{"CommandLine": "=cmd|\' /C calc\'!A0"}\n'
@@ -71,6 +72,35 @@ class OutputTests(unittest.TestCase):
         self.assertTrue(first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].startswith("file:///"))
         for rule in run["tool"]["driver"]["rules"]:
             self.assertIn(rule["properties"]["security-severity"], ("8.0", "5.0", "2.0"))
+
+    def prints(self, text):
+        self.log.write_text(text, encoding="utf-8")
+        run = json.loads(self.sarab("scan", str(self.log), "--format", "sarif")[1])["runs"][0]
+        return [r["partialFingerprints"]["sarabFinding/v1"] for r in run["results"]]
+
+    def test_sarif_fingerprints(self):
+        first = self.prints(EVENTS)
+        self.assertRegex(first[0], "^[0-9a-f]{64}$")
+        self.assertEqual(self.prints(EVENTS), first)
+        self.assertEqual(self.prints('{"a": "new line above"}\n' * 3 + EVENTS), first)      # the line may move
+        twice = self.prints(EVENTS * 2)
+        self.assertEqual(len(set(twice)), 2 * len(first))                                  # still told apart
+        self.assertEqual(self.prints(EVENTS.replace("invoice", "report")) == first, False)
+
+    def test_sarif_is_the_same_every_time(self):
+        runs = {self.sarab("scan", str(self.log), str(self.log), "--format", "sarif", "--jobs", n)[1] for n in "112"}
+        self.assertEqual(len(runs), 1)
+
+    def test_sarif_says_when_a_file_was_not_read_to_the_end(self):
+        report = Report(records=1, problem="broken\u202e after line 1")
+        run = json.loads(output.sarif([("a.gz", report)]))["runs"][0]["invocations"][0]
+        self.assertFalse(run["executionSuccessful"])
+        self.assertIn("broken[U+202E]", run["toolExecutionNotifications"][0]["message"]["text"])
+        whole = json.loads(output.sarif([("a.gz", Report())]))["runs"][0]["invocations"]
+        self.assertEqual(whole, [{"executionSuccessful": True}])
+
+    def test_sarif_help_cannot_hold_markup_from_a_team_check(self):
+        self.assertEqual(output._md("[a](x) <b> `c`"), "\\[a\\](x) \\<b\\> \\`c\\`")
 
     def test_relative_paths_stay_relative(self):
         self.assertEqual(output.artifact("logs\\a.json"), "logs/a.json")

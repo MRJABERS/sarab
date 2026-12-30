@@ -22,9 +22,9 @@ PYODIDE = "314.0.8"
 SHA256 = "ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37"
 URL = f"https://github.com/pyodide/pyodide/releases/download/{PYODIDE}/pyodide-core-{PYODIDE}.tar.bz2"
 NEEDED = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
-MODULES = ("__init__", "advice", "checks", "disguise", "display", "domains", "event", "hashes", "readers", "scan",
-           "tricks", "view", "virustotal")
-POLICY = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'self' blob: 'unsafe-inline' 'wasm-unsafe-eval'; "
+MODULES = ("__init__", "advice", "checks", "decode", "disguise", "display", "domains", "event", "hashes",
+           "readers", "scan", "score", "tricks", "view", "virustotal")
+POLICY = ("default-src 'none'; style-src {style}; script-src 'self' blob: {script} 'wasm-unsafe-eval'; "
           "worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'")
 FOOTER = """<footer class="soft"><p><a href="https://github.com/MRJABERS/sarab">github.com/MRJABERS/sarab</a> ·
 <a href="https://github.com/MRJABERS/sarab/releases/latest">Windows app</a> · <a href="LICENSE.txt">AGPL-3.0</a> ·
@@ -48,10 +48,11 @@ def pyodide():
 def page():
     sys.path.insert(0, str(ROOT))
     from sarab import __version__
+    from sarab.csp import hashes
     html = (ROOT / "sarab" / "page.html").read_text(encoding="utf-8")
     script = (ROOT / "site" / "site.js").read_text(encoding="utf-8")
     for old, new in (("<meta charset=\"utf-8\">",
-                      f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{POLICY}">\n'
+                      '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="POLICY">\n'
                       '<meta name="referrer" content="no-referrer">\n<meta name="description" content="Finds hidden '
                       'characters, reversed names and lookalike letters in security logs. Runs in your browser.">'),
                      ("<!--SITE-->", f"<script>\n{script}</script>"),
@@ -59,7 +60,9 @@ def page():
         if html.count(old) != 1:
             sys.exit(f"page.html changed: {old} should be there once")
         html = html.replace(old, new)
-    return html
+    # Only the style and scripts that are in the page now may run, by hash.
+    policy = POLICY.format(style=hashes(html, "style"), script=hashes(html, "script"))
+    return html.replace('content="POLICY"', f'content="{policy}"')
 
 
 def build():

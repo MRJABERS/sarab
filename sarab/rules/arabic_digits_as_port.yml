@@ -17,4 +17,5 @@ detection:
     condition: selection
 falsepositives:
     - Unusual, but possible when an Arabic keyboard is set to type Arabic digits
+    - mkdir -p or cp -p with a folder whose name is a number in Arabic digits
 level: medium

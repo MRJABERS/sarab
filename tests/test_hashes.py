@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -76,6 +77,37 @@ class OwnerTests(unittest.TestCase):
     def test_hostile_text_does_not_stop_the_scan(self):
         for value in ("{" * 5000 + "Hashes", '{"Hashes": 5}', "[1]\nHashes: SHA256=", '{"Hashes": null, "x": [1]}'):
             self.assertEqual(files(CommandLine=BAD, Message=value), [])
+
+
+class HostileTests(unittest.TestCase):
+    def test_a_long_line_of_spaces_is_quick(self):
+        start = time.perf_counter()
+        files(m="Hashes\na: " + " " * 99_000 + "x", Image=BAD)
+        files(m="Hashes" + "\n" * 99_000 + "x", Image=BAD)
+        self.assertLess(time.perf_counter() - start, 3)          # took over a minute before
+
+    def test_strange_answers_become_a_message(self):
+        for problem in (http.client.IncompleteRead(b"x"), http.client.BadStatusLine("x"), None):
+            answer = mock.MagicMock()
+            read = answer.__enter__.return_value.read
+            read.side_effect, read.return_value = problem, b"[" * 200_000
+            with mock.patch.object(virustotal, "_open", return_value=answer), \
+                    self.assertRaises(virustotal.VirusTotalError) as caught:
+                virustotal.lookup(A, KEY)
+            self.assertNotIn(KEY, str(caught.exception))
+
+    def test_nothing_is_sent_unless_asked(self):
+        """Any connection fails this test, with a key set and a hash in the log."""
+        refuse = mock.Mock(side_effect=AssertionError("Sarab tried to use the network"))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {virustotal.KEY: KEY}), \
+                mock.patch("socket.socket.connect", refuse), mock.patch("socket.getaddrinfo", refuse), \
+                contextlib.redirect_stdout(io.StringIO()):
+            log = Path(folder, "log.jsonl")
+            log.write_text(json.dumps({"Image": BAD, "Hashes": "SHA256=" + A}) + "\n", encoding="utf-8")
+            for form in ("text", "json", "csv", "sarif", "html", "cef"):
+                self.assertEqual(main(["scan", str(log), "--format", form]), 0)
+            self.assertEqual(main(["code", str(log)]), 0)
+        refuse.assert_not_called()
 
 
 class EventTests(unittest.TestCase):

@@ -11,15 +11,16 @@ sarab scan exports/ --format html --out first-scan.html
 ```
 
 Open the report and go through the findings with the advice in each one. Most teams find a few honest
-cases, for example an Arabic program name that really ends in a right-to-left mark. Write those in an
+cases, for example an Arabic program name with a number and a right-to-left mark before its ending. Write those in an
 allow file, each with the reason:
 
 ```
 sarab scan exports/ --baseline sarab-allow.toml
 ```
 
-Then check every entry in `sarab-allow.toml` and replace the placeholder reason with the real one. Keep the
-file in version control, so every change to it is reviewed.
+Then check every entry in `sarab-allow.toml` and replace the placeholder reason with the real one. Add an `owner`, and
+an `expires` date if the reason will not last. Until the placeholder is replaced, SARIF shows the finding as "under
+review", not as accepted. Keep the file in version control, so every change to it is reviewed.
 
 ## 2. Put the settings in one file
 
@@ -31,6 +32,7 @@ fail-on = "high"
 
 [watch]
 syslog = "10.0.0.5:514"
+allow-private = true          # the SIEM is inside our own network
 ```
 
 Add your own checks for things only your team knows, such as internal host names that should never appear
