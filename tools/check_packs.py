@@ -10,8 +10,10 @@ their 4,535 variants and thousands of harmless events in Arabic, Persian, Urdu, 
   splunk                           PCRE, through grep -P (GNU grep; on Windows the one that comes with Git)
   elastic-eql, elastic-lucene      Python's regex on the whole value; lab/elastic/packs.py runs the real Elasticsearch
 
-This checks the patterns and how they are written inside each query language. It does not check the field names or
-the rest of the query: only the product itself can do that.
+First every query is compared with the only forms its product should get (see FORMS): the table, the field names, the
+quotes, the escapes and the length. A pack that does not fit is refused before any pattern runs.
+
+This cannot check that your own logs use these field names: only a search in the product itself can do that.
 """
 import base64
 import os
@@ -34,6 +36,26 @@ FIELD = {"CommandLine": "CommandLine", "ProcessCommandLine": "CommandLine", "Com
          "http_user_agent": "agent", "HttpUserAgent": "agent", "User Agent": "agent", "user_agent.original": "agent",
          "cs-user-agent": "agent", "url": "uri", "Url": "uri", "URL": "uri", "url.original": "uri"}
 QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
+# The whole query of each pack. Anything else, such as another table or an unknown field, is refused.
+# Inside "..." Splunk and Kusto want each \ and " with a \ before it. Cortex reads \ as it is, and has no way to
+# write a " that the pattern would also need. AQL writes ' twice.
+_DOUBLED = r'"(?:[^"\\\n]|\\["\\])+"'
+FORMS = {
+    "splunk": rf"(CommandLine|Image|http_user_agent|url)=\*\n\| regex \1={_DOUBLED}",
+    "elastic-eql": r"any where (?:process\.(?:command_line|executable)|user_agent\.original|url\.original) regex "
+                   + _DOUBLED,
+    "elastic-lucene": r"(?:process\.(?:command_line|executable)|user_agent\.original|url\.original):"
+                      r"/(?:[^/\\\n]|\\[^\n])+/",
+    "defender": rf"DeviceProcessEvents\n\| where (?:ProcessCommandLine|FolderPath) matches regex {_DOUBLED}",
+    "sentinel-web": rf"_Im_WebSession\(\)\n\| where (?:HttpUserAgent|Url) matches regex {_DOUBLED}",
+    "cortex": r"config case_sensitive = false \| preset=xdr_process \| filter \(event_type = ENUM\.PROCESS and "
+              r"event_sub_type = ENUM\.PROCESS_START\) and \(agent_os_type = ENUM\.AGENT_OS_(?:WINDOWS|LINUX) and "
+              r'action_process_image_(?:command_line|path) ~= "[^"\n]*[^"\\\n]"\)',
+    "qradar": r"SELECT \* FROM events WHERE (?:devicetype=1[12] AND )?(?:{one}|\({one} OR {one}\))".replace(
+        "{one}", r'(?:Command|URL|"User Agent"|"Process Path"|"Process Name") MATCHES \'(?:[^\'\n]|\'\')+\'')}
+LONGEST = {"elastic-eql": 1000, "elastic-lucene": 1000}        # index.max_regex_length in Elasticsearch
+SENTINEL_LONGEST = 10_000                                      # a whole query in an analytics rule
+NOT_EVERYWHERE = re.compile(r"\(\?(?:=|!|<|>|P=)|\\[1-9]|[*+?}]\+")   # RE2 and Lucene have none of these
 # False alarms that a single pattern cannot avoid. The scanner does not have them.
 KNOWN = {"direction_control_in_program_name.yml": lambda e: True,      # a mark that changes nothing you see
          "arabic_digits_as_port.yml": lambda e: re.match(r"(mkdir|cp) -p ", e.get("CommandLine", ""))}
@@ -48,7 +70,13 @@ public class Match {
         List<String> lines = Files.readAllLines(Path.of(a[0]));
         Pattern p = Pattern.compile(text(lines.get(0).substring(1)));
         for (int i = 1; i < lines.size(); i++)
-            if (p.matcher(text(lines.get(i).substring(1))).find()) System.out.println(i - 1);
+        {
+            String line = text(lines.get(i).substring(1));
+            boolean found = p.matcher(line).find();
+            // see build_rule_packs.py: it is not known which of the two QRadar does, so both must agree
+            if (found != p.matcher(line).matches()) throw new Exception("find() and matches() differ: " + i);
+            if (found) System.out.println(i - 1);
+        }
     }
 }
 """
@@ -77,6 +105,21 @@ def parts(target, query):
         return [(m[1], unquote(m[2]), True)]
     m = re.match(r'^([\w.\-]+):/(.*)/$', query, re.S)                     # elastic-lucene
     return [(m[1], m[2].replace("\\/", "/"), True)]
+
+
+def problems(target, query):
+    """What is wrong with how a query is written: a list of sentences, empty if nothing is."""
+    if not re.fullmatch(FORMS[target], query):
+        return ["the query is not written in a form this product should get"]
+    found = []
+    for field, pattern, _ in parts(target, query):
+        if field not in FIELD:
+            found.append(f"unknown field {field}")
+        if len(pattern) > LONGEST.get(target, SENTINEL_LONGEST):
+            found.append(f"the pattern has {len(pattern)} characters, more than this product takes")
+        if m := NOT_EVERYWHERE.search(re.sub(r"\[(?:[^\]\\]|\\.)*\]", "[]", pattern)):
+            found.append(f"{m[0]} does not work in every product")
+    return found
 
 
 def value(event, field):
@@ -178,11 +221,19 @@ def check(target, everything, engine=None):
 
 
 def main():
+    from sarab import packs
     targets = sys.argv[1:] or list(ENGINES)
     if set(targets) - set(ENGINES):
         sys.exit(f"Name one or more of: {', '.join(ENGINES)}")
     everything, bad = events(), 0
     for target in targets:
+        wrong = [(rule["file"], text) for rule in packs.load(target)["rules"] if "query" in rule
+                 for text in problems(target, rule["query"])]
+        for file, text in wrong:
+            print(f"{target:15} {file}: {text}")
+        if wrong:
+            bad += len(wrong)
+            continue
         r = check(target, everything)
         print(f"{target:15} {ENGINES[target].__name__[4:]:7} caught {r['wanted'] - len(r['missed'])} of {r['wanted']}, "
               f"{r['harmless']} harmless events: {len(r['alarms'])} unexpected false alarms, "

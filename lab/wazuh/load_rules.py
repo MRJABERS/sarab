@@ -5,6 +5,7 @@ reports whether Wazuh then catches each trick. Run: python load_rules.py
 Wazuh renames log fields when it reads them (CommandLine becomes process.command_line),
 so the same rule needs Wazuh's names. The detection patterns are Sarab's own, unchanged.
 """
+import hashlib
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -161,14 +162,27 @@ def variants(api, each=20):
         print(f"    missed {name}: {ascii(line)}")
 
 
+def fingerprint():
+    """Of everything this script loads, so a changed rule is never tested in its old form."""
+    parts = [path.read_bytes() for path in sorted(RULES.glob("*.yml"))]
+    parts += [(HERE / name).read_bytes() for name in ("wazuh_patterns.py", "decoders.py")]
+    return hashlib.sha256(b"\0".join(parts)).hexdigest()
+
+
 def main():
     global INTEGRATION_ID
     api = Api()
     INTEGRATION_ID = ensure_integration(api)
-    if "--reload" in sys.argv or not rules_in_test(api):
+    now, loaded = fingerprint(), HERE / "files" / "loaded-rules.txt"
+    before = loaded.read_text(encoding="ascii") if loaded.exists() else ""
+    if "--reload" in sys.argv or before != now or not rules_in_test(api):
+        print("Loading the rules...")
         load(api)
         load_decoders(api)
         promote(api)
+        loaded.write_text(now, encoding="ascii")
+    else:
+        print("Wazuh has these rules already.")
     caught = 0
     with ThreadPoolExecutor(4) as pool:
         tricked = list(pool.map(lambda t: tested(api, t.tricked), TRICKS))

@@ -59,9 +59,9 @@ def call(method, path, body=None, user="elastic", base=URL):
             return e.code, {"error": text}
 
 
-def setup():
+def setup(without_kibana=False):
     FILES.mkdir(exist_ok=True)
-    for image in IMAGES:                                # one at a time: all together froze Docker once
+    for image in IMAGES[:1] if without_kibana else IMAGES:      # one at a time: all together froze Docker once
         subprocess.run([docker(), "pull", f"docker.elastic.co/{image}/{image}:{VERSION}"], check=True)
     if not SETTINGS.exists():
         values = {"ELASTIC_PASSWORD": secrets.token_urlsafe(18), "KIBANA_PASSWORD": secrets.token_urlsafe(18)}
@@ -97,9 +97,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("command", choices=["setup", "start", "stop", "status", "password", "remove"])
     ap.add_argument("--kibana", action="store_true", help="with start: also start Kibana, the web interface")
+    ap.add_argument("--without-kibana", action="store_true", help="with setup: download only Elasticsearch")
     a = ap.parse_args()
     if a.command == "setup":
-        return setup()
+        return setup(a.without_kibana)
     if a.command == "start":
         start(a.kibana)
     elif a.command == "stop":

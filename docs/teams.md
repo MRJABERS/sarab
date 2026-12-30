@@ -33,10 +33,40 @@ fail-on = "high"
 [watch]
 syslog = "10.0.0.5:514"
 allow-private = true          # the SIEM is inside our own network
+state = "/var/lib/sarab/app.state"      # goes on from its place after a restart; one file for each log
 ```
 
 Add your own checks for things only your team knows, such as internal host names that should never appear
 in web traffic. See [the README](../README.md#team-settings-and-your-own-checks).
+
+### One file for the company, one for each team
+
+Keep the shared part in one place, and let each team add its own:
+
+```toml
+# team/sarab.toml
+extends = "../company/sarab.toml"      # the first line. Or a list of files: a later one wins
+
+[scan]
+fail-on = "medium"                     # wins over the company's
+allow = "team-allow.toml"              # added to the company's
+```
+
+- **The team's file wins**, option by option. `allow` and `exclude` are added together. A check with the same id
+  replaces the company's.
+- **Files are looked for beside the settings file that names them**, then in the folder where you started Sarab.
+- **Only files on this computer.** Sarab never downloads settings.
+- Options typed on the command line win over all files.
+
+Check it before you use it, for example in the pipeline of the repository that holds these files:
+
+```
+sarab config team/sarab.toml
+```
+
+It shows every setting and the file it comes from. It stops with code 2 for a wrong key, a wrong value or a file that is
+not there, and names the file. It stops with code 1 if an allowed finding has passed its `expires` date. It never prints
+the webhook address.
 
 ## 3. Add Sarab's rules to the SIEM
 

@@ -11,7 +11,7 @@
    "id": "7c1e9a64-52b4-4d0c-b5b1-2f6a4e8d3c33",
    "level": "medium",
    "rule_sha256": "c445e812dd677fa3e9363ad483e2a96d3bd8d2f0161f4655d6f314a4b6dc175c",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '[A-Za-z][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z0-9]|[0-9][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z]'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?:[A-Za-z][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z0-9]|[0-9][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z])(?s:.*)$'"
   },
   {
    "file": "arabic_digits_as_port.yml",
@@ -19,7 +19,7 @@
    "id": "e2d4b8f7-90a3-4b61-8c47-6a9f0d5e7b44",
    "level": "medium",
    "rule_sha256": "257eee2ed576be6025728f4de7b736ba12989e7661f555e4e3db1f82dee7a65e",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '(?i)\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\"'']?[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]{2,5}([\"''\\s]|$)'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?i:\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\"'']?[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]{2,5}([\"''\\s]|$))(?s:.*)$'"
   },
   {
    "file": "arabic_mark_inside_latin_word.yml",
@@ -27,7 +27,7 @@
    "id": "5e922379-dc4b-4e27-af81-2abf458f1ca9",
    "level": "high",
    "rule_sha256": "12b1a330b31349475c41585bba20b2b92566e0ba75ba5b12cc49a21b36af085e",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '[A-Za-z0-9][\\x{0640}\\x{064B}-\\x{065F}\\x{0670}]+[A-Za-z0-9]'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?:[A-Za-z0-9][\\x{0640}\\x{064B}-\\x{065F}\\x{0670}]+[A-Za-z0-9])(?s:.*)$'"
   },
   {
    "file": "blank_padding_before_file_ending.yml",
@@ -35,15 +35,15 @@
    "id": "be66daa7-32f6-479b-a626-9ff1bd1ba6de",
    "level": "high",
    "rule_sha256": "1799d5cc4a0a8fd1a4f413222a79ade6bda0b9e72625f2d524df2c5f77f62399",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND (\"Process Path\" MATCHES '[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$' OR \"Process Name\" MATCHES '[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$')"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND (\"Process Path\" MATCHES '^(?s:.*)(?:[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$)(?s:.*)$' OR \"Process Name\" MATCHES '^(?s:.*)(?:[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$)(?s:.*)$')"
   },
   {
    "file": "coded_direction_control_in_web_address.yml",
    "title": "Coded Reversing Character In Web Address",
    "id": "a31121ca-b3a1-4b0a-94a9-5335224e282b",
    "level": "high",
-   "rule_sha256": "f15a27bd9d5ed429cc2b08f0177717536452ffc06526dc6c6c7e7350fc560efc",
-   "query": "SELECT * FROM events WHERE URL MATCHES '(?i)%e2%80%a[de]'"
+   "rule_sha256": "24ae6ced7e33a2f5e740494f43dc82168701b98ecfa6331573f72af3597e484d",
+   "query": "SELECT * FROM events WHERE URL MATCHES '^(?s:.*)(?:[\\x{202D}\\x{202E}]|%[eE]2%80%[aA][dDeE]|\\\\x[eE]2\\\\x80\\\\x[aA][dDeE])(?s:.*)$'"
   },
   {
    "file": "direction_control_in_linux_script.yml",
@@ -51,7 +51,7 @@
    "id": "21f0939b-f267-49c8-8490-21c3f8ff809f",
    "level": "high",
    "rule_sha256": "f76ec91edf186c296c6bbe63d0d74c450a0d11f1bde2c682ceba930e8d051697",
-   "query": "SELECT * FROM events WHERE devicetype=11 AND Command MATCHES '[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$)'"
+   "query": "SELECT * FROM events WHERE devicetype=11 AND Command MATCHES '^(?s:.*)(?:[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$))(?s:.*)$'"
   },
   {
    "file": "direction_control_in_program_name.yml",
@@ -59,7 +59,7 @@
    "id": "5b8d6d0e-6c0f-4f6e-9a57-0c1f7d6b2a11",
    "level": "high",
    "rule_sha256": "5fd4b1d9337db27854882d73cb048ac6e1c667799928a32cad9f745dc297ae64",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND (\"Process Path\" MATCHES '[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$' OR \"Process Name\" MATCHES '[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$')"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND (\"Process Path\" MATCHES '^(?s:.*)(?:[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$)(?s:.*)$' OR \"Process Name\" MATCHES '^(?s:.*)(?:[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$)(?s:.*)$')"
   },
   {
    "file": "hidden_character_in_user_agent.yml",
@@ -67,7 +67,7 @@
    "id": "6cc6abd1-d1a9-4dc7-bf79-162ba8e64630",
    "level": "high",
    "rule_sha256": "da7ff4501ec255e81fe69593eb7429701c23dd0e954b103f1216f1443f9f45b2",
-   "query": "SELECT * FROM events WHERE \"User Agent\" MATCHES '[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]|\\\\x([eE]2\\\\x80\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\x81\\\\x[aA][06-9]|[cC]2\\\\x[aA][dD]|[dD]8\\\\x9[cC]|[eE][fF]\\\\x[bB][bB]\\\\x[bB][fF])'"
+   "query": "SELECT * FROM events WHERE \"User Agent\" MATCHES '^(?s:.*)(?:[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]|\\\\x([eE]2\\\\x80\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\x81\\\\x[aA][06-9]|[cC]2\\\\x[aA][dD]|[dD]8\\\\x9[cC]|[eE][fF]\\\\x[bB][bB]\\\\x[bB][fF]))(?s:.*)$'"
   },
   {
    "file": "hidden_character_inside_latin_word.yml",
@@ -75,7 +75,7 @@
    "id": "0b7a3f52-3b0c-4f0a-8a3e-5d0b8f1c9e22",
    "level": "high",
    "rule_sha256": "d6952c64fdeeb731c3fe95cc38c37aa629457af00ff7189e5f3508c61df362fc",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '[A-Za-z0-9][\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\"-])[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9]'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?:[A-Za-z0-9][\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\"-])[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9])(?s:.*)$'"
   },
   {
    "file": "long_dash_in_powershell.yml",
@@ -83,7 +83,7 @@
    "id": "c3c5cf56-b983-4581-97e4-7c33f95def0b",
    "level": "medium",
    "rule_sha256": "96186d7a6005ca96d5d7c38d3cf0e4c5cf619b35de3b6bd9f965f09e35100540",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '(?i)(powershell|pwsh).*\\s[\\x{2013}-\\x{2015}][A-Za-z]'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?i:(powershell|pwsh).*\\s[\\x{2013}-\\x{2015}][A-Za-z])(?s:.*)$'"
   },
   {
    "file": "lookalike_letter_inside_latin_word.yml",
@@ -91,7 +91,7 @@
    "id": "27402f17-516d-4cfa-a538-dee6fd758fa6",
    "level": "medium",
    "rule_sha256": "14e5197c29b6f128f842abab254b6c6d6386ed7b484b06dc9f0ea10af7bdb2eb",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '[A-Za-z][\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}]|[\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}][A-Za-z]'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?:[A-Za-z][\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}]|[\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}][A-Za-z])(?s:.*)$'"
   },
   {
    "file": "swapped_names_in_destructive_copy.yml",
@@ -99,7 +99,7 @@
    "id": "beebf8e3-303e-400f-8ab4-56fa71e04ff8",
    "level": "low",
    "rule_sha256": "96cd6d7d5aae2ed3028736892d9c430b0c503866090b160cf99fa4bb8ebf3ce4",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\"?\\s+(\"[^\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\"A-Za-z]*\"|[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\\s\"A-Za-z]*)\\s+\"?[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$)'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?:[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\"?\\s+(\"[^\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\"A-Za-z]*\"|[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\\s\"A-Za-z]*)\\s+\"?[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$))(?s:.*)$'"
   },
   {
    "file": "terminal_codes_in_command.yml",
@@ -107,7 +107,7 @@
    "id": "733eae01-1165-4060-8ca3-e393122be698",
    "level": "high",
    "rule_sha256": "bc6737841c49709a9524ffd5dc749129d4457ef861b468e7012c75b1bdac20c6",
-   "query": "SELECT * FROM events WHERE devicetype=11 AND Command MATCHES '\\x{001B}\\[[0-9;]*[A-HJKSTfsu]|\\x{001B}\\[([0-9;]*;)?8m'"
+   "query": "SELECT * FROM events WHERE devicetype=11 AND Command MATCHES '^(?s:.*)(?:\\x{001B}\\[[0-9;]*[A-HJKSTfsu]|\\x{001B}\\[([0-9;]*;)?8m)(?s:.*)$'"
   },
   {
    "file": "wide_characters_in_web_address.yml",
@@ -115,7 +115,7 @@
    "id": "f4d2c616-4c11-4748-8650-bcd9d981b16d",
    "level": "medium",
    "rule_sha256": "31b023e71444bbe78b34149398163b03cf6545fe31f481059bd5d83bbaa11df6",
-   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '[hH][tT][tT][pP][sS]?://[^/\\s]*[\\x{FF01}-\\x{FF5E}]'"
+   "query": "SELECT * FROM events WHERE devicetype=12 AND Command MATCHES '^(?s:.*)(?:[hH][tT][tT][pP][sS]?://[^/\\s]*[\\x{FF01}-\\x{FF5E}])(?s:.*)$'"
   }
  ]
 }

@@ -92,6 +92,30 @@ jobs:
       - name: The rule packs are what the rules and the converters give now
         run: python tools/build_rule_packs.py --check ${{ matrix.targets }}
 
+  pack-engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Every pack is well written, finds every trick, and stays quiet on harmless events
+        run: |
+          java -version
+          grep --version | head -1
+          python tools/check_packs.py
+      - name: The Elastic packs do the same in the real Elasticsearch
+        run: |
+          python lab/elastic/lab.py setup --without-kibana
+          python lab/elastic/lab.py start
+          python lab/elastic/packs.py
+      - name: Stop Elasticsearch
+        if: always()
+        run: python lab/elastic/lab.py stop
+
   action:
     runs-on: ubuntu-latest
     steps:

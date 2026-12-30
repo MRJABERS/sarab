@@ -54,5 +54,6 @@ PATTERNS = {
         f"(\"[^\"A-Za-z{RTL}]*[{RTL}][^\"A-Za-z]*\"|[^ \t\"A-Za-z{RTL}]*[{RTL}][^ \t\"A-Za-z]*)"
         f"[ \t]+\"?[^ \t\"A-Za-z{RTL}]*[{RTL}].*[ \t].({anycase('mir')}|{anycase('purge')}|{anycase('mov')}[eE]?)"
         "([ \t].*)?"),
-    "coded_direction_control_in_web_address.yml": ("url.original", ".*%[eE]2%80%[aA][dDeE].*"),
+    "coded_direction_control_in_web_address.yml": (
+        "url.original", ".*[\u202d\u202e].*|.*(%|.x)[eE]2(%|.x)80(%|.x)[aA][dDeE].*"),
 }

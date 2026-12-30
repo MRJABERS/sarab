@@ -2,12 +2,15 @@
 import argparse
 import json
 import os
+import signal
 import sys
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import __version__, allow, batch, changes, code, config, output, packs, virustotal
+from . import __version__, allow, batch, changes, code, config, output, packs, resume, virustotal
 from .checks import SEVERITIES
 from .display import reveal
 from .engine_check import check
@@ -91,8 +94,9 @@ def cmd_scan(a):
             text += [describe(f) + "\n" for f in report.findings]
             counts = (", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s])
                       or "nothing suspicious")
-            allowed = f" ({report.allowed_count} more allowed by {a.allow})" if report.allowed_count else ""
-            text.append(f"{shown}: {report.records} records checked, {counts}{allowed}")
+            if report.allowed_count:
+                counts += f" ({report.allowed_count} more allowed by {allow.names(a.allow)})"
+            text.append(f"{shown}: {report.records} records checked, {counts}")
             if report.total > len(report.findings):
                 text.append(f"Only the first {len(report.findings)} are shown. Use --limit to see more.")
     if form == "text" and len(results) > 1:
@@ -129,6 +133,11 @@ def cmd_watch(a):
     if not Path(a.file).is_file():
         print(f"Not found: {a.file}", file=sys.stderr)
         return 2
+    try:
+        state = resume.State(a.state, a.file) if a.state else None
+    except resume.StateError as e:
+        print(e, file=sys.stderr)
+        return 2
 
     def emit(finding):
         if a.format == "json":
@@ -143,12 +152,25 @@ def cmd_watch(a):
             hook.send(a.file, finding)
 
     senders = [s for s in (syslog, hook) if s]
+    waiting = state.waiting if state else {}
+    for s in senders:
+        s.restore(waiting.pop(s.name, []))
+    spot = state.place if state else None
+
+    def save(place):
+        nonlocal spot
+        spot = place
+        if state and (problem := state.save(place, waiting | {s.name: s.waiting() for s in senders})):
+            print(problem, file=sys.stderr)
+
     deadline = time.monotonic() + a.stop_after if a.stop_after else None
-    print(f"Watching {a.file}. Press Ctrl+C to stop.", file=sys.stderr)
+    where = f" from line {spot['line'] + 1}" if spot else ""
+    print(f"Watching {a.file}{where}. Press Ctrl+C to stop.", file=sys.stderr)
     try:
-        watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
-                     stop=lambda: deadline is not None and time.monotonic() > deadline,
-                     idle=lambda: [s.flush() for s in senders])
+        with stop_signals() as asked:
+            watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
+                         stop=lambda: bool(asked) or deadline is not None and time.monotonic() > deadline,
+                         idle=lambda: [s.flush() for s in senders], place=spot, save=save)
     except KeyboardInterrupt:
         pass
     except (OSError, LookupError) as e:
@@ -156,8 +178,32 @@ def cmd_watch(a):
         return 2
     finally:
         for s in senders:
-            s.close()
+            s.close(kept=state is not None and not state.problem)
+        if spot:
+            save(spot)                                  # what was sent just now does not wait any more
     return 0
+
+
+@contextmanager
+def stop_signals():
+    """A list that gets an item when Sarab should stop: Ctrl+C, or a service manager that ends the program. The line
+    that is being checked is finished first. A second Ctrl+C stops at once."""
+    asked = []
+
+    def stop(number, frame):
+        if asked:
+            raise KeyboardInterrupt
+        asked.append(number)
+
+    if threading.current_thread() is not threading.main_thread():
+        yield asked
+        return
+    before = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield asked
+    finally:
+        for number, old in before.items():
+            signal.signal(number, old)
 
 
 def cmd_code(a):
@@ -195,7 +241,7 @@ def cmd_code(a):
         total = sum(r.counts[s] for _, r in results for s in SEVERITIES)
         allowed = sum(r.allowed_count for _, r in results)
         lines.append(f"{read} files checked, {total or 'nothing suspicious'} found"
-                     + (f" ({allowed} more allowed by {a.allow})" if allowed else "")
+                     + (f" ({allowed} more allowed by {allow.names(a.allow)})" if allowed else "")
                      + (f"; {len(skipped)} binary or very big files skipped" if skipped else ""))
         result = "\n".join(lines) + "\n"
     elif a.format == "sarif":
@@ -214,6 +260,49 @@ def cmd_code(a):
         sys.stdout.write(result)
     worst = [s for _, r in results for s in SEVERITIES if r.counts[s]]
     return 1 if any(output.at_least(s, a.fail_on) for s in worst) else 0
+
+
+def cmd_config(a):
+    """Checks a settings file and everything it names, and shows what the settings are in the end."""
+    try:
+        settings = config.load(a.file)
+        for command in config.OPTIONS:
+            check_choices(a.subs[command], settings, command)
+        settings.apply()                                # an allow file can name one of the team's own checks
+        files = list(dict.fromkeys(f for section in settings.options.values() for f in section.get("allow", [])))
+        rules = [(f, allow.load(f)) for f in files]
+    except (config.ConfigError, allow.AllowError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    print(reveal(f"Read: {', then '.join(settings.files)}"))
+    for command, section in settings.options.items():
+        if section:
+            print(f"\n[{command}]")
+        for key, value in section.items():
+            if key == "webhook":                        # its address is a secret: whoever has it can post
+                value = "(not shown, because it is a secret)"
+            line = f"{key.replace('_', '-')} = {json.dumps(value, ensure_ascii=False)}"
+            print(reveal(f"  {line:45} from {settings.sources[command, key]}"))
+    if settings.checks:
+        print("\nYour own checks")
+    for c in settings.checks:
+        print(reveal(f"  {c.id} ({c.severity}){'':10} from {settings.sources['check', c.id]}"))
+    if rules:
+        print("\nAllow files")
+    for name, entries in rules:
+        print(reveal(f"  {name}: {len(entries)} entries, {len(allow.ended(entries))} have ended"))
+    everything = [r for _, entries in rules for r in entries]
+    warn_about(everything)
+    return 1 if allow.ended(everything) else 0
+
+
+def check_choices(parser, settings, command):
+    """Stops if an option has a value that its command does not know, such as format = "pdf"."""
+    options = settings.options.get(command, {})
+    for action in parser._actions:
+        if action.dest in options and action.choices and options[action.dest] not in action.choices:
+            raise config.ConfigError(f"{settings.sources[command, action.dest]}: {action.dest.replace('_', '-')} "
+                                     f"must be one of {', '.join(action.choices)}")
 
 
 def cmd_web(a):
@@ -315,11 +404,13 @@ def _main(argv):
     s.add_argument("file", help="the log file to follow (JSON lines or text)")
     s.add_argument("--format", choices=["text", "json", "cef"], default="text", help="how findings are printed")
     s.add_argument("--syslog", help="also send each finding as CEF to this syslog server: HOST:PORT for UDP, "
-                                      "tls://HOST:PORT for encrypted")
+                                      "tcp://HOST:PORT, or tls://HOST:PORT for encrypted")
     s.add_argument("--webhook", help="also post each finding to this chat webhook (Slack, Teams), at most 20 a minute")
     s.add_argument("--allow-private", action="store_true",
                    help="the syslog server or webhook may be inside your own network")
     s.add_argument("--from-start", action="store_true", help="check what is already in the file first")
+    s.add_argument("--state", metavar="FILE", help="remember the place in this file, so a restart goes on from there. "
+                                                   "One state file for each log")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.add_argument("--config", help="a settings file with your own checks")
     s.add_argument("--interval", type=float, default=1.0, help=argparse.SUPPRESS)
@@ -378,21 +469,19 @@ def _main(argv):
     s.add_argument("--to", help="the SIEM: " + ", ".join(packs.targets()))
     s.add_argument("--out", help="a folder: one file per rule, instead of printing them")
     s.set_defaults(run=cmd_rules)
+    s = sub.add_parser("config", help="check a settings file, and show what the settings are in the end")
+    s.add_argument("file", help="the settings file, such as sarab.toml")
+    s.set_defaults(run=cmd_config, subs=subs)
     a = ap.parse_args(argv)
     a.settings = None
     if getattr(a, "config", None):
         try:
             a.settings = config.load(a.config)
+            check_choices(subs[a.command], a.settings, a.command)
         except config.ConfigError as e:
             print(e, file=sys.stderr)
             return 2
-        options = a.settings.options.get(a.command, {})
-        for action in subs[a.command]._actions:
-            if action.dest in options and action.choices and options[action.dest] not in action.choices:
-                print(f"{a.config}: {action.dest.replace('_', '-')} must be one of "
-                      f"{', '.join(action.choices)}", file=sys.stderr)
-                return 2
-        subs[a.command].set_defaults(**options)         # the command line still wins
+        subs[a.command].set_defaults(**a.settings.options.get(a.command, {}))   # the command line still wins
         settings = a.settings
         a = ap.parse_args(argv)
         a.settings = settings

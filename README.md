@@ -71,13 +71,14 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab scan FILE --format html --out report.html` | a report page to share: no scripts, works offline |
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
-| `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
+| `sarab scan FILE --allow sarab-allow.toml` | leaves out findings you checked and allowed |
 | `sarab scan FILE --virustotal` | also asks VirusTotal about the disguised files, by hash |
 | `sarab watch FILE` | follows a growing log and reports findings as they happen |
 | `sarab code FOLDER` | checks source code for Trojan Source, hidden messages and fake names |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
+| `sarab config FILE` | checks a settings file and its allow files, and shows where each setting comes from |
 
 Sarab has 19 log checks. They do not only look for tricks somebody listed. Sarab works out what each unusual
 word *looks like*, using Unicode's own list of lookalike characters and the characters Windows turns into normal
@@ -151,9 +152,10 @@ It finds:
 - **Direction controls** that reorder a line, and **invisible characters** in names and strings.
 - **Hidden messages** that people cannot see but AI coding assistants read. Sarab shows what they say, also when the
   characters are written as `\u` codes in JSON, YAML or TOML.
-- **Instructions in the hidden parts of a page**, such as a Markdown comment that says "ignore the previous instructions".
+- **Instructions in the hidden parts of a page**, such as a Markdown comment or white text that says "ignore the previous
+  instructions". In a normal code comment this is only "low", because people can read it.
 - **Lookalike names** (CVE-2021-42694), and styled letters that Python runs as normal ones.
-- **File names** that are not what they look like, and raw terminal codes.
+- **File names** that are not what they look like, such as `invoice.pdf.exe`, and raw terminal codes.
 
 A lookalike in a file that decides how the project is built, or who gets in, counts as "high". Persian and Hindi words,
 emoji, and Arabic text with its own marks are left alone. `--since` also reads files that a change tries to hide from
@@ -219,8 +221,8 @@ reason = "Our Arabic printer installer, checked on 29 Dec 2026"
 ```
 
 ```
-sarab scan logs.jsonl --allow sarab.toml
-sarab scan logs.jsonl --baseline sarab.toml     starts a file with every finding you have today
+sarab scan logs.jsonl --allow sarab-allow.toml
+sarab scan logs.jsonl --baseline sarab-allow.toml     starts a file with every finding you have today
 ```
 
 An entry can match on `check`, `text`, `field`, `file` and `where`; `field` and `file` take `*` and `?`.
@@ -235,7 +237,9 @@ Sarab only reads an allow file when you name it, so nobody can silence it by dro
 sarab watch /var/log/nginx/access.log
 sarab watch app.jsonl --syslog 10.0.0.5:514 --allow-private     also sends each finding to your SIEM as CEF
 sarab watch app.jsonl --syslog tls://siem.example.com:6514      the same, encrypted
+sarab watch app.jsonl --syslog tcp://10.0.0.5:601 --allow-private   over TCP, only inside your own network
 sarab watch app.jsonl --webhook https://hooks.slack.com/services/...
+sarab watch app.jsonl --state app.state      after a restart, goes on where it stopped
 ```
 
 Sarab follows the file like `tail -f` and reports each finding as soon as the line is written. It keeps
@@ -248,7 +252,11 @@ ArcSight, QRadar and most SIEMs); `--webhook` posts a short message to Slack, Te
 - **Encryption:** nothing goes over the internet without TLS, and the certificate is always checked.
 - **If the other side is down:** Sarab waits 1, 2, 4... seconds and tries again, and says at the end what did not arrive.
   Error messages never show the webhook address, because it is a secret. Plain syslog (UDP) gives no sign that a message
-  arrived.
+  arrived, and with TCP the last message can be lost when the server crashes.
+- **After a restart:** with `--state FILE` no line is skipped, also when the log was rotated in between (`app.log.1`,
+  `app.log.2.gz`, `app.log-20261230`), as long as the old file is still in the same folder. If it is gone, Sarab says so.
+  Give each log its own state file. It holds a place and two fingerprints, and the findings that wait for your SIEM. If
+  Sarab is killed in the moment between sending and saving, that one finding can be sent twice.
 
 ## Team settings and your own checks
 
@@ -278,6 +286,16 @@ sarab scan logs/ --config sarab.toml
 
 Options typed on the command line win over the file. Your checks appear in every output, SARIF included,
 and allow files can name them. They are regular expressions run on every value, so keep them simple.
+
+A team can start from the settings of the whole company, on the first line of its own file:
+
+```toml
+extends = "../company/sarab.toml"
+```
+
+The team's file wins. Only `allow` and `exclude` are added together, so the company's allow file still counts.
+`sarab config sarab.toml` checks everything and shows where each setting comes from. It stops with code 2 if something is
+wrong, and with code 1 if an allowed finding has passed its `expires` date. More in [docs/teams.md](docs/teams.md).
 
 ## How Sarab is checked
 

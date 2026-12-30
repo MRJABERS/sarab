@@ -19,10 +19,21 @@ Each pack must find the 15 tricks and all their variants (4,550 events; 3,864 fo
 `sentinel-web`, which have fewer rules). It must also stay quiet on 3,828 harmless events. All of them do, apart from
 the two known cases below. Repeat it with `python tools/check_packs.py`, and with `lab/elastic/packs.py` for Elastic.
 
-GitHub also builds every pack again on every change, and stops if one no longer matches Sarab's rules.
+On every change GitHub:
+
+- builds every pack again, and stops if one no longer matches Sarab's rules
+- compares each whole query with the only form its product should get: table, field names, quotes, escapes, length
+- runs every pack on the tricks and the harmless events, in the engine named above
+- starts the real Elasticsearch and runs both Elastic packs in it
 
 **Before you use a pack, check the field names on your own logs.** They differ between setups, and no test here can see
 that. In QRadar, add `LAST 24 HOURS` or another time: without one, a search reads only the last 5 minutes.
+
+Two things the vendors' pages do not say, so check them first in the real product:
+
+- **QRadar**: whether `MATCHES` looks for a pattern anywhere in the text, or wants the whole text to fit. The pack is
+  written so the answer is the same either way.
+- **Cortex**: the same question for `~=`. The pack expects it to look anywhere in the text.
 
 ## Two known false alarms
 
@@ -58,8 +69,15 @@ Why the difference:
 
 - **A rule reads the text as it is stored.** The scanner first undoes codes, up to 3 layers deep.
 - **A rule needs a list.** The scanner works out what a word looks like, from Unicode's own tables.
-- **Apache writes hidden characters as `\xe2\x80\x8c`.** Sarab's user agent rule looks for both forms. The others look only
-  for the character itself, so on Apache logs use the scanner. Wazuh's own Apache reader cannot read such a line at all;
-  the [Wazuh lab](../lab/wazuh) has a small decoder for it.
+- **Apache writes hidden characters as `\xe2\x80\x8c`.** Sarab's two web rules look for both forms, but a rule only sees
+  what the SIEM kept of the line:
+
+  | The character is in | Elastic 9.6.0 | Wazuh 5.0.0 |
+  |---|---|---|
+  | the browser name | read, and Sarab's rule finds it | the line is not read at all; the [lab](../lab/wazuh) has a small decoder for it |
+  | the web address | the line is read, but **the address is thrown away**: no rule about addresses can see it | read, and the rules find it |
+
+  So in each of them one unusual character, in the right place, hides a whole attack from the rules. The scanner reads the
+  log file itself and finds it in both places. More in the [Elastic](../lab/elastic) and [Wazuh](../lab/wazuh) labs.
 
 So use the rules for a quick start, and the scanner where it matters.

@@ -34,10 +34,21 @@ def _name(text):
     return text
 
 
+def _new_name(line):
+    """The name in a "diff --git a/NAME b/NAME" line, or None if the two names are not the same."""
+    rest = line[len("diff --git "):].rstrip("\r")
+    middle = len(rest) // 2
+    first, second = rest[:middle], rest[middle + 1:]
+    if len(rest) % 2 == 0 or rest[middle] != " ":
+        return None
+    first, second = _name(first), _name(second)
+    return second[2:] if first[:2] == "a/" and second[:2] == "b/" and first[2:] == second[2:] else None
+
+
 def parse(patch):
     """{file: (is it a new file, [(line number, added line)])} from a unified diff."""
     files, name, new, old_left, new_left, number = {}, None, False, 0, 0, 0
-    source = ""
+    source, header, bare = "", None, set()
     for line in patch.split("\n"):
         if old_left > 0 or new_left > 0:                # inside a hunk: only its first character counts
             sign = line[:1]
@@ -49,7 +60,13 @@ def parse(patch):
             if sign in ("-", " ", "", "\r"):
                 old_left -= 1
             continue
-        if line.startswith("--- "):
+        if line.startswith("diff --git "):
+            header = _new_name(line)
+        elif line.startswith("new file mode ") and header:          # an empty or binary file has no +++ line
+            bare.add(header)
+        elif line.startswith(("rename to ", "copy to ")):           # neither has a renamed file with no other change
+            files.setdefault(_name(line.split(" to ", 1)[1]), (True, []))
+        elif line.startswith("--- "):
             source = _name(line[4:])
         elif line.startswith("+++ "):
             target = _name(line[4:])
@@ -57,6 +74,7 @@ def parse(patch):
             name = None if target == "/dev/null" else target
             if name and name.startswith("b/") and (new or source.startswith("a/")):
                 name = name[2:]
+            bare.discard(header)
             if name:
                 files.setdefault(name, (new, []))
         elif line.startswith("@@"):
@@ -68,6 +86,8 @@ def parse(patch):
             old_left, number, new_left = int(m[1] or 1), int(m[2]), int(m[3] or 1)
     if old_left > 0 or new_left > 0:
         raise ChangeError("this patch ends in the middle of a change")
+    for name in sorted(bare):
+        files.setdefault(name, (True, []))
     return files
 
 

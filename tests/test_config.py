@@ -58,7 +58,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_clear_errors(self):
         cases = {"[scna]\n": "unknown section", "[scan]\nfail_on = 1\n": "unknown option fail_on",
-                 "[scan]\nlimit = 'ten'\n": "limit must be int", "[[check]]\nid = 'x'\n": "severity is needed",
+                 "[scan]\nlimit = 'ten'\n": "limit must be a whole number", "[[check]]\nid = 'x'\n": "severity is needed",
                  TOR.replace("tor-address-test", "Bad Id"): "lowercase",
                  TOR.replace("tor-address-test", "override"): "already one of Sarab's checks",
                  TOR.replace("'[a-z2-7]{56}\\.onion\\b'", "'(unclosed'"): "not a valid regular expression",
@@ -112,12 +112,94 @@ class ConfigTests(unittest.TestCase):
     def test_values_that_cannot_work(self):
         for text, message in {"[scan]\nlimit = 0\n": "limit must be at least 1", "[scan]\njobs = -1\n": "at least 0",
                               '[watch]\nencoding = "arabic-7"\n': "unknown encoding",
-                              '[watch]\nallow-private = "yes"\n': "allow-private must be bool",
-                              "[scan]\nlimit = true\n": "limit must be int"}.items():
+                              '[watch]\nallow-private = "yes"\n': "allow-private must be true or false",
+                              "[scan]\nlimit = true\n": "limit must be a whole number",
+                              "[scan]\nallow = 3\n": "allow must be text in quotes, or a list of texts",
+                              "[scan]\nallow = [3]\n": "allow must be a list of texts"}.items():
             with self.subTest(text), self.assertRaisesRegex(config.ConfigError, message):
                 config.load(self.file(text))
         self.assertEqual(config.load(self.file("[watch]\nallow-private = true\n")).options["watch"],
                          {"allow_private": True})
+
+    def shared(self):
+        """A company's settings, and those of a team in another folder that start from them."""
+        (self.root / "company").mkdir()
+        (self.root / "team").mkdir()
+        self.file('[[allow]]\ncheck = "direction-in-program"\ntext = "invoice"\nreason = "a test"\n', "company/allow.toml")
+        self.file('[[allow]]\ncheck = "tor-address-test"\ntext = "aaaa"\nreason = "our relay"\n', "team/allow.toml")
+        self.file('[scan]\nfail-on = "low"\nlimit = 50\nallow = "allow.toml"\n[code]\nexclude = ["*.min.js"]\n'
+                  '[watch]\nwebhook = "https://hooks.example.com/secret-part"\n' + TOR, "company/sarab.toml")
+        return self.file('extends = "../company/sarab.toml"\n[scan]\nfail-on = "high"\nallow = "allow.toml"\n'
+                         '[code]\nexclude = ["vendor/*", "*.min.js"]\n', "team/sarab.toml")
+
+    def test_a_team_starts_from_the_company(self):
+        settings = config.load(self.shared())
+        self.assertEqual((settings.options["scan"]["fail_on"], settings.options["scan"]["limit"]), ("high", 50))
+        self.assertEqual(settings.options["code"]["exclude"], ["*.min.js", "vendor/*"])
+        self.assertEqual([Path(f).parent.name for f in settings.options["scan"]["allow"]], ["company", "team"])
+        self.assertEqual([Path(f).parent.name for f in settings.files], ["company", "team"])
+        self.assertEqual([c.id for c in settings.checks], ["tor-address-test"])
+
+    def test_both_allow_files_are_used(self):
+        settings = self.shared()
+        status, out, err = self.run_sarab("scan", str(self.log), "--config", settings)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("nothing suspicious (2 more allowed by ", out)
+        status, out, _ = self.run_sarab("scan", str(self.log), "--config", settings, "--allow",
+                                        str(self.root / "team/allow.toml"))
+        self.assertEqual(status, 1)                             # the command line wins: one file only
+
+    def test_a_team_can_change_a_check_of_the_company(self):
+        self.shared()
+        path = self.file('extends = "../company/sarab.toml"\n' + TOR.replace('"medium"', '"high"'), "team/own.toml")
+        self.assertEqual([(c.id, c.severity) for c in config.load(path).checks], [("tor-address-test", "high")])
+
+    def test_the_last_of_several_files_wins(self):
+        self.file('[scan]\nlimit = 1\nfail-on = "low"\n', "one.toml")
+        self.file("[scan]\nlimit = 2\n", "two.toml")
+        settings = config.load(self.file('extends = ["one.toml", "two.toml"]\n'))
+        self.assertEqual(settings.options["scan"], {"limit": 2, "fail_on": "low"})
+
+    def test_clear_errors_when_files_extend_each_other(self):
+        self.file('extends = "sarab.toml"\n', "other.toml")
+        self.file("[scan]\nlimt = 3\n", "wrong.toml")
+        for n in range(12):
+            self.file(f'extends = "chain{n + 1}.toml"\n', f"chain{n}.toml")
+        for text, message in {'extends = "other.toml"\n': "in a circle",
+                              'extends = "sarab.toml"\n': "in a circle",
+                              'extends = "missing.toml"\n': "Could not open the settings file",
+                              'extends = "wrong.toml"\n': r"(?s)wrong\.toml, \[scan\]: unknown option limt.*named in extends, in .*sarab\.toml",
+                              'extends = "chain0.toml"\n': "more than 10 settings files",
+                              "extends = 3\n": "extends must be text",
+                              'extends = [""]\n': "extends must be text",
+                              '[scan]\nextends = "one.toml"\n': "at the top of the file",
+                              'extends = "https://example.com/sarab.toml"\n': "not a web address"}.items():
+            with self.subTest(text), self.assertRaisesRegex(config.ConfigError, message):
+                config.load(self.file(text))
+
+    def test_config_command_shows_where_each_part_comes_from(self):
+        status, out, err = self.run_sarab("config", self.shared())
+        self.assertEqual((status, err), (0, ""))
+        self.assertRegex(out, r'fail-on = "high" +from .*team')
+        self.assertRegex(out, r"limit = 50 +from .*company")
+        self.assertRegex(out, r"exclude = .*from .*company.*, .*team")
+        self.assertRegex(out, r"tor-address-test \(medium\) +from .*company")
+        self.assertEqual(out.count("1 entries, 0 have ended"), 2)
+        self.assertNotIn("secret-part", out)
+        self.assertIn("not shown", out)
+
+    def test_config_command_stops_a_pipeline(self):
+        self.file('[[allow]]\ncheck = "override"\ntext = "abc"\nreason = "old"\nowner = "Huda"\nexpires = 2026-01-31\n', "ended.toml")
+        self.file('[[allow]]\nchek = "override"\nreason = "typo"\n', "typo.toml")
+        for text, code, message in (('[scan]\nallow = "ended.toml"\n', 1, r"ended on 2026-01-31.*Ask Huda"),
+                                    ('[scan]\nallow = "typo.toml"\n', 2, "unknown key chek"),
+                                    ('[scan]\nallow = "nowhere.toml"\n', 2, "Could not open the allow file"),
+                                    ('[watch]\nformat = "html"\n', 2, r"sarab\.toml: format must be one of"),
+                                    ("[scan]\nlimt = 3\n", 2, "unknown option limt")):
+            with self.subTest(text):
+                status, _, err = self.run_sarab("config", self.file(text))
+                self.assertEqual(status, code)
+                self.assertRegex(err, message)
 
     def test_code_exclude(self):
         src = self.root / "src"

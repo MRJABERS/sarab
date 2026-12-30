@@ -1,8 +1,9 @@
 metadata:
   title: Coded Reversing Character In Web Address
   author: MRJABERS
-  description: Detects U+202E or U+202D in coded form in a web address, used to disguise
-    file endings.
+  description: Detects U+202E or U+202D in a web address, used to disguise file endings.
+    Looks for the character itself, for %E2%80%AE, and for \xe2\x80\xae, which Apache
+    writes when the character was sent as it is.
 status: experimental
 level: high
 logsource:
@@ -11,4 +12,4 @@ enabled: true
 detection:
   condition: selection
   selection:
-    url.original|re: .*%[eE]2%80%[aA][dDeE].*
+    url.original|re: .*[‭‮].*|.*(%|.x)[eE]2(%|.x)80(%|.x)[aA][dDeE].*

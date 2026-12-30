@@ -44,7 +44,7 @@ lines marked `HIDDEN`: Wazuh caught the plain attack but missed the tricked one.
 python web_reader.py
 ```
 
-The same SQL injection request is sent with different browser names. With a hidden
+The same SQL injection request is sent with different browser names and addresses. With a hidden
 character, an accented letter or an Arabic word in the name, Wazuh cannot read the line,
 so none of its web rules check it.
 
@@ -80,6 +80,10 @@ The other 11 attacks were not caught even when written plainly, so their tricks 
 tricked attacks, and 300 of 300 other variants of them. Without the decoder it is 14 of 15: Wazuh cannot
 read the line with the hidden browser name at all (see below).
 
+Repeated on 30 December 2026 after the web address rule was changed: 15 of 15 and 300 of 300 in three runs. A run right
+after the new rules were loaded missed one trick (hidden-joiner), and the next one found it. So if a trick is missed
+directly after loading, run the script again.
+
 **False alarms on Sarab's normal events.** Wazuh's own rules fired on 2 (7-Zip and tar
 making archives: low-level notices, not attack alerts). Sarab's rules fired on 1: an Arabic
 program name ending in an invisible right-to-left mark before `.exe`. Some Arabic keyboards
@@ -89,6 +93,9 @@ type that mark, so this alarm can happen on honest files. Sarab's own scanner ha
 When the browser name in the same line had a hidden character, an accented letter, an
 Arabic word or a tab, Wazuh could not read the line and caught nothing. That is not only
 an attack trick: an Arabic app name in a real visitor's browser name would do it too.
+
+The web address does not have this problem (30 December 2026): with `\xc3\xa9` or `\xe2\x80\xae` in the address, Wazuh
+read the line and caught the SQL injection. Elastic is the other way round, see the [Elastic lab](../elastic).
 
 A rule cannot fix this. Wazuh's rules cannot look at the original line (`event.original` never matched), and
 Wazuh's default settings do not keep unread lines (`index_unclassified_events` is off). The cause is that

@@ -24,6 +24,39 @@
 - What stands before the damage in a cut `.gz` file is always checked. Before, a small file could be lost as a whole.
 - GitHub compares the speed and memory of each change with the last release.
 
+**SIEM rules**
+
+- The web address rule also finds a reversing character that was sent as it is, which Apache writes as `\xe2\x80\xae`.
+- The QRadar searches give the same result whether `MATCHES` looks inside the text or wants all of it to fit. IBM's
+  pages do not say which it is.
+- GitHub checks the form of every query, runs every pack in its own regex engine, and runs both Elastic packs in the
+  real Elasticsearch.
+- The labs show that Elastic drops a web address with one raw letter in it, and that Wazuh cannot read a line with one in
+  the browser name. [docs/siem.md](docs/siem.md) says what each SIEM loses.
+
+**Settings for a whole company**
+
+- `extends` lets a team start from shared settings and change only what it needs. `sarab config FILE` checks the files
+  and shows where each setting comes from.
+- `allow` in a settings file can be a list, and is looked for beside that file first.
+
+**Checking code**
+
+- Instructions for AI assistants are also found in comments of any file (low), in link titles, and in parts of a page
+  that nobody sees: white text, text outside the page, templates.
+- Hidden messages written as HTML number codes are found.
+- More deceptive file names: two endings, many spaces before the real ending, control characters, a dot or space at the
+  end. With `--diff`, the names of new, renamed, empty and binary files are checked too.
+
+**Watching a live log**
+
+- `--state FILE` remembers the place. After a restart no line is lost and no finding is repeated, also when the log was
+  renamed, copied or packed in between. Findings your SIEM has not taken yet are sent then.
+- When a log is replaced, the last lines of the old file are read first if that file is still there.
+- `--syslog tcp://HOST:PORT`, inside your own network. If the server closes the connection, Sarab connects again before it
+  sends.
+- A service manager can stop it (SIGTERM) without losing its place.
+
 **Output**
 
 - JSON, CSV and SARIF carry `schema_version`. [docs/output.md](docs/output.md) says what may change and what may not.

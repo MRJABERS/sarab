@@ -19,7 +19,8 @@ into `files/` when you run the lab. They are under the Elastic License 2.0, so t
 Run these from this folder (`lab/elastic`):
 
 ```
-python lab.py setup            first time only: downloads Elasticsearch and Kibana 9.6.0 (about 5 GB)
+python lab.py setup            first time only: downloads Elasticsearch and Kibana 9.6.0 (about 5 GB;
+                               --without-kibana downloads only the first)
 python lab.py start            Elasticsearch only, about 1 minute
 python lab.py start --kibana   with Kibana too, about 2 to 3 minutes
 python lab.py password         where to find the password for the user elastic
@@ -49,7 +50,7 @@ python web_reader.py
 ```
 
 The same SQL injection request is sent through Elastic's own Apache pipeline with different
-browser names.
+browser names and addresses. Then both ready-made packs look for 18 hidden and direction characters in the lines.
 
 **3. Convert Sarab's rules and try them.**
 
@@ -61,7 +62,16 @@ Sarab's 14 Sigma rules are converted to EQL with pySigma, Elastic's Windows fiel
 few for Linux and web logs, then run on the same events, and on 4,535 variants of the tricks and 1,746
 harmless events from `tools/variants.py`.
 
-**4. Look at the events in Kibana.** Start the lab with `--kibana`, open Discover and pick the
+**4. Run the ready-made packs, as `sarab rules` prints them.**
+
+```
+python packs.py
+```
+
+The EQL pack runs as EQL searches, and the Lucene pack the way Kibana's search box sends it. It takes about
+20 seconds. GitHub runs this on every change to Sarab.
+
+**5. Look at the events in Kibana.** Start the lab with `--kibana`, open Discover and pick the
 `Sarab events` data view to read the events one by one.
 
 ## Results on 29 December 2026
@@ -111,6 +121,22 @@ line and kept the attack in `url.original`, whatever the browser name contained.
 the browser name exactly as Apache wrote it: a hidden character arrives as the 12 letters
 `\xe2\x80\x8c`, not as the character. A rule that looks only for the hidden character itself cannot
 find it in Apache logs read this way, so Sarab's rule looks for the `\x` text too.
+
+**The web address that disappears** (30 December 2026). A browser sends an unusual letter in an address as `%C3%A9`, but a
+tool such as `curl` can send the bytes as they are, and Apache then writes `\xc3\xa9`. Elastic's pipeline reads such a line
+without an error, but **leaves out the whole address**: `url.original`, `url.path` and `url.query` are not there. So an
+SQL injection with `&x=é` added to it is not seen by any rule that looks at the address. The line itself is still in
+`event.original`. The cause is the pipeline's `uri_parts` step, which refuses the address and is set to ignore that.
+Until that changes, search `event.original` for `\\x`, or let Sarab's scanner read the log file itself: it finds them.
+
+What the two web rules found in Apache lines that went through Elastic's pipeline, for 18 hidden and direction characters
+(both packs, the same result):
+
+| Where the character was | Found | Why |
+|---|---|---|
+| in the browser name | 18 of 18 | |
+| in the address, as `%E2%80%AE` | 2 of 18 | on purpose: only U+202D and U+202E. Normal Persian and Arabic addresses have the others |
+| in the address, as `\xe2\x80\xae` | 0 of 18 | the address is not there, see above |
 
 ## What Elastic's regex supports
 
