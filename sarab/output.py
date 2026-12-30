@@ -83,9 +83,12 @@ def artifact(name):
     # A space, a # or a hidden character in a name has to be a code, or the address is not valid. Linux allows any
     # bytes in a name, and Python keeps the ones that are not text as half characters.
     try:
-        data = name.replace("\\", "/").encode("utf-8", "surrogateescape")
+        name = name.replace("\\", "/")
+        while name.startswith("./"):                    # the same file, so it has to get the same address
+            name = name[2:].lstrip("/")
+        data = name.encode("utf-8", "surrogateescape")
     except UnicodeEncodeError:
-        data = name.replace("\\", "/").encode("utf-8", "replace")
+        data = name.encode("utf-8", "replace")
     return quote(data)
 
 
@@ -104,7 +107,9 @@ def _suppression(why):
             "justification": reveal(why)}
 
 
-def sarif(results, checks=CHECKS):
+def sarif(results, checks=CHECKS, hide_allowed=False):
+    """hide_allowed: leave allowed findings out. GitHub's page on SARIF does not name suppressions, so it may show
+    them as open."""
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
               "fullDescription": {"text": c.why},
               "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n"
@@ -122,7 +127,7 @@ def sarif(results, checks=CHECKS):
     for name, report in results:
         if report.problem:                              # the file was not read to its end
             problems.append({"level": "error", "message": {"text": reveal(f"{name}: {report.problem}")}})
-        for f, why in [(f, None) for f in report.findings] + report.allowed:
+        for f, why in [(f, None) for f in report.findings] + ([] if hide_allowed else report.allowed):
             location = {"physicalLocation": {"artifactLocation": {"uri": artifact(name)}},
                         "logicalLocations": [{"name": reveal(f"{f.where}, {f.field}")}]}
             m = _LINE.match(f.where)
@@ -131,6 +136,8 @@ def sarif(results, checks=CHECKS):
                 column = _COLUMN.match(f.field)
                 if column:
                     location["physicalLocation"]["region"]["startColumn"] = int(column[1])
+            elif f.where == "file name":                # GitHub needs a line, and a name has none
+                location["physicalLocation"]["region"] = {"startLine": 1}
             findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location], "rank": float(f.score),

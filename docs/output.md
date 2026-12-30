@@ -30,6 +30,13 @@ front, and hidden characters are written as codes.
 For GitHub code scanning and other tools that read it. `schema_version` is in `runs[0].tool.driver.properties`.
 `partialFingerprints` stays the same when lines are added above a finding.
 
+- A finding that your allow file covers has `suppressions`, with your reason. GitHub's page on SARIF does not name that
+  property, so allowed findings may appear there as open. `--hide-allowed` leaves them out; the GitHub Action does
+  that.
+- A finding about the name of a file points to line 1, because GitHub needs a line.
+- GitHub takes at most 25,000 findings and 10 MB (packed) in one file. For a very noisy log, fix or allow the biggest
+  group first.
+
 ## Exit codes
 
 | Code | `sarab scan` and `sarab code` |

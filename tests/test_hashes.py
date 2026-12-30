@@ -6,10 +6,14 @@ import http.client
 import io
 import json
 import os
+import socket
+import ssl
 import tempfile
 import threading
 import time
+import traceback
 import unittest
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -175,6 +179,9 @@ class Pretend(BaseHTTPRequestHandler):
         if s.limited:
             s.limited -= 1
             status, body = 429, {"error": {"code": "QuotaExceededError"}}
+        elif s.busy:
+            s.busy -= 1
+            status, body = 503, {"error": {"code": "TransientError"}}
         elif self.headers.get("x-apikey") != KEY:
             status, body = 401, {"error": {"code": "WrongCredentialsError"}}
         elif value == B:
@@ -196,12 +203,12 @@ class Pretend(BaseHTTPRequestHandler):
 class VirusTotalTests(unittest.TestCase):
     def setUp(self):
         self.vt = ThreadingHTTPServer(("127.0.0.1", 0), Pretend)
-        self.vt.asked, self.vt.limited = [], 0
+        self.vt.asked, self.vt.limited, self.vt.busy = [], 0, 0
         threading.Thread(target=self.vt.serve_forever, daemon=True).start()
         self.addCleanup(self.vt.server_close)
         self.addCleanup(self.vt.shutdown)
         for p in (mock.patch.object(virustotal, "API", f"http://127.0.0.1:{self.vt.server_port}/api/v3/files/"),
-                  mock.patch.object(virustotal, "WAIT", 0), mock.patch.dict(os.environ, {"VT_API_KEY": KEY})):
+                  mock.patch.object(virustotal, "WAIT", 0), mock.patch.object(virustotal, "PAUSES", (0, 0)), mock.patch.dict(os.environ, {"VT_API_KEY": KEY})):
             p.start()
             self.addCleanup(p.stop)
 
@@ -251,6 +258,74 @@ class VirusTotalTests(unittest.TestCase):
             virustotal.lookup_all([A], KEY)
         self.assertEqual(e.exception.done, {})
 
+    def test_tries_again_when_virustotal_is_busy(self):
+        said, slept = [], []
+        self.vt.busy = 2
+        with mock.patch.object(virustotal, "PAUSES", (2, 5)):
+            self.assertTrue(virustotal.lookup_all([A], KEY, said.append, slept.append)[A]["known"])
+            self.assertEqual(slept, [2, 5])
+            self.assertIn("Trying again in 5 seconds", said[1])
+            self.vt.busy = 9
+            with self.assertRaises(virustotal.Busy) as e:
+                virustotal.lookup_all([B, A], KEY, said.append, slept.append)
+        self.assertEqual((e.exception.done, len(self.vt.asked)), ({}, 6))           # not for ever
+
+    def test_what_is_wrong_is_said_without_the_key(self):
+        for problem, text, kind in (
+                (urllib.error.URLError(socket.gaierror(KEY)), "may be offline", virustotal.VirusTotalError),
+                (ConnectionResetError(KEY), "may be offline", virustotal.VirusTotalError),
+                (urllib.error.URLError(ssl.SSLCertVerificationError(KEY)), "certificate", virustotal.VirusTotalError),
+                (TimeoutError(KEY), "in time", virustotal.Busy),
+                (urllib.error.URLError(TimeoutError(KEY)), "in time", virustotal.Busy),
+                (ValueError(KEY), "could not be read", virustotal.VirusTotalError)):
+            with self.subTest(repr(problem)), mock.patch.object(virustotal, "_open", side_effect=problem), \
+                    self.assertRaises(virustotal.VirusTotalError) as e:
+                virustotal.lookup(A, KEY)
+            self.assertIs(type(e.exception), kind)
+            self.assertIn(text, str(e.exception))
+            self.assertNotIn(KEY, "".join(traceback.format_exception(e.exception)))
+
+    def test_offline_scan_still_gives_the_findings(self):
+        with mock.patch.object(virustotal, "_open", side_effect=urllib.error.URLError(socket.gaierror())):
+            code, out, err = self.run_scan("--virustotal")
+        self.assertEqual(code, 2)
+        self.assertIn(A, out)
+        self.assertIn("may be offline", err)
+
+    def test_open_program_remembers_and_waits(self):
+        now = [100.0]
+        lookups = virustotal.Lookups(clock=lambda: now[0])
+        self.assertEqual(lookups.ask(A, KEY), lookups.ask(A, KEY))
+        self.assertEqual(len(self.vt.asked), 1)
+        self.assertRaises(virustotal.BadKey, lookups.ask, A, "wrong-" + "k" * 30)   # a wrong key gets no kept answer
+        now[0] += virustotal.KEEP
+        lookups.ask(A, KEY)
+        self.assertEqual(len(self.vt.asked), 3)
+        with mock.patch.object(virustotal, "WAIT", 60):
+            self.vt.limited = 1
+            self.assertRaises(virustotal.LimitReached, lookups.ask, B, KEY)
+            now[0] += 20
+            with self.assertRaisesRegex(virustotal.LimitReached, "in 40 seconds"):
+                lookups.ask(B, KEY)
+            self.assertEqual(len(self.vt.asked), 4)                                 # it did not ask again
+            self.assertTrue(lookups.ask(A, KEY)["known"])                           # what it knows still works
+            now[0] += 40
+            self.assertFalse(lookups.ask(B, KEY)["known"])
+        with mock.patch.object(virustotal, "MOST", 1):
+            lookups.ask("cc" * 32, KEY)
+            self.assertEqual(len(lookups.answers), 1)
+
+    def test_no_settings_file_can_turn_it_on(self):
+        """A shared settings file must not make everyone in a team send hashes, and must not hold the key."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "sarab.toml")
+            for line in ("virustotal = true", f'virustotal-key = "{KEY}"', f'VT_API_KEY = "{KEY}"'):
+                path.write_text("[scan]\n" + line, encoding="utf-8")
+                code, _, err = self.run_scan("--config", str(path))
+                self.assertEqual(code, 2, line)
+                self.assertNotIn(KEY, err)
+        self.assertEqual(self.vt.asked, [])
+
     def run_scan(self, *options):
         with tempfile.TemporaryDirectory() as folder:
             log = Path(folder, "a.jsonl")
@@ -265,9 +340,10 @@ class VirusTotalTests(unittest.TestCase):
     def test_command_asks_only_when_told_and_only_about_the_disguised_file(self):
         self.assertEqual(self.run_scan()[0], 0)
         self.assertEqual(self.vt.asked, [])
-        code, out, _ = self.run_scan("--virustotal")
+        code, out, said = self.run_scan("--virustotal")
         self.assertEqual((code, self.vt.asked), (0, [("/api/v3/files/" + A, KEY)]))
         self.assertIn("60 of 70 antivirus engines call it malicious", out)
+        self.assertIn("about 1 file. Only the hash of each file leaves this computer", said)
         self.assertNotIn("\u202e", out)
         for form in ("json", "csv", "html", "sarif"):
             self.assertIn("trojan.mimikatz", self.run_scan("--virustotal", "--format", form)[1])
@@ -308,7 +384,8 @@ class VirusTotalTests(unittest.TestCase):
         self.assertNotIn(KEY, text)
         self.assertEqual(self.page("POST", {"hash": B})[1], {"known": False})
         self.vt.limited = 1
-        self.assertEqual(self.page("POST", {"hash": A})[1]["code"], "limit")
+        self.assertEqual(self.page("POST", {"hash": "cc" * 32})[1]["code"], "limit")
+        self.assertEqual(self.page("POST", {"hash": A})[1]["malicious"], 60)                # asked before, so it is kept
         for bad in ([], {"key": KEY}, {"hash": A, "x": "y" * 5000}):
             self.assertEqual(self.page("POST", bad or "x")[0], 400)
         before = len(self.vt.asked)

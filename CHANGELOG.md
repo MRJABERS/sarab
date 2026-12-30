@@ -57,8 +57,28 @@
   sends.
 - A service manager can stop it (SIGTERM) without losing its place.
 
+**Releases and the container**
+
+- The Windows app is built from locked packages with fixed hashes, and each release has a list of what is inside it (SBOM,
+  CycloneDX) and a `SHA256SUMS` file.
+- The container is 10% smaller, has no tools for installing packages, and works read-only, without network and without any
+  rights. GitHub tests it that way.
+
+**The page**
+
+- GitHub opens the page in a real browser: text from a log stays text, everything works with the keyboard alone, nothing
+  is wider than a phone, colours have enough contrast, and the report fits its paper, in English and Arabic.
+
+**VirusTotal**
+
+- `--virustotal` says how many hashes it will send before it sends them. It tries again when VirusTotal is busy, and says
+  clearly when the computer is offline.
+- The app asks about the same file once an hour, and asks nothing while your limit is reached.
+
 **Output**
 
+- `--hide-allowed` leaves allowed findings out of SARIF, so that they do not come back as open on GitHub. The GitHub Action
+  uses it. A finding about a file name points to line 1.
 - JSON, CSV and SARIF carry `schema_version`. [docs/output.md](docs/output.md) says what may change and what may not.
 
 ## 0.8.0 (30 December 2026)

@@ -19,6 +19,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install . pysigma-backend-elasticsearch==2.3.0
       - run: python -m unittest discover tests
+        env:
+          SARAB_BROWSER: "1"            # the browser tests must run here, not be skipped
 
   quality:
     runs-on: ubuntu-latest
@@ -35,6 +37,7 @@ jobs:
           pip install packaging pip-audit
           python tools/lock.py --check
           pip-audit --require-hashes --disable-pip -r requirements-lock.txt
+          pip-audit --require-hashes --disable-pip -r tools/app/requirements-lock.txt
       - run: pip install . pysigma-backend-elasticsearch==2.3.0 ruff==0.17.8 coverage
       - name: Lint, including security rules
         run: ruff check .
@@ -161,8 +164,19 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install . pyinstaller==6.22.3
+      - name: Install what the app is made of, as the release does
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements-lock.txt -r tools/app/requirements-lock.txt
+          python -m pip install --no-deps --no-build-isolation .
       - run: python tools/build_app.py
+      - name: The list of everything inside the app is right and valid
+        shell: bash
+        run: |
+          python tools/sbom.py
+          (cd dist && sha256sum --check --strict SHA256SUMS && sha256sum --check --strict ./*.sha256)
+          python -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/Scripts/python" -m pip install --quiet "cyclonedx-python-lib[json-validation]==11.14.0"
+          "$RUNNER_TEMP/check/Scripts/python" tools/sbom.py --validate
       - name: The built program finds the tricks, also with several processes
         shell: bash
         run: |
@@ -172,7 +186,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-app
-          path: dist/*.zip*
+          path: |
+            dist/*.zip*
+            dist/*.cdx.json
+            dist/SHA256SUMS
 
   site:
     runs-on: ubuntu-latest
@@ -195,11 +212,6 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t sarab .
-      - name: The image runs, as a normal user, and finds the tricks
-        run: |
-          docker run --rm sarab --version
-          test "$(docker run --rm --entrypoint id sarab -u)" = 1000
-          mkdir -p /tmp/data && chmod 777 /tmp/data
-          docker run --rm -v /tmp/data:/data sarab export events.jsonl
-          docker run --rm -v /tmp/data:/data sarab scan events.jsonl --fail-on high && exit 1 || test $? = 1
-          docker run --rm -v "$PWD/sarab:/data:ro" sarab code __main__.py checks.py code.py --fail-on high
+      - run: pip install .
+      - name: It works read-only, without network and rights, and finds what Sarab finds outside
+        run: python tools/check_image.py sarab

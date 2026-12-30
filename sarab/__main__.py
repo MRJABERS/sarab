@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -40,6 +41,9 @@ def ask_virustotal(results, key):
         print("No disguised file in these findings has a hash in the log, so VirusTotal was not asked.",
               file=sys.stderr)
         return True
+    print(f"Asking VirusTotal about {len(set(values))} file{'s' * (len(set(values)) > 1)}. Only the hash "
+          "of each file leaves this computer. "
+          "A free key is not allowed for business work.", file=sys.stderr)
     problem = None
     try:
         done = virustotal.lookup_all(values, key, lambda message: print(message, file=sys.stderr))
@@ -106,7 +110,8 @@ def cmd_scan(a):
     if form == "text":
         result = "\n".join(text) + "\n" if text else ""
     else:
-        result = {"json": output.json_lines, "csv": output.csv_text, "sarif": output.sarif,
+        result = {"json": output.json_lines, "csv": output.csv_text,
+                  "sarif": partial(output.sarif, hide_allowed=a.hide_allowed),
                   "html": output.html_report, "cef": output.cef_lines}[form](results)
     if a.baseline:
         Path(a.baseline).write_text(allow.baseline(results), encoding="utf-8")
@@ -245,7 +250,7 @@ def cmd_code(a):
                      + (f"; {len(skipped)} binary or very big files skipped" if skipped else ""))
         result = "\n".join(lines) + "\n"
     elif a.format == "sarif":
-        result = output.sarif(results, code.CODE_CHECKS)
+        result = output.sarif(results, code.CODE_CHECKS, a.hide_allowed)
     elif a.format == "html":
         result = output.html_report(results, "Sarab code check", f"{read} files")
     else:
@@ -427,6 +432,8 @@ def _main(argv):
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
                    help="exit with code 1 if anything this serious or worse is found (for pipelines)")
     s.add_argument("--allow", help="a TOML file of findings you checked and decided are safe")
+    s.add_argument("--hide-allowed", action="store_true",
+                   help="leave allowed findings out of SARIF, for GitHub, which may show them as open")
     s.add_argument("--baseline", help="write an allow file with every finding of this scan, to start from")
     s.add_argument("--virustotal", action="store_true",
                    help="ask VirusTotal about the disguised files, when the log has their hash. Sends only the hash, "
@@ -458,6 +465,8 @@ def _main(argv):
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
                    help="exit with code 1 if anything this serious or worse is found")
     s.add_argument("--allow", help="a TOML file of findings you checked and decided are safe")
+    s.add_argument("--hide-allowed", action="store_true",
+                   help="leave allowed findings out of SARIF, for GitHub, which may show them as open")
     s.add_argument("--baseline", help="write an allow file with every finding, to start from")
     s.add_argument("--exclude", action="append", default=[], help="skip files matching this pattern, e.g. '*.min.js'")
     s.add_argument("--config", help="a settings file with default options")

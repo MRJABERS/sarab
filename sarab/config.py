@@ -42,8 +42,9 @@ from .checks import BY_ID, SEVERITIES, Check, register
 
 OPTIONS = {
     "scan": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "limit": int, "encoding": str,
-             "jobs": int},
-    "code": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "exclude": list, "since": str},
+             "jobs": int, "hide-allowed": bool},
+    "code": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "exclude": list, "since": str,
+             "hide-allowed": bool},
     "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str, "state": str,
               "allow-private": bool},
 }

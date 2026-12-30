@@ -1,7 +1,8 @@
 """
 Builds the Windows app: dist/sarab-VERSION-windows.zip, which needs no Python and no installation.
 
-    pip install . pyinstaller==6.22.3
+    python -m pip install --require-hashes -r requirements-lock.txt -r tools/app/requirements-lock.txt
+    python -m pip install --no-deps --no-build-isolation .
     python tools/build_app.py
 
 sarab.exe opens the app window. sarab-cli.exe is the same program for the command line.

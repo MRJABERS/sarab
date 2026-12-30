@@ -157,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
             self._refuse(400, "Not a question Sarab understands.", unread=size > 4096)
             return
         try:
-            answer = virustotal.lookup(value, key)
+            answer = self.server.lookups.ask(value, key)
         except virustotal.BadKey as e:
             self.server.virustotal_key = ""
             self._send(400, {"error": str(e), "code": "key"})
@@ -183,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def make_server(port=0):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    server.virustotal_key = virustotal.key_from_environment()
+    server.virustotal_key, server.lookups = virustotal.key_from_environment(), virustotal.Lookups()
     return server
 
 

@@ -12,8 +12,9 @@ from unittest import mock
 from sarab import output
 from sarab.__main__ import main
 from sarab.checks import CHECKS
+from sarab.code import CODE_CHECKS
 from sarab.display import DIRECTION, HIDDEN
-from sarab.scan import Report
+from sarab.scan import Finding, Report
 
 EVENTS = ('{"Image": "C:\\\\Users\\\\huda\\\\invoice\\u202efdp.exe"}\n'
           '{"CommandLine": "=cmd|\' /C calc\'!A0"}\n'
@@ -72,6 +73,35 @@ class OutputTests(unittest.TestCase):
         self.assertTrue(first["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].startswith("file:///"))
         for rule in run["tool"]["driver"]["rules"]:
             self.assertIn(rule["properties"]["security-severity"], ("8.0", "5.0", "2.0"))
+
+    def test_sarif_keeps_githubs_limits(self):
+        """From GitHub's page "SARIF support for code scanning"."""
+        for checks in (CHECKS, CODE_CHECKS):
+            driver = json.loads(output.sarif([], checks))["runs"][0]["tool"]["driver"]
+            for rule in driver["rules"]:
+                self.assertTrue(0 < len(rule["name"]) <= 255)
+                for part in ("shortDescription", "fullDescription"):
+                    self.assertTrue(0 < len(rule[part]["text"]) <= 1024, rule["id"])
+                self.assertTrue(rule["help"]["text"] and rule["help"]["markdown"])
+                self.assertLess(len(rule["properties"]["tags"]), 10)
+                self.assertTrue(0 < float(rule["properties"]["security-severity"]) <= 10)
+                self.assertTrue(rule["helpUri"].startswith(("https://attack.mitre.org/", "https://atlas.mitre.org/")), rule["id"])
+
+    def test_sarif_of_allowed_findings(self):
+        report = Report(records=1, findings=[], allowed=[(self.finding(), "checked by the web team")])
+        shown = json.loads(output.sarif([("a", report)]))["runs"][0]["results"]
+        self.assertEqual(shown[0]["suppressions"][0]["justification"], "checked by the web team")
+        self.assertEqual(json.loads(output.sarif([("a", report)], hide_allowed=True))["runs"][0]["results"], [])
+
+    def finding(self):
+        return Finding("override", "high", "line 1", "Image", "a\u202eb", False)
+
+    def test_sarif_same_file_same_address(self):
+        prints = [json.loads(output.sarif([(name, Report(findings=[self.finding()]))]))["runs"][0]["results"][0]
+                  for name in ("src/a.py", "./src/a.py", ".\\src\\a.py", ".//src/a.py")]
+        self.assertEqual(len({json.dumps(p) for p in prints}), 1)
+        self.assertEqual(output.artifact("../a"), "../a")
+        self.assertEqual(output.artifact(".github/a.yml"), ".github/a.yml")
 
     def prints(self, text):
         self.log.write_text(text, encoding="utf-8")

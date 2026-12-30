@@ -42,7 +42,8 @@ page, and your log is not sent anywhere. It reads everything except `.evtx` file
 **Windows app, nothing to install:** download `sarab-…-windows.zip` from the
 [latest release](https://github.com/MRJABERS/sarab/releases/latest), unzip it, and double-click `sarab.exe`. Windows may
 warn that the publisher is unknown, because the app is not signed with a paid certificate. You can compare the
-download with the SHA-256 next to it.
+download with the SHA-256 next to it. From 0.9.0 on, each release also has a list of everything inside the app
+(`.cdx.json`, an SBOM in the CycloneDX format), made from locked versions.
 
 **With commands**, on any system with [Python](https://www.python.org/downloads/) 3.11 or newer:
 
@@ -133,7 +134,8 @@ Sarab sends only the hash, never the log, the file or its name, and only when yo
 minute and 500 a day, and VirusTotal
 [does not allow it](https://docs.virustotal.com/reference/public-vs-premium-api) in commercial products or business
 workflows: a company needs its own agreement with VirusTotal. "No engine calls it malicious" and "unknown file" do not
-prove that a file is safe.
+prove that a file is safe. The app and `sarab web` remember an answer for an hour, in memory only. If VirusTotal is busy or
+your limit is reached, Sarab waits and tries again, and without internet you still get every finding.
 
 ## Check source code
 

@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -19,6 +20,9 @@ from .display import reveal
 API = "https://www.virustotal.com/api/v3/files/"
 KEY = "VT_API_KEY"                                      # the environment variable with the person's key
 WAIT = 60                                               # seconds until a free key can ask again
+PAUSES = (2, 5)                                         # seconds before trying again when VirusTotal is busy
+KEEP = 3600                                             # seconds that an answer is kept in memory
+MOST = 1000                                             # answers kept
 UNKNOWN = "VirusTotal does not know this file. That does not mean it is safe: new malware is often unknown."
 _HASH = re.compile(r"[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32}")
 _KEY = re.compile(r"[0-9A-Za-z_-]{20,200}")
@@ -38,6 +42,10 @@ class LimitReached(VirusTotalError):
 
 class BadKey(VirusTotalError):
     pass
+
+
+class Busy(VirusTotalError):
+    """VirusTotal has a problem that may be over in a moment."""
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -122,10 +130,58 @@ def lookup(value, key):
         if e.code == 429:
             raise LimitReached("Your VirusTotal key has reached its limit. A free key allows 4 questions a "
                                "minute and 500 a day.") from None
-        raise VirusTotalError(f"VirusTotal answered with error {e.code}. Try again later.") from None
-    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError,
-            RecursionError):
-        raise VirusTotalError("VirusTotal could not be reached, or its answer could not be read.") from None
+        kind = Busy if e.code >= 500 else VirusTotalError
+        raise kind(f"VirusTotal answered with error {e.code}. Try again later.") from None
+    except TimeoutError:
+        raise Busy("VirusTotal did not answer in time.") from None
+    except (OSError, http.client.HTTPException) as e:   # never the text of the error, which could hold the key
+        if isinstance(getattr(e, "reason", e), ssl.SSLCertVerificationError):
+            raise VirusTotalError("The certificate of VirusTotal could not be checked, so nothing was sent. A company "
+                                  "proxy that opens encrypted traffic can cause this.") from None
+        if isinstance(getattr(e, "reason", e), TimeoutError):
+            raise Busy("VirusTotal did not answer in time.") from None
+        raise VirusTotalError("VirusTotal could not be reached. This computer may be offline, or a firewall may block "
+                              "it. The scan itself does not need the internet.") from None
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
+        raise VirusTotalError("VirusTotal's answer could not be read.") from None
+
+
+class Lookups:
+    """lookup() for a program that stays open. Asks about the same file once an hour, and after the limit is reached
+    asks nothing until the minute is over. Kept in memory only, so no file on the disk says what was looked up."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock, self.answers, self.pause = clock, {}, 0.0
+
+    def ask(self, value, key):
+        now = self.clock()
+        kept = self.answers.get((value, key))           # with the key, so a wrong key never gets an answer
+        if kept and now - kept[0] < KEEP:
+            return kept[1]
+        if now < self.pause:
+            raise LimitReached("Your VirusTotal key has reached its limit. "
+                               f"Try again in {self.pause - now:.0f} seconds.")
+        try:
+            answer = lookup(value, key)
+        except LimitReached:
+            self.pause = now + WAIT
+            raise
+        while len(self.answers) >= MOST:
+            self.answers.pop(next(iter(self.answers)), None)
+        self.answers.pop((value, key), None)            # so the oldest answer stays the first one
+        self.answers[value, key] = now, answer
+        return answer
+
+
+def _patient(value, key, say, sleep):
+    """lookup(), again after a short pause if VirusTotal is busy."""
+    for pause in PAUSES:
+        try:
+            return lookup(value, key)
+        except Busy as e:
+            say(f"{e} Trying again in {pause} seconds...")
+            sleep(pause)
+    return lookup(value, key)
 
 
 def lookup_all(values, key, say=lambda message: None, sleep=time.sleep):
@@ -135,7 +191,7 @@ def lookup_all(values, key, say=lambda message: None, sleep=time.sleep):
     for value in dict.fromkeys(values):
         for again in (True, False):
             try:
-                done[value] = lookup(value, key)
+                done[value] = _patient(value, key, say, sleep)
                 break
             except LimitReached as e:
                 if not again:

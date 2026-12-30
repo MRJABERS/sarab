@@ -139,6 +139,26 @@ class ActionTests(unittest.TestCase):
         lock = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(lock)
         self.assertEqual(lock.problems(), [])
+        self.assertEqual(lock.problems(lock.APP_LOCK, lock.BUILDER), [])
+        self.assertEqual(len(lock.problems(needs=["pysigma>=99", "missing"])), 2)
+
+    def test_container_is_small_pinned_and_not_root(self):
+        text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        bases = re.findall(r"^FROM (\S+)", text, re.M)
+        self.assertEqual(len(bases), 2)
+        self.assertEqual(len(set(bases)), 1)
+        self.assertRegex(bases[0], r"^python:3\.\d+-slim@sha256:[0-9a-f]{64}$")
+        last = text[text.rindex("\nFROM "):]
+        self.assertRegex(last, r"(?m)^USER 1000:1000$")
+        self.assertNotIn("COPY . ", text)
+        self.assertIn("--require-hashes", text)
+
+    def test_releases_are_built_from_locked_packages(self):
+        for name in ("release.yml", "tests.yml"):
+            text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            self.assertIn("--require-hashes --only-binary :all: -r requirements-lock.txt -r tools/app/requirements-lock.txt",
+                          text, name)
+            self.assertNotIn("pip install . pyinstaller", text)
 
 
 if __name__ == "__main__":
