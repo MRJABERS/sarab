@@ -84,7 +84,7 @@ print(ok, r["records"], ok2, r2["findings"][0]["check"], ok3, "app" in r3["error
             for name in [f"{m}.py" for m in build_site.MODULES] + ["lookalikes.json"]:
                 (package / name).write_bytes((ROOT / "sarab" / name).read_bytes())
             done = subprocess.run([sys.executable, "-I", "-S", "-c", script, folder, str(ROOT / "site")],
-                                  capture_output=True, text=True, timeout=60)
+                                  capture_output=True, text=True, timeout=60, cwd=folder)
         self.assertEqual(done.stdout.split(), ["True", "15", "True", "imitates-program", "False", "True"], done.stderr)
 
     def test_changed_download_is_refused(self):
