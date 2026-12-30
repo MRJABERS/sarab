@@ -1,6 +1,6 @@
 # Changes
 
-## 0.7.0 (not released yet)
+## 0.7.0 (30 December 2026)
 
 - **File hashes in findings.** When the log has the hash of a file, every output shows it with a link to the file's
   VirusTotal page. Sarab says which file the hash belongs to: when `cmd.exe` starts a disguised program, the log
