@@ -22,7 +22,7 @@ Severity: **high** means the text is very likely a trick; **medium** means it is
 | [Port or address in Arabic or other digits](#port-or-address-in-arabic-or-other-digits) | `arabic-port` | medium | T1027 |
 | [Wide characters in a command or address](#wide-characters-in-a-command-or-address) | `wide-characters` | medium | T1027.010 |
 | [Unusual dash in a PowerShell command](#unusual-dash-in-a-powershell-command) | `odd-dash` | medium | T1027.010 |
-| [Word disguised as a known program](#word-disguised-as-a-known-program) | `imitates-program` | high | T1036.005 |
+| [Name disguised as a known program or folder](#name-disguised-as-a-known-program-or-folder) | `imitates-program` | high | T1036.005 |
 | [Sign that looks like a slash, dot, colon or dash](#sign-that-looks-like-a-slash-dot-colon-or-dash) | `disguised-sign` | medium | T1027.010 |
 | [Unusual space in a command](#unusual-space-in-a-command) | `odd-space` | medium | T1027.010 |
 | [Direction character with no Arabic text](#direction-character-with-no-arabic-text) | `direction-without-arabic` | medium | T1036.002 |
@@ -82,13 +82,13 @@ An invisible character splits a Latin word. It looks normal, but searches and ru
 
 `padded-extension`, **high**, [T1036 Masquerading](https://attack.mitre.org/techniques/T1036/)
 
-A long blank gap hides the real file ending, so only the harmless-looking part is visible.
+A long blank gap, or a character that ends the text early, hides the real file ending, so only the harmless-looking part is visible.
 
 **What to do:** Look at the real file ending after the gap. Treat it by that ending, and check how the file arrived.
 
 <div dir="rtl" lang="ar">
 
-**امتداد الملف مدفوع خارج الشاشة**: فراغ طويل يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.
+**امتداد الملف مدفوع خارج الشاشة**: فراغ طويل، أو رمز ينهي النص مبكرًا، يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.
 
 **ماذا تفعل:** انظر إلى الامتداد الحقيقي بعد الفراغ، وتعامل مع الملف على أساسه، وتحقّق من طريقة وصوله.
 
@@ -222,17 +222,17 @@ PowerShell accepts long dashes as a normal dash. A rule that searches for the no
 
 </div>
 
-### Word disguised as a known program
+### Name disguised as a known program or folder
 
 `imitates-program`, **high**, [T1036.005 Masquerading: Match Legitimate Resource Name or Location](https://attack.mitre.org/techniques/T1036/005/)
 
-The word looks like the name of a program that attackers use or imitate, but it is stored with different characters. Searches and rules for the real name miss it.
+The word looks like the name of a program that attackers use or imitate, or of a Windows folder, but it is stored with different characters. Searches and rules for the real name miss it.
 
 **What to do:** Search for the real name the finding shows. Check the path, signature and hash of the file, and who ran it.
 
 <div dir="rtl" lang="ar">
 
-**كلمة متنكّرة باسم برنامج معروف**: تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، لكنها مخزّنة برموز مختلفة، فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.
+**اسم متنكّر كبرنامج أو مجلد معروف**: تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، أو كمجلد من مجلدات ويندوز، لكنها مخزّنة برموز مختلفة، فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.
 
 **ماذا تفعل:** ابحث عن الاسم الحقيقي الذي تعرضه النتيجة، وافحص مسار الملف وتوقيعه وبصمته ومن شغّله.
 
@@ -334,7 +334,7 @@ The name mixes Latin letters with Greek or Cyrillic ones, or uses only letters t
 
 </div>
 
-## Source code checks (8)
+## Source code checks (9)
 
 `sarab code` and the GitHub Action run these.
 
@@ -345,6 +345,7 @@ The name mixes Latin letters with Greek or Cyrillic ones, or uses only letters t
 | [Lookalike letters in a name](#lookalike-letters-in-a-name) | `code-lookalike` | medium | T1195.001 |
 | [Hidden message for AI tools](#hidden-message-for-ai-tools) | `code-hidden-message` | high | AML.T0051 |
 | [Instruction that the page does not show](#instruction-that-the-page-does-not-show) | `code-hidden-instruction` | medium | AML.T0051 |
+| [Order to an AI assistant in a comment](#order-to-an-ai-assistant-in-a-comment) | `code-comment-instruction` | low | AML.T0051 |
 | [Terminal codes in source code](#terminal-codes-in-source-code) | `code-terminal-codes` | high | T1564 |
 | [Direction mark with no right-to-left text](#direction-mark-with-no-right-to-left-text) | `code-direction-mark` | medium | T1195.001 |
 | [File name that is not what it looks like](#file-name-that-is-not-what-it-looks-like) | `code-file-name` | high | T1036.002 |
@@ -429,6 +430,22 @@ A comment or a hidden part of a page tells an AI assistant what to do. People wh
 
 </div>
 
+### Order to an AI assistant in a comment
+
+`code-comment-instruction`, **low**, [AML.T0051 LLM Prompt Injection (MITRE ATLAS)](https://atlas.mitre.org/techniques/AML.T0051)
+
+A comment, or a value in a data file, tells an AI assistant to ignore its instructions or to keep something from the reviewer. An assistant that reads the project may do it.
+
+**What to do:** Read the comment and find out who added it. A test or a text about AI security can have such words for a good reason. If it has none, remove it before an AI assistant works on this project.
+
+<div dir="rtl" lang="ar">
+
+**أمر لمساعد ذكاء اصطناعي داخل تعليق**: تعليق أو قيمة في ملف بيانات تطلب من مساعد ذكاء اصطناعي تجاهل تعليماته أو إخفاء شيء عن المراجع، وقد ينفّذها مساعد يقرأ المشروع.
+
+**ماذا تفعل:** اقرأ التعليق واعرف من أضافه. قد يكون له سبب مقبول في اختبار أو نص عن أمن الذكاء الاصطناعي، وإلا فاحذفه قبل أن يعمل مساعد ذكاء اصطناعي على المشروع.
+
+</div>
+
 ### Terminal codes in source code
 
 `code-terminal-codes`, **high**, [T1564 Hide Artifacts](https://attack.mitre.org/techniques/T1564/)
@@ -465,13 +482,13 @@ A left-to-right or right-to-left mark inside a Latin word, or on a line with no 
 
 `code-file-name`, **high**, [T1036.002 Masquerading: Right-to-Left Override](https://attack.mitre.org/techniques/T1036/002/)
 
-The name of the file has characters that hide, turn or imitate letters, so it looks like another file or another kind of file.
+The name of the file has characters that hide, turn or imitate letters, or a second ending that makes it a program, so it looks like another file or another kind of file.
 
 **What to do:** Do not open or run the file by its look. Rename it with plain letters, and check what kind of file it is.
 
 <div dir="rtl" lang="ar">
 
-**اسم ملف يختلف عمّا يبدو**: في اسم الملف رموز تخفي الحروف أو تعكسها أو تقلّدها، فيبدو كأنه ملف آخر أو نوع آخر من الملفات.
+**اسم ملف يختلف عمّا يبدو**: في اسم الملف رموز تخفي الحروف أو تعكسها أو تقلّدها، أو نهاية ثانية تجعله برنامجًا، فيبدو كأنه ملف آخر أو نوع آخر من الملفات.
 
 **ماذا تفعل:** لا تفتح الملف ولا تشغّله اعتمادًا على شكله. أعد تسميته بحروف عادية وتحقّق من نوعه الحقيقي.
 

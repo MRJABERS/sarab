@@ -1,5 +1,100 @@
 # Changes
 
+## 0.9.0 (30 December 2026)
+
+**Know before you update**
+
+- Reading a log is 7 to 13% slower than in 0.8.0, because Sarab checks more. Starting is faster and memory is lower.
+- Some false alarms are left. On 20,000 made-up harmless Arabic, Persian and Urdu events there are 191 (about 1%), all
+  "low" and all from the check "Names may appear swapped". They are copy commands with two right-to-left names side by
+  side. An allow file can silence them, and `--fail-on medium` does not stop a pipeline for them.
+
+**Finds more**
+
+- Commands in base64: `powershell -enc`, `FromBase64String` and `base64 -d`. What is inside is checked like any text.
+- False system folders: `C:\Windows \System32`, with a space after the name.
+- Characters that an old program read as separate bytes (`â€®`). This found a real attack that 0.8.0 missed.
+- Hidden characters at the edge of an account name, one lone tag character, a file ending after a zero byte or a line
+  separator, addresses with other dots or raised digits, words in small capitals, and well-known web addresses with
+  accents.
+- An `.evtx` file that is shorter than it says is reported as cut off.
+
+**Fewer false alarms**
+
+- The check for swapped names stops at the end of the command. It took the two names of a person for two files.
+
+**Faster and safer**
+
+- Starting takes about half the time, and memory is 35 MB, before 49. The new checks make reading a log 7 to 13% slower
+  than in 0.8.0; `sarab watch` is faster.
+- One very long field name could keep Sarab busy for minutes. Such a line now takes half a second.
+- What stands before the damage in a cut `.gz` file is always checked. Before, a small file could be lost as a whole.
+- GitHub compares the speed and memory of each change with the last release.
+
+**SIEM rules**
+
+- The web address rule also finds a reversing character that was sent as it is, which Apache writes as `\xe2\x80\xae`.
+- The QRadar searches give the same result whether `MATCHES` looks inside the text or wants all of it to fit. IBM's
+  pages do not say which it is.
+- GitHub checks the form of every query, runs every pack in its own regex engine, and runs both Elastic packs in the
+  real Elasticsearch.
+- The labs show that Elastic drops a web address with one raw letter in it, and that Wazuh cannot read a line with one in
+  the browser name. [docs/siem.md](docs/siem.md) says what each SIEM loses.
+
+**Settings for a whole company**
+
+- `extends` lets a team start from shared settings and change only what it needs. `sarab config FILE` checks the files
+  and shows where each setting comes from.
+- `allow` in a settings file can be a list, and is looked for beside that file first.
+
+**Checking code**
+
+- Instructions for AI assistants are also found in comments of any file (low), in link titles, and in parts of a page
+  that nobody sees: white text, text outside the page, templates.
+- Hidden messages written as HTML number codes are found.
+- More deceptive file names: two endings, many spaces before the real ending, control characters, a dot or space at the
+  end. With `--diff`, the names of new, renamed, empty and binary files are checked too.
+
+**Watching a live log**
+
+- "Watching" is said once the log is open. A line written just after the message could be skipped before.
+- `--state FILE` remembers the place. After a restart no line is lost and no finding is repeated, also when the log was
+  renamed, copied or packed in between. Findings your SIEM has not taken yet are sent then.
+- When a log is replaced, the last lines of the old file are read first if that file is still there.
+- `--syslog tcp://HOST:PORT`, inside your own network. If the server closes the connection, Sarab connects again before it
+  sends.
+- A service manager can stop it (SIGTERM) without losing its place.
+
+**Releases and the container**
+
+- The Windows app is built from locked packages with fixed hashes, and each release has a list of what is inside it (SBOM,
+  CycloneDX) and a `SHA256SUMS` file.
+- The container is 10% smaller, has no tools for installing packages, and works read-only, without network and without any
+  rights. GitHub tests it that way.
+
+**The page**
+
+- On a phone, the HTML report shows the evidence in full width. It was squeezed to nothing. The page's top bar fits too.
+- GitHub opens the page in a real browser: text from a log stays text, everything works with the keyboard alone, nothing
+  is wider than a phone, colours have enough contrast, and the report fits its paper, in English and Arabic.
+
+**VirusTotal**
+
+- `--virustotal` says how many hashes it will send before it sends them. It tries again when VirusTotal is busy, and says
+  clearly when the computer is offline.
+- The app asks about the same file once an hour, and asks nothing while your limit is reached.
+
+**Documents**
+
+- [The threat model](docs/threat-model.md), and in [the team guide](docs/teams.md) a service for Linux and what to know
+  before you update.
+
+**Output**
+
+- `--hide-allowed` leaves allowed findings out of SARIF, so that they do not come back as open on GitHub. The GitHub Action
+  uses it. A finding about a file name points to line 1.
+- JSON, CSV and SARIF carry `schema_version`. [docs/output.md](docs/output.md) says what may change and what may not.
+
 ## 0.8.0 (30 December 2026)
 
 **Finds more**

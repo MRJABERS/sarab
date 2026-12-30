@@ -91,6 +91,22 @@ def tls(sock, host):
         raise
 
 
+def is_closed(sock):
+    """True if the other side has closed a connection that only Sarab writes to. A write would still seem to work."""
+    before = sock.gettimeout()
+    try:
+        sock.setblocking(False)
+        while data := sock.recv(4096):                  # a syslog server has nothing to say, so it is thrown away
+            del data
+        return True
+    except (BlockingIOError, ssl.SSLWantReadError):
+        return False
+    except OSError:
+        return True
+    finally:
+        sock.settimeout(before)
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     """A redirect could lead anywhere, also to a private address, so none is followed."""
 

@@ -68,9 +68,24 @@ def base(ch):
         return "" if ch in _INVISIBLE else ch
     if ch in _INVISIBLE or 0xE0000 <= ord(ch) <= 0xE0FFF or unicodedata.category(ch) in ("Mn", "Me"):
         return ""
+    if drawn := _SMALL.fullmatch(unicodedata.name(ch, "")):
+        return (drawn[1] or drawn[2]).lower()
     plain = table().get(ch) or "".join(c for c in unicodedata.normalize("NFKD", ch)
                                        if unicodedata.category(c) != "Mn")
     return plain if len(plain) == 1 and plain.isascii() else table().get(plain, "\0")
+
+
+_SMALL = re.compile(r"LATIN LETTER SMALL CAPITAL ([A-Z])"
+                    r"|NEGATIVE (?:SQUARED|CIRCLED) LATIN CAPITAL LETTER ([A-Z])")
+_BRANDS = frozenset("""google microsoft office outlook onedrive sharepoint apple icloud amazon paypal facebook instagram
+whatsapp telegram linkedin netflix dropbox adobe docusign github binance coinbase twitter snapchat tiktok yahoo aramex
+chase citibank mastercard""".split())
+
+
+def brand(label):
+    """The well-known name that a part of a web address shows with accents or other letters, or None."""
+    looks = "".join(map(base, label)).lower()
+    return looks if looks in _BRANDS and not label.isascii() else None
 
 
 def _class(chars):
@@ -81,14 +96,20 @@ def _letter_sets():
     """near: suspicious next to a Latin letter. inside: only between two. fancy: a whole word of them."""
     near, inside, fancy = set(), set(), set()
     odd = ("SUPERSCRIPT", "SUBSCRIPT", "ARABIC-INDIC", "EXTENDED ARABIC", "BOX", "VULGAR", "INFINITY", "INVERSE")
-    for ch in {c for c, plain in table().items() if plain.isalnum()} | {chr(c) for c in range(0x2100, 0x1F200)}:
-        plain, kind, name = unicodedata.normalize("NFKC", ch), unicodedata.category(ch), unicodedata.name(ch, "")
+    parts = ((0x1D00, 0x1D23), (0x2100, 0x2E80), (0xA4D0, 0xAC00), (0xF900, 0x1F200))
+    styles = {chr(c) for part in parts for c in range(*part)}
+    for ch in {c for c, plain in table().items() if plain.isalnum()} | styles:      # the gaps are CJK and private use
+        kind = unicodedata.category(ch)
+        if kind[0] not in "LNS":
+            continue
+        plain, name = unicodedata.normalize("NFKC", ch), unicodedata.name(ch, "")
         styled = len(plain) == 1 and plain.isascii() and plain.isalnum() and not name.startswith("DIGIT")
         accent = name.startswith(("LATIN", "GREEK", "CYRILLIC")) and " WITH " in name and not styled
-        if (accent or _IS_CJK.match(ch) or ch in _WRITTEN or "\uff01" <= ch <= "\uff5e" or kind[0] not in "LNS"
-                or name.startswith(odd) or not (styled or ch in table())):
+        if (accent or _IS_CJK.match(ch) or ch in _WRITTEN or "\uff01" <= ch <= "\uff5e"
+                or name.startswith(odd) or not (styled or ch in table() or _SMALL.fullmatch(name))):
             continue
-        if styled and kind != "Lm" and ch != "\u2113":                      # U+2113: a common sign for litre
+        # U+2113 is a common sign for litre
+        if styled and kind != "Lm" and ch != "\u2113" or _SMALL.fullmatch(name):
             fancy.add(ch)
         if styled and ch in fancy and kind[0] in "LN" or name.startswith(("LATIN", "CHEROKEE", "LISU", "COPTIC")):
             near.add(ch)
@@ -114,6 +135,14 @@ def _sets():
                                          "dashes": dashes, "marks": marks}.items()}
 
 
+_DOTS = "[\u2024\u3002\uff61]"                                # wide digits and dots have their own check
+_RAISED = ((0xB2, 0xBA), (0x2070, 0x208A), (0x2460, 0x249C), (0x1D7CE, 0x1D800), (0x1FBF0, 0x1FBFA))
+_DIGIT_SIGNS = frozenset(ch for part in _RAISED for ch in map(chr, range(*part))
+                         if unicodedata.digit(ch, None) is not None)
+_DIGITS = _class(_DIGIT_SIGNS)
+_ADDRESS = _DIGIT_SIGNS | frozenset("\u2024\u3002\uff61")
+
+
 @lru_cache(maxsize=1)
 def patterns():
     """The search patterns, built from the tables the first time they are needed."""
@@ -127,6 +156,12 @@ def patterns():
         "marks": re.compile(rf"[A-Za-z0-9]{m}{{1,20}}[A-Za-z0-9./\\_:@=+-]"),
         "signs": re.compile(rf"[A-Za-z]{s}{{1,3}}[A-Za-z0-9]|[A-Za-z0-9]{s}{{1,3}}[A-Za-z]"
                             "|[A-Za-z]:[\u00a5\u20a9][A-Za-z]|\u2025[\\\\/]"),
+        # programs turn these into 10.0.0.1: other dots between the numbers, or a number in raised or styled digits
+        "address": re.compile(f"(?<![0-9])[0-9]{{1,3}}(?:{_DOTS}[0-9]{{1,3}}){{3}}(?![0-9])"
+                              f"|://[A-Za-z0-9.-]{{1,60}}{_DOTS}[A-Za-z0-9]"
+                              rf"|(?<![\w.])(?=[0-9.]{{0,14}}(?:\A|(?<=[/.\s@])){_DIGITS})"
+                              rf"(?:(?:[0-9]{{1,3}}|{_DIGITS}{{1,3}})\.){{3}}"
+                              rf"(?:[0-9]{{1,3}}|{_DIGITS}{{1,3}})(?![\w.])"),
         "option": re.compile(rf"\s(?:{d}{{1,2}}|{s})[A-Za-z]"),
         # U+00A0 and U+202F are normal in French text and in times, so they only count in a command
         "space": re.compile(rf"[A-Za-z]{rare}{{1,20}}[A-Za-z/-]"),
@@ -170,8 +205,29 @@ def _known(word):
     return None
 
 
+# Windows \System32: with a space at the end, a folder that anyone can make passes for the real one. This is a known
+# way to start a program as administrator without the question on the screen.
+# After a normal space only a \ counts, as many as before the name: in "C:\Windows /quiet" an option follows, and in
+# "C:\Windows \\server" another path.
+_FOLDER = re.compile(r"(?i)(\\{1,2})(Windows|System32|SysWOW64) {1,20}\1(?=\w)"
+                     r"|[\\/](Windows|System32|SysWOW64|Program Files(?: \(x86\))?|ProgramData|Users|Microsoft)"
+                     rf"{_class(_SPACES | set(BLANK))}{{1,20}}[\\/]")
+_GAPS = _SPACES | set(BLANK)
+_FOLDER_END = re.compile(rf"[ {''.join(sorted(_SPACES))}{BLANK}][\\/]")
+
+
+def _folder(text):
+    if (" \\" in text or not text.isascii() and not _GAPS.isdisjoint(rare(text))) and _FOLDER_END.search(text):
+        m = _FOLDER.search(text)
+        if m:
+            return _Found(m.start(), m.end(), f" (looks like the {m[2] or m[3]} folder)")
+    return None
+
+
 def imitates(text):
     """A word that looks like a known program but is stored differently."""
+    if m := _folder(text):
+        return m
     if not text.isascii():
         for m in _WORDS.finditer(text):
             word = m.group()
@@ -240,6 +296,10 @@ def marks(text):
 
 
 def signs(text):
+    if not _ADDRESS.isdisjoint(rare(text)) and not _HAS_CJK.search(text):
+        m = patterns()["address"].search(text)
+        if m:
+            return m
     m = None if _without("signs", text) else patterns()["signs"].search(text)
     if m and not _HAS_CJK.search(text):
         return m

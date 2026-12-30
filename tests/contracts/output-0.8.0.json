@@ -1,0 +1,340 @@
+{
+ "csv": [
+  "file",
+  "where",
+  "field",
+  "severity",
+  "check",
+  "title",
+  "stored text, revealed",
+  "was coded",
+  "technique",
+  "what to do",
+  "file hash",
+  "hash belongs to",
+  "VirusTotal",
+  "score"
+ ],
+ "json": {
+  "$": [
+   "object"
+  ],
+  "$.file": [
+   "string"
+  ],
+  "$.check": [
+   "string"
+  ],
+  "$.severity": [
+   "string"
+  ],
+  "$.title": [
+   "string"
+  ],
+  "$.where": [
+   "string"
+  ],
+  "$.field": [
+   "string"
+  ],
+  "$.text": [
+   "string"
+  ],
+  "$.real": [
+   "string"
+  ],
+  "$.decoded": [
+   "boolean"
+  ],
+  "$.technique": [
+   "string"
+  ],
+  "$.todo": [
+   "string"
+  ],
+  "$.files": [
+   "array"
+  ],
+  "$.files[]": [
+   "object"
+  ],
+  "$.files[].file": [
+   "string"
+  ],
+  "$.files[].flagged": [
+   "boolean"
+  ],
+  "$.files[].md5": [
+   "string"
+  ],
+  "$.files[].kind": [
+   "string"
+  ],
+  "$.files[].hash": [
+   "string"
+  ],
+  "$.files[].link": [
+   "string"
+  ],
+  "$.event": [
+   "object"
+  ],
+  "$.event.time": [
+   "string"
+  ],
+  "$.event.computer": [
+   "string"
+  ],
+  "$.event.user": [
+   "string"
+  ],
+  "$.event.program": [
+   "string"
+  ],
+  "$.event.parent": [
+   "string"
+  ],
+  "$.event.command": [
+   "string"
+  ],
+  "$.layers": [
+   "array"
+  ],
+  "$.score": [
+   "integer"
+  ],
+  "$.signals": [
+   "array"
+  ],
+  "$.signals[]": [
+   "string"
+  ],
+  "$.layers[]": [
+   "object"
+  ],
+  "$.layers[].step": [
+   "string"
+  ],
+  "$.layers[].text": [
+   "string"
+  ]
+ },
+ "sarif": {
+  "$": [
+   "object"
+  ],
+  "$.$schema": [
+   "string"
+  ],
+  "$.version": [
+   "string"
+  ],
+  "$.runs": [
+   "array"
+  ],
+  "$.runs[]": [
+   "object"
+  ],
+  "$.runs[].tool": [
+   "object"
+  ],
+  "$.runs[].tool.driver": [
+   "object"
+  ],
+  "$.runs[].tool.driver.name": [
+   "string"
+  ],
+  "$.runs[].tool.driver.version": [
+   "string"
+  ],
+  "$.runs[].tool.driver.informationUri": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules": [
+   "array"
+  ],
+  "$.runs[].tool.driver.rules[]": [
+   "object"
+  ],
+  "$.runs[].tool.driver.rules[].id": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].name": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].shortDescription": [
+   "object"
+  ],
+  "$.runs[].tool.driver.rules[].shortDescription.text": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].fullDescription": [
+   "object"
+  ],
+  "$.runs[].tool.driver.rules[].fullDescription.text": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].help": [
+   "object"
+  ],
+  "$.runs[].tool.driver.rules[].help.text": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].help.markdown": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].helpUri": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].defaultConfiguration": [
+   "object"
+  ],
+  "$.runs[].tool.driver.rules[].defaultConfiguration.level": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].properties": [
+   "object"
+  ],
+  "$.runs[].tool.driver.rules[].properties.security-severity": [
+   "string"
+  ],
+  "$.runs[].tool.driver.rules[].properties.tags": [
+   "array"
+  ],
+  "$.runs[].tool.driver.rules[].properties.tags[]": [
+   "string"
+  ],
+  "$.runs[].invocations": [
+   "array"
+  ],
+  "$.runs[].invocations[]": [
+   "object"
+  ],
+  "$.runs[].invocations[].executionSuccessful": [
+   "boolean"
+  ],
+  "$.runs[].invocations[].toolExecutionNotifications": [
+   "array"
+  ],
+  "$.runs[].invocations[].toolExecutionNotifications[]": [
+   "object"
+  ],
+  "$.runs[].invocations[].toolExecutionNotifications[].level": [
+   "string"
+  ],
+  "$.runs[].invocations[].toolExecutionNotifications[].message": [
+   "object"
+  ],
+  "$.runs[].invocations[].toolExecutionNotifications[].message.text": [
+   "string"
+  ],
+  "$.runs[].columnKind": [
+   "string"
+  ],
+  "$.runs[].results": [
+   "array"
+  ],
+  "$.runs[].results[]": [
+   "object"
+  ],
+  "$.runs[].results[].ruleId": [
+   "string"
+  ],
+  "$.runs[].results[].ruleIndex": [
+   "integer"
+  ],
+  "$.runs[].results[].level": [
+   "string"
+  ],
+  "$.runs[].results[].message": [
+   "object"
+  ],
+  "$.runs[].results[].message.text": [
+   "string"
+  ],
+  "$.runs[].results[].locations": [
+   "array"
+  ],
+  "$.runs[].results[].locations[]": [
+   "object"
+  ],
+  "$.runs[].results[].locations[].physicalLocation": [
+   "object"
+  ],
+  "$.runs[].results[].locations[].physicalLocation.artifactLocation": [
+   "object"
+  ],
+  "$.runs[].results[].locations[].physicalLocation.artifactLocation.uri": [
+   "string"
+  ],
+  "$.runs[].results[].locations[].physicalLocation.region": [
+   "object"
+  ],
+  "$.runs[].results[].locations[].physicalLocation.region.startLine": [
+   "integer"
+  ],
+  "$.runs[].results[].locations[].logicalLocations": [
+   "array"
+  ],
+  "$.runs[].results[].locations[].logicalLocations[]": [
+   "object"
+  ],
+  "$.runs[].results[].locations[].logicalLocations[].name": [
+   "string"
+  ],
+  "$.runs[].results[].rank": [
+   "number"
+  ],
+  "$.runs[].results[].partialFingerprints": [
+   "object"
+  ],
+  "$.runs[].results[].partialFingerprints.sarabFinding/v1": [
+   "string"
+  ],
+  "$.runs[].results[].properties": [
+   "object"
+  ],
+  "$.runs[].results[].properties.decoded": [
+   "boolean"
+  ],
+  "$.runs[].results[].properties.files": [
+   "array"
+  ],
+  "$.runs[].results[].properties.files[]": [
+   "object"
+  ],
+  "$.runs[].results[].properties.files[].file": [
+   "string"
+  ],
+  "$.runs[].results[].properties.files[].flagged": [
+   "boolean"
+  ],
+  "$.runs[].results[].properties.files[].md5": [
+   "string"
+  ],
+  "$.runs[].results[].properties.files[].kind": [
+   "string"
+  ],
+  "$.runs[].results[].properties.files[].hash": [
+   "string"
+  ],
+  "$.runs[].results[].properties.files[].link": [
+   "string"
+  ],
+  "$.runs[].results[].suppressions": [
+   "array"
+  ],
+  "$.runs[].results[].suppressions[]": [
+   "object"
+  ],
+  "$.runs[].results[].suppressions[].kind": [
+   "string"
+  ],
+  "$.runs[].results[].suppressions[].status": [
+   "string"
+  ],
+  "$.runs[].results[].suppressions[].justification": [
+   "string"
+  ]
+ }
+}

@@ -17,8 +17,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install . pyinstaller==6.22.3
+      # The exact packages of the lock files: one with another hash stops the release.
+      - name: Install what the app is made of
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements-lock.txt -r tools/app/requirements-lock.txt
+          python -m pip install --no-deps --no-build-isolation .
+          python tools/lock.py --check
       - run: python tools/build_app.py
+      - name: The list of everything inside the app, and the SHA-256 of each file
+        run: python tools/sbom.py
       - name: The version is the one being released
         shell: bash
         env:
@@ -28,4 +35,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" dist/*.zip dist/*.sha256
+        run: |
+          (cd dist && sha256sum --check --strict SHA256SUMS && sha256sum --check --strict ./*.sha256)
+          gh release upload "$TAG" dist/*.zip dist/*.sha256 dist/*.cdx.json dist/SHA256SUMS

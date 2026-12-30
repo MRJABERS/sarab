@@ -42,7 +42,7 @@
    "title": "Coded Reversing Character In Web Address",
    "id": "a31121ca-b3a1-4b0a-94a9-5335224e282b",
    "level": "high",
-   "rule_sha256": "f15a27bd9d5ed429cc2b08f0177717536452ffc06526dc6c6c7e7350fc560efc",
+   "rule_sha256": "24ae6ced7e33a2f5e740494f43dc82168701b98ecfa6331573f72af3597e484d",
    "error": "SigmaTransformationError: Rule type not yet supported by the Cortex XDR Sigma backend"
   },
   {

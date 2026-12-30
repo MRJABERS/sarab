@@ -1,5 +1,6 @@
 """The two exams of tools/: tricks and harmless events that were written before looking at the result.
 See docs/benchmarks.md for the first results."""
+import base64
 import importlib.util
 import unittest
 from pathlib import Path
@@ -33,6 +34,74 @@ class ExamTests(unittest.TestCase):
         count, alarms = tool("benign").measure()
         self.assertGreater(count.total(), 2000)
         self.assertEqual(alarms, [])
+
+
+class CorpusTests(unittest.TestCase):
+    """tools/corpus.py: events put together from parts, with the odd characters that real programs write."""
+
+    def test_only_the_lowest_check_ever_speaks(self):
+        alarms, examples = tool("corpus").measure(5000)
+        self.assertEqual({check for check, _ in alarms}, {"swapped-names"})
+        self.assertEqual({severity for _, severity in alarms}, {"low"})
+        self.assertEqual({kind for kind, _ in examples["swapped-names"]}, {"copied"})
+        self.assertLess(alarms.total(), 80)
+
+    def test_names_after_the_command_are_not_part_of_it(self):
+        copy = 'copy "تقرير.docx" "D:\\Archive\\"'
+        quoted = copy.replace("\\", "\\\\").replace('"', '\\"')
+        for text in (f'CommandLine="{copy}" User="سلمى رضا"', f'{{"CommandLine": "{quoted}", "User": "سلمى رضا"}}',
+                     'TargetFilename="فاتورة - Copy & كشف.pdf"'):
+            with self.subTest(ascii(text)):
+                self.assertEqual(ids(text), [])
+        for text in ('copy "تقرير" "فاتورة" /y', 'CommandLine="copy "تقرير" "فاتورة"" User="x"',
+                     '{"CommandLine": "copy \\"تقرير\\" \\"فاتورة\\"", "User": "x"}'):
+            with self.subTest(ascii(text)):
+                self.assertEqual(ids(text), ["swapped-names"])
+
+
+class SecondExamTests(unittest.TestCase):
+    """tools/holdout2.py. Its first score, before any fix, was 304 of 480."""
+
+    def test_the_score_does_not_fall(self):
+        caught, _ = tool("holdout2").measure()
+        self.assertGreaterEqual(caught.total(), 449)
+
+    def test_each_new_kind(self):
+        wide = base64.b64encode("Start-Process C:\\x\\mimi\u200bkatz.exe".encode("utf-16-le")).decode()
+        narrow = base64.b64encode("run mimi\u200bkatz.exe".encode()).decode()
+        for text, check in (
+                (f"powershell -NoP -enc {wide}", "hidden-in-word"), (f'powershell /EncodedCommand "{wide}"', "hidden-in-word"),
+                (f"echo {narrow} | base64 -d | sh", "hidden-in-word"), (f"FromBase64String('{narrow}')", "hidden-in-word"),
+                ("mimi%%e2%%80%%8bkatz", "hidden-in-word"), ("mimi%E2%80\\x8bkatz", "hidden-in-word"),
+                ("mimi&#x0000200b;katz", "hidden-in-word"), ("mimi&#226;&#128;&#139;katz", "hidden-in-word"),
+                ("mimi\u00e2\u20ac\u2039katz", "hidden-in-word"), ("mimi\\uu200bkatz", "hidden-in-word"),
+                ("mimi\\x200bkatz", "hidden-in-word"), ("a\\202e b", "override"),
+                ("admin\u2063", "hidden-in-word"), ("\u200cadmin", "hidden-in-word"), ("run \U000e0061 now", "hidden-in-word"),
+                ("chrome\U000e0130 -a", "hidden-in-word"), ("invoice.txt\0.exe", "padded-extension"),
+                ("فاتورة.pdf\u2028.exe", "padded-extension"), ("C:\\Windows \\System32\\cmd.exe", "imitates-program"),
+                ("C:\\ProgramData\u3164\\a.exe", "imitates-program"), ('{"a": "C:\\\\Windows \\\\System32\\\\x.exe"}', "imitates-program"),
+                ("dir \u00e2\u20ac\u00aecod.3aka3.scr", "direction-in-program"), ("cmd /c \u0299\u1d07\u1d00\u1d04\u1d0f\u0274", "lookalike-letters"),
+                ("ping 8\uff618\uff618\uff618", "disguised-sign"), ("curl http://192.168.1.\u00b2/x", "disguised-sign"),
+                ("https://m\u1ecbcrosoft.com/", "fake-domain")):
+            with self.subTest(ascii(text)):
+                self.assertIn(check, ids(text))
+
+    def test_ordinary_text_that_looks_close(self):
+        arabic = base64.b64encode("Write-Host 'تقرير المبيعات'".encode("utf-16-le")).decode()
+        for text in ("forfiles /p c:\\windows\\system32 /m notepad.exe", "wusa.exe a.cab /extract:C:\\Windows /quiet",
+                     "copy C:\\Windows \\\\server\\share", "dir C:\\Windows \\", f"powershell -enc {arabic}", "grep -e ABCDEFGHIJKLMNOPQRSTUVWXYZABCD file", "C:\\data\\2026 report\\a.txt",
+                     "C:\\data\\2060 report", "size\\x2060", "a.txt b.exe", "*.txt\0*.exe", "C:\\Program Files \\App\\a.exe",
+                     "D:\\My Windows \\a.txt", "https://café.com/", "\ufeffTimeCreated", "\ufeff", "10.0.0.1 \u00b2", "x\u00b2 + 1.5",
+                     "flags \U0001f1f6\U0001f1e6\U0001f1f8\U0001f1e6", "note\u00b9 1.2.3.4", "50%% off", "Caf\u00c3\u00a9", "ok \u2764\ufe0f",
+                     "nice \u029f\u026a", "東京\U000e0100"):
+            with self.subTest(ascii(text)):
+                self.assertEqual(ids(text), [])
+
+    def test_the_way_back_to_a_base64_command(self):
+        data = base64.b64encode("run mimi\u200bkatz.exe".encode()).decode()
+        (_, _, layers), = check_text(f"echo {data} | base64 -d")
+        self.assertEqual([name for name, _ in layers], ["stored", "base64 command"])
+        self.assertIn(data, layers[0][1])
 
 
 class ArabicProgramTests(unittest.TestCase):

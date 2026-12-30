@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One line of: sarab scan --format json (schema_version 1.0)",
+  "type": "object",
+  "required": [
+    "file",
+    "check",
+    "severity",
+    "title",
+    "where",
+    "field",
+    "text",
+    "real",
+    "decoded",
+    "technique",
+    "todo",
+    "files",
+    "event",
+    "layers",
+    "score",
+    "signals",
+    "schema_version"
+  ],
+  "properties": {
+    "file": {
+      "type": "string",
+      "description": "The file as it was named on the command line; - is standard input"
+    },
+    "check": {
+      "type": "string",
+      "description": "The id of the check, see docs/checks.md"
+    },
+    "severity": {
+      "type": "string",
+      "description": "How serious it is",
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "description": "The check in a few words"
+    },
+    "where": {
+      "type": "string",
+      "description": "line 12, row 12, event 12 or record 12"
+    },
+    "field": {
+      "type": "string",
+      "description": "The name of the field. Nested names are joined with dots"
+    },
+    "text": {
+      "type": "string",
+      "description": "The text around the trick, as it is stored. It can hold hidden characters: do not show it as it is"
+    },
+    "real": {
+      "type": "string",
+      "description": "The same with hidden characters as codes, such as [U+202E]. Safe to show"
+    },
+    "decoded": {
+      "type": "boolean",
+      "description": "True if the trick was behind a code such as %E2%80%AE"
+    },
+    "technique": {
+      "type": "string",
+      "description": "MITRE ATT&CK technique"
+    },
+    "todo": {
+      "type": "string",
+      "description": "What to do next"
+    },
+    "files": {
+      "type": "array",
+      "description": "File hashes in the same record",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "flagged",
+          "kind",
+          "hash",
+          "link"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The name of the file"
+          },
+          "flagged": {
+            "type": "boolean",
+            "description": "True if this is the file with the trick"
+          },
+          "md5": {
+            "type": "string",
+            "description": "MD5, if the log has it"
+          },
+          "sha1": {
+            "type": "string",
+            "description": "SHA-1, if the log has it"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256, if the log has it"
+          },
+          "imphash": {
+            "type": "string",
+            "description": "Import hash, if the log has it"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Which hash is in the field hash"
+          },
+          "hash": {
+            "type": "string",
+            "description": "The best hash of the file"
+          },
+          "link": {
+            "type": "string",
+            "description": "Its page on VirusTotal. Nothing is sent before someone opens it"
+          },
+          "virustotal": {
+            "type": "object",
+            "description": "The answer, only with --virustotal"
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "description": "What the record says about itself. A field that the log does not have is left out",
+      "properties": {
+        "time": {
+          "type": "string",
+          "description": "When"
+        },
+        "computer": {
+          "type": "string",
+          "description": "Where"
+        },
+        "user": {
+          "type": "string",
+          "description": "Who"
+        },
+        "program": {
+          "type": "string",
+          "description": "The program"
+        },
+        "parent": {
+          "type": "string",
+          "description": "The program that started it"
+        },
+        "command": {
+          "type": "string",
+          "description": "The command line"
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "description": "The way from the stored text to its meaning, if it was behind codes",
+      "items": {
+        "type": "object",
+        "required": [
+          "step",
+          "text"
+        ],
+        "properties": {
+          "step": {
+            "type": "string",
+            "description": "The kind of code"
+          },
+          "text": {
+            "type": "string",
+            "description": "The text after this step, with hidden characters as codes"
+          }
+        }
+      }
+    },
+    "score": {
+      "type": "integer",
+      "description": "0 to 100: how sure Sarab is"
+    },
+    "signals": {
+      "type": "array",
+      "description": "The reasons for the score",
+      "items": {
+        "type": "string"
+      }
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "The version of this list. 1.1 only adds fields; 2.0 changes some"
+    }
+  }
+}

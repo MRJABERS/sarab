@@ -109,6 +109,11 @@ ADVICE = {
         "to do, and find out who added it.",
         "اقرأ التعليق في الملف المخزّن لا في الصفحة النهائية، واحذفه إن كان يخبر مساعد ذكاء اصطناعي بما يفعله، "
         "واعرف من أضافه."),
+    "code-comment-instruction": Advice(*PROMPT,
+        "Read the comment and find out who added it. A test or a text about AI security can have such words for a good "
+        "reason. If it has none, remove it before an AI assistant works on this project.",
+        "اقرأ التعليق واعرف من أضافه. قد يكون له سبب مقبول في اختبار أو نص عن أمن الذكاء الاصطناعي، وإلا فاحذفه "
+        "قبل أن يعمل مساعد ذكاء اصطناعي على المشروع."),
     "code-file-name": Advice(*RTLO,
         "Do not open or run the file by its look. Rename it with plain letters, and check what kind of file it is.",
         "لا تفتح الملف ولا تشغّله اعتمادًا على شكله. أعد تسميته بحروف عادية وتحقّق من نوعه الحقيقي."),

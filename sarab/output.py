@@ -18,6 +18,11 @@ from .scan import steps
 from .score import SIGNALS, line
 from .virustotal import describe as vt_line
 
+# The names and the order of what json_lines(), csv_text() and sarif() write, described in docs/output.md. A new field
+# at the end makes it 1.1. A field that is removed, renamed, moved or gets another type makes it 2.0.
+SCHEMA_VERSION = "1.0"
+COLUMNS = ("file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded", "technique",
+           "what to do", "file hash", "hash belongs to", "VirusTotal", "score", "schema_version")
 SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
 SCORE = {"high": "8.0", "medium": "5.0", "low": "2.0"}        # GitHub code scanning reads this as the severity
 _LINE = re.compile(r"^(?:line|row) (\d+)$")
@@ -41,15 +46,15 @@ def json_lines(results):
                                    "decoded": f.decoded, "technique": ADVICE[f.check].technique,
                                    "todo": ADVICE[f.check].todo, "files": shown(f.files), "event": f.event,
                                    "layers": [{"step": s["step"], "text": s["text"]} for s in steps(f)],
-                                   "score": f.score, "signals": [SIGNALS[s][1] for s in f.signals]}))
+                                   "score": f.score, "signals": [SIGNALS[s][1] for s in f.signals],
+                                   "schema_version": SCHEMA_VERSION}))
     return "\n".join(out) + ("\n" if out else "")
 
 
 def csv_text(results):
     buffer = io.StringIO()
     w = csv.writer(buffer, lineterminator="\n")
-    w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded",
-                "technique", "what to do", "file hash", "hash belongs to", "VirusTotal", "score"])
+    w.writerow(COLUMNS)
     for name, report in results:
         for f in report.findings:
             row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
@@ -57,7 +62,7 @@ def csv_text(results):
             first = shown(f.files)[:1]                  # the disguised file, if the log has its hash
             row += [first[0]["hash"], whose(first[0]), vt_line(first[0]["virustotal"])
                     if "virustotal" in first[0] else first[0]["link"]] if first else ["", "", ""]
-            row.append(str(f.score))
+            row += [str(f.score), SCHEMA_VERSION]
             # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
             w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
     return buffer.getvalue()
@@ -78,9 +83,12 @@ def artifact(name):
     # A space, a # or a hidden character in a name has to be a code, or the address is not valid. Linux allows any
     # bytes in a name, and Python keeps the ones that are not text as half characters.
     try:
-        data = name.replace("\\", "/").encode("utf-8", "surrogateescape")
+        name = name.replace("\\", "/")
+        while name.startswith("./"):                    # the same file, so it has to get the same address
+            name = name[2:].lstrip("/")
+        data = name.encode("utf-8", "surrogateescape")
     except UnicodeEncodeError:
-        data = name.replace("\\", "/").encode("utf-8", "replace")
+        data = name.encode("utf-8", "replace")
     return quote(data)
 
 
@@ -99,7 +107,9 @@ def _suppression(why):
             "justification": reveal(why)}
 
 
-def sarif(results, checks=CHECKS):
+def sarif(results, checks=CHECKS, hide_allowed=False):
+    """hide_allowed: leave allowed findings out. GitHub's page on SARIF does not name suppressions, so it may show
+    them as open."""
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
               "fullDescription": {"text": c.why},
               "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n"
@@ -117,7 +127,7 @@ def sarif(results, checks=CHECKS):
     for name, report in results:
         if report.problem:                              # the file was not read to its end
             problems.append({"level": "error", "message": {"text": reveal(f"{name}: {report.problem}")}})
-        for f, why in [(f, None) for f in report.findings] + report.allowed:
+        for f, why in [(f, None) for f in report.findings] + ([] if hide_allowed else report.allowed):
             location = {"physicalLocation": {"artifactLocation": {"uri": artifact(name)}},
                         "logicalLocations": [{"name": reveal(f"{f.where}, {f.field}")}]}
             m = _LINE.match(f.where)
@@ -126,6 +136,8 @@ def sarif(results, checks=CHECKS):
                 column = _COLUMN.match(f.field)
                 if column:
                     location["physicalLocation"]["region"]["startColumn"] = int(column[1])
+            elif f.where == "file name":                # GitHub needs a line, and a name has none
+                location["physicalLocation"]["region"] = {"startLine": 1}
             findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location], "rank": float(f.score),
@@ -135,7 +147,8 @@ def sarif(results, checks=CHECKS):
                 findings[-1]["suppressions"] = [_suppression(why)]
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
            "runs": [{"tool": {"driver": {"name": "Sarab", "version": __version__,
-                                         "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},
+                                         "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules,
+                                         "properties": {"schema_version": SCHEMA_VERSION}}},
                      "invocations": [{"executionSuccessful": not problems,
                                       **({"toolExecutionNotifications": problems} if problems else {})}],
                      "columnKind": "unicodeCodePoints", "results": findings}]}
@@ -200,7 +213,8 @@ def html_report(results, title="Sarab scan", checked=None):
     extra = (".sev{font-weight:700;text-transform:uppercase;font-size:13px}.high{color:var(--bad)}"
              ".medium{color:var(--mark)}.low{color:var(--soft)}a{color:inherit}"
              ".hash{font-family:Consolas,monospace;overflow-wrap:anywhere}"
-             ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}")
+             ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}"
+             "@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr)}}")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {policy(CSS + extra)}

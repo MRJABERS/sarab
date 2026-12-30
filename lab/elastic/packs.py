@@ -17,6 +17,10 @@ WILDCARD = ("process.command_line", "url.original")
 WANTED = {t.id: t.fix for t in TRICKS}
 
 
+# A name with a direction mark that changes nothing you see. The scanner draws the name and knows; a pattern cannot.
+KNOWN_ALARM = "direction_control_in_program_name.yml"
+
+
 def searches(target, query):
     """(path, body) of the search for one query of a pack."""
     if target == "elastic-eql":
@@ -70,7 +74,7 @@ def main():
                     print(f"    missed {key}")
                 for key, file in r["alarms"][:10]:
                     print(f"    false alarm {key}: {file}")
-                problems += len(r["refused"]) + len(r["missed"])
+                problems += len(r["refused"]) + len(r["missed"]) + sum(f != KNOWN_ALARM for _, f in r["alarms"])
     load_events()                                       # leave the small set for Kibana
     return 1 if problems else 0
 

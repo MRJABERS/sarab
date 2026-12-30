@@ -16,7 +16,7 @@ import build_integrations as build  # noqa: E402
 from sarab.normal import NORMAL  # noqa: E402
 from sarab.scan import scan  # noqa: E402
 from sarab.tricks import TRICKS  # noqa: E402
-from sarab.watch import cef  # noqa: E402
+from sarab.watch import CEF_SEVERITY, cef  # noqa: E402
 
 HERE = ROOT / "integrations"
 FIELD = {"ProcessCommandLine": "CommandLine", "CommandLine": "CommandLine", "FolderPath": "Image",
@@ -62,6 +62,29 @@ class SentinelTests(unittest.TestCase):
                 alarms = [e for e in NORMAL if fires(patterns, e)]
                 self.assertLessEqual(len(alarms), 1)            # the known one: an Arabic program with its own mark
 
+    def test_every_query_reads_a_known_table_and_field(self):
+        process = r"DeviceProcessEvents\n\| where (?:ProcessCommandLine|FolderPath)"
+        security = r"SecurityEvent\n\| where EventID == 4688\n\| where (?:CommandLine|NewProcessName)"
+        web = r"_Im_WebSession\(\)\n\| where (?:HttpUserAgent|Url)"
+        *rules, findings = self.rules
+        for r in rules:
+            self.assertRegex(r["properties"]["query"],
+                             rf'^(?:{process}|{security}|{web}) matches regex "(?:[^"\\\n]|\\["\\])+"$')
+        self.assertEqual(findings["condition"], "[parameters('includeScannerFindings')]")
+
+    def test_the_findings_rule_reads_the_fields_that_sarab_sends(self):
+        """The CEF connector puts cs3 in DeviceCustomString3, cs4 in DeviceCustomString4 and fname in FileName."""
+        query = self.rules[-1]["properties"]["query"]
+        line = cef("a.log", scan([("line 1", TRICKS[0].tricked)]).findings[0])
+        self.assertIn("|MRJABERS|Sarab|", line)
+        self.assertIn('DeviceVendor == "MRJABERS" and DeviceProduct == "Sarab"', query)
+        for key, column in (("cs3Label=technique", "Technique = DeviceCustomString3"),
+                            ("cs4Label=todo", "WhatToDo = DeviceCustomString4"), ("fname=", "LogFile = FileName")):
+            self.assertIn(key, line)
+            self.assertIn(column, query)
+        self.assertEqual(re.findall(r'LogSeverity == "(\d+)", "(\w+)"', query),
+                         [(str(CEF_SEVERITY["high"]), "High"), (str(CEF_SEVERITY["medium"]), "Medium")])
+
     def test_azure_accepts_the_values(self):
         names = [r["name"] for r in self.rules]
         self.assertEqual(len(set(names)), len(names))
@@ -99,6 +122,12 @@ class CortexTests(unittest.TestCase):
             self.assertLessEqual(self.REQUIRED, set(r))
             self.assertRegex(next(iter(r["mitre_defs"])), r"^TA\d{4} - ")
 
+    def test_every_query_is_one_of_the_checked_pack(self):
+        known = {build.visible(r["query"]) for r in build.packs.load("cortex")["rules"] if "query" in r}
+        self.assertEqual({r["xql_query"].replace("\n| ", " | ") for r in self.rules}, known)
+        self.assertEqual([re.search(r'cefSeverity\) = "(\d+)"', r["xql_query"])[1] for r in self.findings],
+                         [str(CEF_SEVERITY["high"]), str(CEF_SEVERITY["medium"])])
+
     def test_patterns_find_the_tricks(self):
         patterns = []
         for r in self.rules:
@@ -131,6 +160,27 @@ class FortiSiemTests(unittest.TestCase):
             self.assertIsNotNone(m, line)
             self.assertEqual((m["hostName"], m["_check"], m["fileName"]), ("my-host", f.check, "C:\\\\logs\\\\a b.jsonl"))
             self.assertIn(m["_severity"], ("8", "5", "3"))
+
+    def test_readme_names_the_windows_rules_there_are(self):
+        page = (HERE / "fortisiem/README.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (.+?) \| (\w+) \| `\S+/main/sarab/rules/(\w+\.yml)` \|$", page, re.M)
+        windows = {name: (title, level) for name, (title, _, level, _) in build.rules().items()
+                   if "product: windows" in (ROOT / "sarab/rules" / name).read_text(encoding="utf-8")}
+        self.assertEqual({name: (title, level) for title, level, name in rows}, windows)
+
+    def test_the_line_in_the_readme_is_one_the_parser_reads(self):
+        page = (HERE / "fortisiem/README.md").read_text(encoding="utf-8")
+        line = re.search(r"^<10>1 .*$", page, re.M)[0]
+        xml = ET.parse(HERE / "fortisiem/sarab-parser.xml").getroot()
+        patterns = self.GENERAL | {p.get("name"): p.text for p in xml.iter("pattern")}
+        parse = re.sub(r"<(\w*):(\w+)>", lambda m: (f"(?P<{m[1]}>" if m[1] else "(?:") + patterns[m[2]] + ")",
+                       xml.findtext(".//regex"))
+        self.assertEqual(re.search(parse, line)["_check"], "imitates-program")
+
+    def test_severities_are_the_ones_sarab_sends(self):
+        text = (HERE / "fortisiem/sarab-parser.xml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"\$_severity = '(\d+)'", text),
+                         [str(CEF_SEVERITY["high"]), str(CEF_SEVERITY["medium"])])
 
     def test_rule_is_well_formed(self):
         rule = ET.parse(HERE / "fortisiem/sarab-rule.xml").getroot().find("Rule")

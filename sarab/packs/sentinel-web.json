@@ -1,7 +1,7 @@
 {
  "target": "sentinel-web",
  "title": "Microsoft Sentinel KQL, web logs (ASIM)",
- "fields": "ASIM imWebSession. Only the web rules.",
+ "fields": "ASIM's own _Im_WebSession() parser. Only the web rules.",
  "built": "2026-12-30",
  "converter": "pysigma-backend-kusto 1.0.1, pySigma 1.5.1",
  "rules": [
@@ -10,8 +10,8 @@
    "title": "Coded Reversing Character In Web Address",
    "id": "a31121ca-b3a1-4b0a-94a9-5335224e282b",
    "level": "high",
-   "rule_sha256": "f15a27bd9d5ed429cc2b08f0177717536452ffc06526dc6c6c7e7350fc560efc",
-   "query": "_Im_WebSession()\n| where Url matches regex \"(?i)%e2%80%a[de]\""
+   "rule_sha256": "24ae6ced7e33a2f5e740494f43dc82168701b98ecfa6331573f72af3597e484d",
+   "query": "_Im_WebSession()\n| where Url matches regex \"[\\\\x{202D}\\\\x{202E}]|%[eE]2%80%[aA][dDeE]|\\\\\\\\x[eE]2\\\\\\\\x80\\\\\\\\x[aA][dDeE]\""
   },
   {
    "file": "hidden_character_in_user_agent.yml",

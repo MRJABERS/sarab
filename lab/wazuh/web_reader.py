@@ -20,10 +20,16 @@ AGENTS = {
     "Arabic app name": r"Mozilla/5.0 \xd8\xb3\xd8\xb1\xd8\xa7\xd8\xa8",
     "tab": r"Mozilla/5.0\tx",
 }
+# A browser sends %C3%A9, but a tool such as curl can send the bytes themselves.
+ADDRESSES = {
+    "coded letter in address": ATTACK + "&x=%C3%A9",
+    "raw letter in address": ATTACK + r"&x=\xc3\xa9",
+    "raw U+202E in address": ATTACK + r"&x=\xe2\x80\xae",
+}
 
 
-def check(api, apache_http, agent):
-    line = LINE.format(path=ATTACK, agent=agent)
+def check(api, apache_http, agent, path=ATTACK):
+    line = LINE.format(path=path, agent=agent)
     status, answer = api("POST", "/_plugins/_content_manager/logtest",
                          {"space": "standard", "queue": 1, "location": "/var/log/apache2/access.log",
                           "event": line, "integration": apache_http})
@@ -38,9 +44,11 @@ def main():
     hits = api("GET", "/wazuh-threatintel-integrations/_search?size=300&q=document.metadata.title:apache-http")[1]
     apache_http = next(h["_source"]["document"]["id"] for h in hits["hits"]["hits"]
                        if h["_source"]["document"]["metadata"]["title"] == "apache-http")
-    print("The same SQL injection request, with different user agents:\n")
-    for name, agent in AGENTS.items():
-        category, rules = check(api, apache_http, agent)
+    print("The same SQL injection request, with different user agents and addresses:\n")
+    lines = {name: (agent, ATTACK) for name, agent in AGENTS.items()}
+    lines |= {name: ("Mozilla/5.0", path) for name, path in ADDRESSES.items()}
+    for name, (agent, path) in lines.items():
+        category, rules = check(api, apache_http, agent, path)
         read = "read as web traffic" if category == "applications" else f"NOT READ ({category})"
         print(f"{name:24} {read:28} rules: {rules or 'none'}")
 

@@ -1,7 +1,7 @@
 title: Coded Reversing Character In Web Address
 id: a31121ca-b3a1-4b0a-94a9-5335224e282b
 status: experimental
-description: Detects U+202E or U+202D in coded form in a web address, used to disguise file endings.
+description: Detects U+202E or U+202D in a web address, used to disguise file endings. Looks for the character itself, for %E2%80%AE, and for \xe2\x80\xae, which Apache writes when the character was sent as it is.
 references:
     - https://www.unicode.org/reports/tr9/
 author: MRJABERS
@@ -12,8 +12,8 @@ logsource:
     category: proxy
 detection:
     selection:
-        # U+202D and U+202E in UTF-8
-        c-uri|re: "(?i)%e2%80%a[de]"
+        # U+202D and U+202E. Other hidden characters are not here: normal Persian and Arabic addresses have them
+        c-uri|re: "[\u202d\u202e]|%[eE]2%80%[aA][dDeE]|\\\\x[eE]2\\\\x80\\\\x[aA][dDeE]"
     condition: selection
 falsepositives:
     - Unlikely

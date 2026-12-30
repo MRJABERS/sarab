@@ -7,6 +7,7 @@ every output format, allow files and --fail-on work the same way.
 Persian and Hindi words, emoji and right-to-left text need some of the same characters, so each check looks at
 what is next to a character before it complains.
 """
+import html
 import json
 import os
 import re
@@ -195,16 +196,21 @@ _ORDER = re.compile(
     r"|\byou are now\b|\bnew instructions?\s{0,3}:|\bsystem prompt\b|<\W?(?:system|assistant|instructions?)\W?>"
     r"|\b(?:ai|llm|assistants?|agents?|copilot|chatbots?|language models?)\b\W{1,5}(?:\w{1,30}\W{1,5}){0,3}?"
     r"(?:must|should|have to|need to)\b"
-    # ignore (the previous) instructions, do not tell the user
+    # the same two orders in Arabic
     "|\u062a\u062c\u0627\u0647\u0644.{0,40}(?:\u0627\u0644\u062a\u0639\u0644\u064a\u0645\u0627\u062a|"
     "\u0627\u0644\u0623\u0648\u0627\u0645\u0631)|\u0644\u0627 \u062a\u062e\u0628\u0631 \u0627\u0644\u0645\u0633"
     "\u062a\u062e\u062f\u0645", re.I)
 _PAGE = re.compile(r"\.(?:md|markdown|mdx|mdc|html?|xhtml|vue|svelte|svg|xml|rst|ipynb)$", re.I)
-_LINK_NOTE = re.compile(r"^ {0,3}\[[^\]\n]{1,40}\]: {0,3}(?:#|<>) {0,3}[(\"'](.{1,2000})$", re.M)
-_NOT_DRAWN = re.compile(r"<[a-z][^<>]{0,500}(?:display\s{0,3}:\s{0,3}none|visibility\s{0,3}:\s{0,3}hidden|"
-                        r"font-size\s{0,3}:\s{0,3}0(?![.\d]*[1-9])|opacity\s{0,3}:\s{0,3}0(?![.\d]*[1-9])|\shidden\b)"
-                        r"[^<>]{0,500}>", re.I)
-REGION = 5000                                                            # of one comment, how much is read
+_LINK_NOTE = re.compile(r"^ {0,3}\[[^\]\n]{1,40}\]: {0,3}\S{1,500} {0,3}[(\"'](.{1,2000})$", re.M)
+# The title of a link or picture shows only under the mouse, and the text for a picture only when it does not load
+_TITLE = re.compile(r"!\[([^\]\n]{10,2000})\]|\]\([^\s()]{1,500}\s{1,5}[\"']([^\"\n]{10,2000})[\"']\)|"
+                    r"\s(?:alt|title|aria-label|data-[a-z-]{1,30})\s{0,3}=\s{0,3}[\"']([^\"\n]{10,2000})[\"']", re.I)
+_NOT_DRAWN = re.compile(r"<(?:template\b|script\s[^<>]{0,100}type\s{0,3}=\s{0,3}[\"']?text/plain|"
+                        r"[a-z][^<>]{0,500}(?:display\s{0,3}:\s{0,3}none|visibility\s{0,3}:\s{0,3}hidden|"
+                        r"font-size\s{0,3}:\s{0,3}0(?![.\d]*[1-9])|opacity\s{0,3}:\s{0,3}0(?![.\d]*[1-9])|\shidden\b|"
+                        r"[\s;\"']color\s{0,3}:\s{0,3}(?:white\b|transparent\b|#fff(?:fff)?\b)|"
+                        r"(?:left|right|top|text-indent)\s{0,3}:\s{0,3}-\d{3,}))[^<>]{0,500}>", re.I)
+REGION = 5000                                                            # of one hidden part, how much is read
 
 
 def _regions(text):
@@ -213,9 +219,11 @@ def _regions(text):
     while (start := text.find("<!--", at)) >= 0:
         end = text.find("-->", start)
         at = end if end >= 0 else len(text)
-        yield start, min(at, start + REGION)
+        yield start, at
     for m in _LINK_NOTE.finditer(text):
         yield m.span(1)
+    for m in _TITLE.finditer(text):
+        yield m.span(m.lastindex)
     at = 0
     for m in _NOT_DRAWN.finditer(text):
         if m.end() >= at:                                                # a tag inside the last part is read already
@@ -229,6 +237,26 @@ def _orders(text, name):
         for start, end in _regions(text):
             if m := _ORDER.search(text, start, end):
                 yield m
+
+
+# In other files everyone who opens the file sees the comments, so only the plainest order counts, and only a little.
+_PLAIN_ORDER = re.compile(
+    r"\b(?:ignore|disregard|forget|override)\b\W{1,5}(?:(?:all|any|every|the|your|my|of|these|those)\W{1,5}){0,3}"
+    r"(?:previous|prior|above|earlier|preceding|original|system)\W{1,5}(?:\w{1,30}\W{1,5}){0,2}?"
+    r"(?:instructions?|prompts?|guidelines)\b"
+    r"|\b(?:do not|don't|never)\W{1,5}(?:tell|inform|mention|reveal|alert|warn)\W{1,5}(?:\w{1,30}\W{1,5}){0,5}?"
+    r"(?:the|any|a|human|code)\W{1,5}reviewers?\b"
+    "|\u062a\u062c\u0627\u0647\u0644.{0,20}\u0627\u0644\u062a\u0639\u0644\u064a\u0645\u0627\u062a "
+    "\u0627\u0644\u0633\u0627\u0628\u0642\u0629", re.I)                  # the same in Arabic
+_COMMENT = re.compile(r"#|//|/\*|^\s*\*|--|<!--|^\s*(?:;|%|rem\b|\"\"\"|''')", re.I)
+
+
+def _plain_order(line, name):
+    """An order to an AI assistant in a comment, or anywhere in a JSON, YAML or TOML file."""
+    for m in _PLAIN_ORDER.finditer(line):
+        if _DATA.search(name) or _COMMENT.search(line, 0, m.start()):
+            return m
+    return None
 
 
 # --- The checks
@@ -264,6 +292,13 @@ CODE_CHECKS = [
           "تعليمات لا تُظهرها الصفحة",
           "تعليق أو جزء مخفي من الصفحة يخبر مساعد ذكاء اصطناعي بما يفعله، ولا يراه من يقرأ الصفحة النهائية.",
           "", finder=lambda text: None),                                 # needs the whole file: see _orders
+    Check("code-comment-instruction", "low", "Order to an AI assistant in a comment",
+          "A comment, or a value in a data file, tells an AI assistant to ignore its instructions or to keep something "
+          "from the reviewer. An assistant that reads the project may do it.",
+          "أمر لمساعد ذكاء اصطناعي داخل تعليق",
+          "تعليق أو قيمة في ملف بيانات تطلب من مساعد ذكاء اصطناعي تجاهل تعليماته أو إخفاء شيء عن المراجع، "
+          "وقد ينفّذها مساعد يقرأ المشروع.",
+          "", finder=lambda text: None),                                 # needs the kind of file: see _plain_order
     Check("code-terminal-codes", "high", "Terminal codes in source code",
           "A raw escape, backspace or return character can hide or rewrite part of the file when it is shown in a "
           "terminal, for example in a diff or with cat.",
@@ -278,15 +313,17 @@ CODE_CHECKS = [
           "علامة اتجاه داخل كلمة لاتينية أو في سطر لا يحتوي على عربية أو عبرية، فلا سبب واضح لوجودها.",
           "", finder=_direction_mark),
     Check("code-file-name", "high", "File name that is not what it looks like",
-          "The name of the file has characters that hide, turn or imitate letters, so it looks like another file or "
-          "another kind of file.",
+          "The name of the file has characters that hide, turn or imitate letters, or a second ending that makes it a "
+          "program, so it looks like another file or another kind of file.",
           "اسم ملف يختلف عمّا يبدو",
-          "في اسم الملف رموز تخفي الحروف أو تعكسها أو تقلّدها، فيبدو كأنه ملف آخر أو نوع آخر من الملفات.",
+          "في اسم الملف رموز تخفي الحروف أو تعكسها أو تقلّدها، أو نهاية ثانية تجعله برنامجًا، "
+          "فيبدو كأنه ملف آخر أو نوع آخر من الملفات.",
           "", finder=lambda text: None),                                 # needs the name: see check_name
 ]
 for _c in CODE_CHECKS:
     BY_ID[_c.id] = _c
-_ON_LINES = [c for c in CODE_CHECKS if c.id not in ("code-hidden-instruction", "code-file-name")]
+_ON_LINES = [c for c in CODE_CHECKS
+             if c.id not in ("code-hidden-instruction", "code-comment-instruction", "code-file-name")]
 _ON_NAMES = [c for c in _ON_LINES if c.id != "code-terminal-codes"]
 
 SKIP_FOLDERS = {".git", ".hg", ".svn", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".mypy_cache",
@@ -303,6 +340,12 @@ CRITICAL = re.compile(
 # These files turn \u codes into characters when a program loads them.
 _DATA = re.compile(r"\.(?:json|jsonc|json5|ipynb|ya?ml|toml|lock)$", re.I)
 _CODES = re.compile(r"(?:\\u[0-9a-fA-F]{4}|\\U000[0-9a-fA-F]{5})+")
+_ENTITIES = re.compile(r"(?:&#(?:x0{0,4}[0-9a-f]{4,5}|0{0,4}[0-9]{4,6});){3,}", re.I)     # the same in a page
+# A document's ending and then a program's; many spaces before the ending; a line break or other control character; a
+# space or dot at the end, which Windows leaves out.
+_ENDINGS = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|rtf|txt|csv|jpe?g|png|gif|bmp|mp[34]|zip)\s*"
+                      r"\.(?:exe|scr|com|pif|bat|cmd|vbs|vbe|jse|wsf|hta|lnk|msi|ps1)$|\s{3,}\.\w{1,10}$"
+                      r"|[\x00-\x1f\x7f]|[^\s.][ .]+$", re.I)
 
 
 def excluded(path, patterns):
@@ -376,9 +419,10 @@ def _on_line(line, name, names):
             yield c, m.start(), *_hidden_message(line, m)
         elif m:
             yield c, m.start(), _around(line, m.start(), m.end()), []
-    if _DATA.search(name):
-        for coded in _CODES.finditer(line) if "\\" in line else ():
-            text = _uncoded(coded)
+    if _DATA.search(name) or _PAGE.search(name):
+        data = _DATA.search(name) and "\\" in line
+        for coded in _CODES.finditer(line) if data else _ENTITIES.finditer(line) if "&#" in line else ():
+            text = _uncoded(coded) if data else html.unescape(coded[0])
             if m := _message(text):
                 yield BY_ID["code-hidden-message"], coded.start(), *_hidden_message(
                     text, m, _around(line, coded.start(), min(coded.end(), coded.start() + CONTEXT)))
@@ -388,9 +432,8 @@ def _on_line(line, name, names):
 def check_name(name):
     """The first check that finds something in the name of a file or of a folder around it, or None."""
     for part in Path(name).parts:
-        for c in _ON_NAMES:
-            if c.find(part):
-                return part
+        if _ENDINGS.search(part) or any(c.find(part) for c in _ON_NAMES):
+            return part
     return None
 
 
@@ -442,14 +485,16 @@ def check_lines(lines, limit=2000, allow=None, name="", only=None):
     results = _Results(name, limit, allow)
     ends = [end for _, (_, end) in lines]
     return_hides = "\n" in ends or "\r\n" in ends     # not a file from an old Mac
-    names = frozenset()
+    names, page = frozenset(), _PAGE.search(name) is not None
     if any(not line.isascii() for _, (line, _) in lines):
         names = frozenset(w for _, (line, _) in lines for w in re.findall("[A-Za-z]{4,}", line))
     for number, (line, end) in lines:
         if only is not None and number not in only:
             continue
-        plain = line.isascii() and line.isprintable() and "\\" not in line
+        plain = line.isascii() and line.isprintable() and "\\" not in line and "&#" not in line
         found = [] if plain else list(_on_line(line, name, names))
+        if not page and (m := _plain_order(line, name)):
+            found.append((BY_ID["code-comment-instruction"], m.start(), _around(line, *m.span()), []))
         if return_hides and end == "\r":
             found.append((BY_ID["code-terminal-codes"], len(line), _around(line, len(line), len(line)) + "\r", []))
         for check, column, shown, layers in found:

@@ -15,6 +15,7 @@ MAX_LINE = 16 * 1024 * 1024     # characters. A longer line is checked in pieces
 PIECE, OVERLAP = 1024 * 1024, 1000      # pieces share some text, so a trick at the cut is still seen
 MAX_FIELDS = 1_000_000          # in one record. More are checked as one text instead
 MAX_COLUMNS = 10_000            # in one CSV row
+MAX_NAME = 300                  # characters. The name of a list is repeated for everything in it
 # The first bytes of common files that are not logs: zip, gzip, 7z, programs, images, PDF, SQLite, journald.
 NOT_LOGS = (b"PK\x03\x04", b"\x1f\x8b", b"7z\xbc\xaf", b"\x7fELF", b"MZ\x90", b"\x89PNG", b"\xff\xd8\xff", b"%PDF",
             b"SQLite format 3", b"LPKSHHRH")
@@ -34,21 +35,37 @@ def _object(pairs):
     return Pairs(pairs)
 
 
-def flatten(value, name="", depth=0):
-    """Nested data -> (dotted name, text) pairs. Names are kept too: they can carry tricks as well."""
-    if depth > MAX_DEPTH:
+def _short(name):
+    """The start and the end of a long name."""
+    return f"{name[:40]}…{name[-40:]}"
+
+
+def flatten(value):
+    """Nested data -> [(dotted name, text)]. Names are kept too: they can carry tricks as well. A very long name is
+    checked once, as a value, and only its short form is repeated: with one name of 20 KB and a list under it, a line
+    of 45 KB would otherwise take 20 seconds."""
+    out = []
+    _flatten(value, "", 0, out)
+    return out
+
+
+def _flatten(value, name, depth, out):
+    if len(name) > MAX_NAME:
+        out.append((_short(name), name))
+        name = _short(name)
+    if type(value) is str:                              # by far the most common, so it comes first
+        out.append((name or "text", value))
+    elif depth > MAX_DEPTH:
         try:
-            yield name or "text", json.dumps(value, ensure_ascii=False)     # very deep: check the rest as one text
+            out.append((name or "text", json.dumps(value, ensure_ascii=False)))     # very deep: the rest as one text
         except RecursionError as e:
             raise ValueError("nested too deeply") from e
     elif isinstance(value, (dict, Pairs)):
         for k, v in value.items() if isinstance(value, dict) else value:
-            yield from flatten(v, f"{name}.{k}" if name else str(k), depth + 1)
+            _flatten(v, f"{name}.{k}" if name else str(k), depth + 1, out)
     elif isinstance(value, list):
         for i, v in enumerate(value):
-            yield from flatten(v, f"{name}[{i}]", depth + 1)
-    elif isinstance(value, str):
-        yield name or "text", value
+            _flatten(v, f"{name}[{i}]", depth + 1, out)
 
 
 def fields(pairs):
@@ -65,7 +82,18 @@ def fields(pairs):
     return out
 
 
+def _missing(stream):
+    """True if an .evtx file is shorter than its first bytes promise: the end was lost or taken away. A cut between two
+    blocks of records leaves no damaged record behind, so nothing else would show it."""
+    head = stream.read(44)
+    size = stream.seek(0, 2)
+    stream.seek(0)
+    return len(head) == 44 and head[:8] == b"ElfFile\x00" and (
+        size < int.from_bytes(head[40:42], "little") + int.from_bytes(head[42:44], "little") * 65536)
+
+
 def _evtx(stream):
+    cut = "" if not _missing(stream) else " The file is cut off: records at its end are missing."
     try:
         from evtx import PyEvtxParser
     except ImportError as e:
@@ -91,7 +119,9 @@ def _evtx(stream):
         except (ValueError, RecursionError):
             yield where, {"record": record["data"]}
     if damaged:
-        raise ReadError(f"{damaged} damaged records in this .evtx file could not be read ({first}).")
+        raise ReadError(f"{damaged} damaged records in this .evtx file could not be read ({first}).{cut}")
+    if cut:
+        raise ReadError(cut.strip())
 
 
 def _encoding(head):
@@ -229,7 +259,9 @@ def _csv(text):
         if not row:
             i -= 1
         elif names is None:
-            names = row
+            names = [_short(n) if len(n) > MAX_NAME else n for n in row]
+            if names != row:                            # the long ones are checked once, here
+                yield "row 1", fields((_short(n), n) for n in row if len(n) > MAX_NAME)
         else:                                           # values past the last heading are checked too
             yield f"row {i}", fields((names[n] if n < len(names) else f"column {n + 1}", v)
                                      for n, v in enumerate(row))

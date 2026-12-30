@@ -1391,10 +1391,10 @@
       "kind": "Scheduled",
       "properties": {
         "displayName": "Sarab: Coded Reversing Character In Web Address",
-        "description": "Detects U+202E or U+202D in coded form in a web address, used to disguise file endings.\n\nhttps://github.com/MRJABERS/sarab",
+        "description": "Detects U+202E or U+202D in a web address, used to disguise file endings. Looks for the character itself, for %E2%80%AE, and for \\xe2\\x80\\xae, which Apache writes when the character was sent as it is.\n\nhttps://github.com/MRJABERS/sarab",
         "severity": "High",
         "enabled": true,
-        "query": "_Im_WebSession()\n| where Url matches regex \"(?i)%e2%80%a[de]\"",
+        "query": "_Im_WebSession()\n| where Url matches regex \"[\\\\x{202D}\\\\x{202E}]|%[eE]2%80%[aA][dDeE]|\\\\\\\\x[eE]2\\\\\\\\x80\\\\\\\\x[aA][dDeE]\"",
         "queryFrequency": "PT1H",
         "queryPeriod": "PT1H",
         "triggerOperator": "GreaterThan",

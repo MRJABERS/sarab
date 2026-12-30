@@ -19,11 +19,20 @@ A settings file for teams: default options for each command, and the team's own 
     technique = "T1090.003"
     technique-name = "Proxy: Multi-hop Proxy"
 
-Sarab reads a settings file only when it is named with --config. Options typed on the command line win.
+A team can start from the settings of the whole company, on the first line of its own file:
+
+    extends = "../company/sarab.toml"           # or a list of files: a later one wins
+
+What the team's file says wins over the company's. Two things are added together instead: `allow` and `exclude`. A check
+with the same id replaces the company's. `sarab config sarab.toml` shows the result and where each part came from.
+
+Sarab reads a settings file only when it is named with --config, and never from a web address. Options typed on the
+command line win.
 A team's checks are regular expressions run on every value, so keep them simple: a pattern such as
 (a+)+ can make a scan very slow on a crafted line.
 """
 import codecs
+import os
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -32,12 +41,17 @@ from .advice import ADVICE, Advice
 from .checks import BY_ID, SEVERITIES, Check, register
 
 OPTIONS = {
-    "scan": {"format": str, "out": str, "fail-on": str, "allow": str, "limit": int, "encoding": str, "jobs": int},
-    "code": {"format": str, "out": str, "fail-on": str, "allow": str, "exclude": list,
-             "since": str},
-    "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str,
+    "scan": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "limit": int, "encoding": str,
+             "jobs": int, "hide-allowed": bool},
+    "code": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "exclude": list, "since": str,
+             "hide-allowed": bool},
+    "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str, "state": str,
               "allow-private": bool},
 }
+ADDED = ("allow", "exclude")                    # a team's values are added to the company's, not put in their place
+KINDS = {str: "text in quotes", int: "a whole number", bool: "true or false", list: "a list of texts",
+         (str, list): "text in quotes, or a list of texts"}
+DEEPEST = 10                                    # files that extend each other
 LEAST = {"limit": 1, "jobs": 0}
 CHECK_KEYS = {"id", "severity", "title", "why", "title-ar", "why-ar", "pattern", "unless", "needs",
               "ignore-case", "todo", "todo-ar", "technique", "technique-name", "url"}
@@ -55,6 +69,25 @@ class Config:
     options: dict = field(default_factory=dict)        # {"scan": {"fail_on": "high"}, ...}
     checks: list = field(default_factory=list)
     advice: dict = field(default_factory=dict)
+    files: list = field(default_factory=list)          # every settings file that was read, the company's first
+    sources: dict = field(default_factory=dict)        # {("scan", "fail_on"): file, ("check", id): file}
+
+    def add(self, other):
+        """Puts the settings of another file over these."""
+        for command, section in other.options.items():
+            mine = self.options.setdefault(command, {})
+            for key, value in section.items():
+                if key in ADDED:
+                    value = list(dict.fromkeys([*mine.get(key, []), *value]))
+                mine[key] = value
+                before = self.sources.get((command, key))
+                here = other.sources[command, key]
+                self.sources[command, key] = f"{before}, {here}" if key in ADDED and before else here
+        new = {c.id for c in other.checks}
+        self.checks = [c for c in self.checks if c.id not in new] + other.checks
+        self.advice |= other.advice
+        self.sources |= {("check", cid): other.sources["check", cid] for cid in new}
+        self.files += [f for f in other.files if f not in self.files]
 
     def apply(self):
         """Makes the team's checks part of every scan in this process."""
@@ -104,7 +137,44 @@ def _check(entry, where):
     return check, advice
 
 
-def load(path):
+def _near(path, value):
+    """A file named in a settings file is looked for beside that file first, then where Sarab was started."""
+    beside = os.path.join(os.path.dirname(path), value)
+    return beside if os.path.exists(beside) else value
+
+
+def _bases(data, path):
+    """The files named in extends."""
+    bases = data.get("extends", [])
+    bases = [bases] if isinstance(bases, str) else bases
+    if not isinstance(bases, list) or not all(isinstance(b, str) and b.strip() for b in bases):
+        raise ConfigError(f"{path}: extends must be {KINDS[str, list]}")
+    for base in bases:
+        if "://" in base:
+            raise ConfigError(f"{path}: extends must be a file, not a web address. Sarab does not download settings")
+    return [os.path.join(os.path.dirname(path), base) for base in bases]
+
+
+def load(path, _above=()):
+    """The settings of a file, over those of the files it extends."""
+    path = str(path)
+    real = os.path.realpath(path)
+    if real in _above:
+        raise ConfigError(f"{path}: these settings files extend each other in a circle")
+    if len(_above) >= DEEPEST:
+        raise ConfigError(f"{path}: more than {DEEPEST} settings files extend each other")
+    data = _read(path)
+    config = Config()
+    for base in _bases(data, path):
+        try:
+            config.add(load(base, (*_above, real)))
+        except ConfigError as e:
+            raise ConfigError(f"{e}\n(it is named in extends, in {path})") from e
+    config.add(_one(data, path))
+    return config
+
+
+def _read(path):
     try:
         with open(path, "rb") as f:
             data = tomllib.load(f)
@@ -112,20 +182,27 @@ def load(path):
         raise ConfigError(f"Could not open the settings file {path}: {e}") from e
     except ValueError as e:                             # not TOML, or not UTF-8
         raise ConfigError(f"The settings file {path} is not valid TOML: {e}") from e
-    unknown = set(data) - set(OPTIONS) - {"check"}
+    unknown = set(data) - set(OPTIONS) - {"check", "extends"}
     if unknown:
         raise ConfigError(f"{path}: unknown section {', '.join(sorted(unknown))}. "
-                          "Use [scan], [code], [watch] or [[check]]")
-    config = Config()
+                          "Use extends, [scan], [code], [watch] or [[check]]")
+    return data
+
+
+def _one(data, path):
+    """The settings of one file alone."""
+    config = Config(files=[path])
     for command, allowed in OPTIONS.items():
         section = data.get(command, {})
         if not isinstance(section, dict):
             raise ConfigError(f"{path}: [{command}] must be a section")
         for key, value in section.items():
+            if key == "extends":
+                raise ConfigError(f"{path}, [{command}]: write extends at the top of the file, before every [section]")
             if key not in allowed:
                 raise ConfigError(f"{path}, [{command}]: unknown option {key}. Use: {', '.join(allowed)}")
             if not isinstance(value, allowed[key]) or isinstance(value, bool) != (allowed[key] is bool):
-                raise ConfigError(f"{path}, [{command}]: {key} must be {allowed[key].__name__}")
+                raise ConfigError(f"{path}, [{command}]: {key} must be {KINDS[allowed[key]]}")
             if key in LEAST and value < LEAST[key]:
                 raise ConfigError(f"{path}, [{command}]: {key} must be at least {LEAST[key]}")
             if key == "encoding":
@@ -135,7 +212,12 @@ def load(path):
                     raise ConfigError(f"{path}, [{command}]: {e}") from e
             if isinstance(value, list) and not all(isinstance(v, str) for v in value):
                 raise ConfigError(f"{path}, [{command}]: {key} must be a list of texts")
-        config.options[command] = {key.replace("-", "_"): value for key, value in section.items()}
+        options = {key.replace("-", "_"): value for key, value in section.items()}
+        if "allow" in options:
+            files = [options["allow"]] if isinstance(options["allow"], str) else options["allow"]
+            options["allow"] = [_near(path, name) for name in files]
+        config.options[command] = options
+        config.sources |= {(command, key): path for key in options}
     seen = set()
     entries = data.get("check", [])
     if not isinstance(entries, list):
@@ -148,5 +230,6 @@ def load(path):
             raise ConfigError(f"{path}, check {n}: the id {check.id} is used twice")
         seen.add(check.id)
         config.checks.append(check)
+        config.sources["check", check.id] = path
         config.advice[check.id] = advice
     return config

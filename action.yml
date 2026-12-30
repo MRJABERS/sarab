@@ -64,4 +64,4 @@ runs:
         if [ -n "$SARAB_BASE" ]; then options+=("--since=$SARAB_BASE"); fi
         if [ -n "$SARAB_ALLOW" ]; then options+=("--allow=$SARAB_ALLOW"); fi
         "$bin/sarab" code "${options[@]}" --fail-on never -- "${paths[@]}"
-        "$bin/sarab" code "${options[@]}" --format sarif "--out=$SARAB_SARIF" "--fail-on=$SARAB_FAIL_ON" -- "${paths[@]}"
+        "$bin/sarab" code "${options[@]}" --format sarif --hide-allowed "--out=$SARAB_SARIF" "--fail-on=$SARAB_FAIL_ON" -- "${paths[@]}"

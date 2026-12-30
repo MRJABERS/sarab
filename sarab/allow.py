@@ -90,7 +90,15 @@ def _expires(entry, where):
     raise AllowError(f"{where}: expires must be a date, like 2027-06-30")
 
 
+def names(paths):
+    """Allow files as text for a message: one name, or several."""
+    return ", ".join(paths) if isinstance(paths, list | tuple) else str(paths)
+
+
 def load(path):
+    """The entries of an allow file, or of a list of them."""
+    if isinstance(path, list | tuple):
+        return [rule for one in path for rule in load(one)]
     try:
         with open(path, "rb") as f:
             data = tomllib.load(f)
@@ -146,6 +154,11 @@ def warnings(rules, today=None):
         effect = ", so its findings are reported again" if rule.expires < today else ""
         out.append(reveal(f"{rule.source} ({rule.reason}) {ended} {rule.expires}{effect}.{ask}"))
     return out
+
+
+def ended(rules, today=None):
+    """Entries whose last day has passed."""
+    return [r for r in rules if r.expires is not None and r.expires < (today or date.today())]
 
 
 def reason(rules, finding, file, today=None):

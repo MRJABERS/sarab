@@ -1,7 +1,8 @@
 """
 sarab watch: follows a growing log, like tail -f, and reports each finding as soon as it is written.
 Findings can also go to a SIEM as CEF over syslog, or to a chat webhook (Slack, Teams and similar).
-Handles log rotation: when the file is replaced or shrinks, it starts again from the top.
+Handles log rotation: when the file is replaced or shrinks, it reads the end of the old one and starts again from the
+top. With --state it also goes on where it stopped (see resume.py).
 """
 import codecs
 import json
@@ -14,7 +15,7 @@ import time
 from collections import deque
 from datetime import datetime, timezone
 
-from . import __version__, net
+from . import __version__, net, resume
 from .advice import ADVICE
 from .checks import BY_ID
 from .display import reveal
@@ -93,26 +94,38 @@ class Sender:
                 then = "this finding was not sent"
             print(f"The {self.name} did not answer ({reveal(text)}): {then}.", file=sys.stderr)
 
-    def close(self):
-        """One last try, then says what did not arrive."""
+    def restore(self, messages):
+        """Puts back what was waiting when Sarab stopped."""
+        self.line.extend(m.encode() for m in messages[-self.WAITING:])
+
+    def waiting(self):
+        return [m.decode() for m in self.line]
+
+    def close(self, kept=False):
+        """One last try, then says what did not arrive. kept: what waits is in a state file."""
         self.next_try = 0.0
         self.flush()
-        if self.line or self.lost:
-            print(f"{len(self.line) + self.lost} findings did not reach the {self.name}.", file=sys.stderr)
+        gone = self.lost + (0 if kept else len(self.line))
+        if gone:
+            print(f"{gone} findings did not reach the {self.name}.", file=sys.stderr)
+        if kept and self.line:
+            print(f"{len(self.line)} findings wait for the {self.name}. They are sent when you start Sarab again.",
+                  file=sys.stderr)
 
 
 class Syslog(Sender):
-    """Sends CEF lines to a syslog server with an RFC 5424 header: HOST:PORT over UDP, or tls://HOST:PORT encrypted
-    (RFC 5425). UDP gives no sign that a message arrived."""
+    """Sends CEF lines to a syslog server with an RFC 5424 header: HOST:PORT over UDP, tcp://HOST:PORT (RFC 6587), or
+    tls://HOST:PORT encrypted (RFC 5425). UDP gives no sign that a message arrived."""
     name = "syslog server"
     RESOLVE = 300                       # seconds before the name is looked up again
 
     def __init__(self, address, private=False, clock=time.monotonic):
         super().__init__(clock)
-        self.encrypted = address.startswith("tls://")
-        host, _, port = address.removeprefix("tls://").rpartition(":")
+        self.encrypted, self.stream = address.startswith("tls://"), address.startswith(("tls://", "tcp://"))
+        host, _, port = address[6 if self.stream else 0:].rpartition(":")
         if not host or not (port.isascii() and port.isdigit() and 0 < int(port) < 65536) or "/" in host:
-            raise ValueError("Write the syslog server as HOST:PORT or tls://HOST:PORT, for example 10.0.0.5:514")
+            raise ValueError("Write the syslog server as HOST:PORT, tcp://HOST:PORT or tls://HOST:PORT, "
+                             "for example 10.0.0.5:514")
         self.target, self.private = (host.strip("[]"), int(port)), private
         self.sock, self.to, self.found = None, None, 0.0
         self.host = re.sub(r"[^!-~]", "-", socket.gethostname())[:255] or "-"
@@ -137,9 +150,13 @@ class Syslog(Sender):
 
     def deliver(self, message):
         try:
-            if self.encrypted:
+            if self.stream:
+                if self.sock is not None and net.is_closed(self.sock):
+                    self._drop()                        # else the first message after that would be lost without a sign
                 if self.sock is None:
-                    self.sock = net.tls(net.connect(*self.target, self.private), self.target[0])
+                    self.sock = net.connect(*self.target, self.private, self.encrypted)
+                    if self.encrypted:
+                        self.sock = net.tls(self.sock, self.target[0])
                 self.sock.sendall(str(len(message)).encode() + b" " + message)
             else:
                 if self.sock is None or self.clock() - self.found > self.RESOLVE:
@@ -152,8 +169,8 @@ class Syslog(Sender):
             self._drop()
             return str(e), None, not isinstance(e, (net.Refused, ssl.SSLCertVerificationError))
 
-    def close(self):
-        super().close()
+    def close(self, kept=False):
+        super().close(kept)
         if self.encrypted and self.sock:
             try:                                        # closing without a goodbye can throw away the last messages
                 self.sock.unwrap().close()
@@ -195,34 +212,89 @@ class Webhook(Sender):
 
 class Follower:
     """Reads the lines added to a file since the last call. Notices when the file was replaced by a new one, when it
-    was emptied, and when it was emptied and has already grown past the old place."""
-    KEEP = 256                          # the last bytes read: if they changed, the file was written again
+    was emptied, and when it was emptied and has already grown past the old place. Then it first reads what it had not
+    read of the old file, if the program that rotates the logs kept it."""
+    KEEP = resume.KEEP                  # the last bytes read: if they changed, the file was written again
 
-    def __init__(self, path, from_start=False):
+    def __init__(self, path, from_start=False, place=None):
         self.path, self.file, self.id, self.partial, self.number = path, None, None, b"", 0
-        self._open(from_start)
+        self.later, self.missed = [], False             # rotated files still to read; True if lines may be lost
+        if place is None:
+            self._open(from_start)
+        else:
+            self._resume(place)
 
     def _open(self, from_start):
         new = open(self.path, "rb", buffering=0)        # if this fails, the old file stays in use
         if self.file:
             self.file.close()
-        self.file, self.pos, self.tail = new, 0, b""
+        self.file, self.pos, self.head, self.tail, self.number = new, 0, b"", b"", 0
         stat = os.fstat(new.fileno())
         self.id = (stat.st_dev, stat.st_ino)
+        self.since = max(resume.newest(self.path), stat.st_mtime_ns - (stat.st_size > 0))
         if not from_start:
             self.pos = new.seek(0, os.SEEK_END)
+            new.seek(0)
+            self.head = new.read(min(self.pos, self.KEEP))
             new.seek(max(0, self.pos - self.KEEP))
             self.tail = new.read(min(self.pos, self.KEEP))
+        self._settle()
+
+    def _settle(self):
+        """Everything read so far has been dealt with."""
+        self.before = self.tail                         # the bytes before self.partial
+        self.done = (self.pos, self.number, self.tail, self.head, self.since)
+
+    def place(self):
+        """How far the lines were read and dealt with, for resume.State."""
+        return resume.place(*self.done)
+
+    def _resume(self, spot):
+        """Goes on from a place that was saved earlier."""
+        self._open(from_start=True)
+        self.number = spot["line"]
+        size = os.fstat(self.file.fileno()).st_size
+        if spot["position"] and size >= spot["position"] and resume.is_there(self.file, spot):
+            self._go_to(spot)
+            return
+        old, self.later = resume.find(self.path, spot)
+        if not spot["position"]:                        # the log was empty: files since then, and then this one
+            self.number = 0
+            if self.later:
+                self.since = spot["since"]
+                self._settle()
+            return
+        if old is None:                                 # deleted, or somewhere else
+            self.missed, self.number = True, 0
+            return
+        self.file.close()
+        self.file = old
+        self._go_to(spot)
+        self.id = None                                  # so lines() sees that this is not the file of today
+
+    def _go_to(self, spot):
+        self.pos = spot["position"]
+        size = min(self.pos, self.KEEP)
+        self.file.seek(0)
+        self.head = self.file.read(size)
+        self.file.seek(self.pos - size)
+        self.tail = self.file.read(size)
+        self._settle()
 
     def _changed(self):
         """"replaced", "rewritten" or None."""
+        if self.later:                                  # found by _resume, before anything of this file was read
+            return "rewritten" if self.id else "replaced"
         try:
             stat = os.stat(self.path)
         except OSError:
             return None                                 # gone for a moment during rotation: wait
         if (stat.st_dev, stat.st_ino) != self.id:
             return "replaced"
-        if stat.st_size < self.pos:
+        if stat.st_size < self.pos or not self.pos and resume.older(self.path, self.since):
+            return "rewritten"
+        self.file.seek(0)
+        if self.file.read(len(self.head)) != self.head:
             return "rewritten"
         self.file.seek(self.pos - len(self.tail))
         return "rewritten" if self.file.read(len(self.tail)) != self.tail else None
@@ -230,31 +302,73 @@ class Follower:
     def lines(self):
         changed = self._changed()
         if changed:
-            if changed == "replaced":
-                yield from self._added()                # lines written just before the file was replaced
-            if self.partial:                            # the old file will not grow, so its last line is complete
-                self.number += 1
-                yield from self._pieces(self.partial)
-                self.partial = b""
+            if changed == "rewritten":                  # copied and then emptied: the end may be in the copy
+                copy, self.later = resume.find(
+                    self.path, resume.place(self.pos, self.number, self.tail, self.head, self.since))
+                if copy:
+                    self.file.close()
+                    self.file = copy
+            if changed == "replaced" or copy:
+                yield from self._rest()                 # lines written just before the file was replaced
+            yield from self._last()
+            while self.later:
+                yield from self._whole(self.later.pop(0))
             try:
                 self._open(from_start=True)
             except OSError:
                 return                                  # not there yet, or not readable: try again next time
-            self.number = 0
         yield from self._added()
+
+    def _last(self):
+        """The old file will not grow, so its last line is complete."""
+        if self.partial:
+            self.number += 1
+            line, self.partial = self.partial, b""
+            yield from self._pieces(line)
+            self._settle()
+
+    def _rest(self):
+        try:
+            yield from self._added()
+        except resume.UNREADABLE:                       # a damaged .gz
+            self.missed = True
+
+    def _whole(self, name):
+        """A file that came and went while Sarab was not running."""
+        try:
+            file = resume.open_old(name)
+        except OSError:
+            self.missed = True
+            return
+        if self.file:
+            self.file.close()
+        # Not settled yet: until a line of this file is dealt with, the place is the end of the file before it.
+        self.file, self.pos, self.head, self.tail, self.before, self.number, self.id = file, 0, b"", b"", b"", 0, None
+        yield from self._rest()
+        yield from self._last()
 
     def _added(self):
         self.file.seek(self.pos)
         while data := self.file.read(CHUNK):
+            whole = self.before + self.partial + data
+            at = len(self.before)
             self.pos += len(data)
-            self.tail = (self.tail + data)[-self.KEEP:]
-            *complete, self.partial = (self.partial + data).split(b"\n")
+            start = self.pos - len(whole)               # where whole begins in the file
+            self.tail = whole[-self.KEEP:]
+            if len(self.head) < self.KEEP:
+                self.head = (self.head + data)[:self.KEEP]
+            *complete, self.partial = whole[at:].split(b"\n")
             for line in complete:
                 self.number += 1
                 yield from self._pieces(line)
+                at += len(line) + 1
+                self.done = (start + at, self.number, whole[max(0, at - self.KEEP):at], self.head, self.since)
             while len(self.partial) > MAX_LINE:         # still the same line, so the number stays
                 yield self.number + 1, self.partial[:MAX_LINE]
                 self.partial = self.partial[MAX_LINE - OVERLAP:]
+                at += MAX_LINE - OVERLAP
+                self.done = (start + at, self.number, whole[max(0, at - self.KEEP):at], self.head, self.since)
+            self.before = whole[max(0, at - self.KEEP):at]
 
     def _pieces(self, line):
         for start in range(0, max(1, len(line) - OVERLAP), MAX_LINE - OVERLAP):
@@ -262,28 +376,43 @@ class Follower:
                 yield self.number, line[start:start + MAX_LINE]
 
 
-def check_line(name, number, line, encoding=None):
-    """The findings in one line of a log (JSON or text)."""
+def check_line(name, number, line, encoding=None, known=None):
+    """The findings in one line of a log (JSON or text). known: see scan()."""
     # Read as a line of JSON or text, whatever the file is called: a CSV header is not repeated per line.
-    return scan((f"line {number}", fields) for _, fields in read_line(line, encoding)).findings
+    return scan(((f"line {number}", fields) for _, fields in read_line(line, encoding)), known=known).findings
 
 
 def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None,
-           idle=lambda: None):
-    """Calls emit(finding) for every finding in lines added to path, until stop() is true, and idle() in between."""
+           idle=lambda: None, place=None, save=lambda place: None, ready=lambda: None):
+    """Calls emit(finding) for every finding in lines added to path, until stop() is true, and idle() in between.
+    place: where to go on, from save(place), which is called when lines have been dealt with.
+    ready() is called once, when every line added from then on will be seen."""
     with open(path, "rb") as f:
         start = f.read(2)
     wide = (encoding or "").lower()
     if start in (b"\xff\xfe", b"\xfe\xff") or wide.startswith(("utf-16", "utf16", "utf-32", "utf32")):
         raise OSError("watch cannot follow UTF-16 logs, because their lines end differently. Use sarab scan.")
     codecs.lookup(encoding or "utf-8")                  # an unknown name gives a message now, not later
-    follower = Follower(path, from_start)
+    follower, known = Follower(path, from_start, place), {}
     try:
+        ready()
         while not stop():
+            emitted = False
             for number, line in follower.lines():
-                for finding in check_line(path, number, line, encoding):
+                if emitted:                             # asking for the next line means the last one is done
+                    save(follower.place())
+                    emitted = False
+                if stop():
+                    break
+                for finding in check_line(path, number, line, encoding, known):
                     emit(finding)
+                    emitted = True
+            if follower.missed:
+                print(f"{reveal(str(path))}: the log was replaced and its old file is not here or is damaged, so some "
+                      "lines may not have been checked.", file=sys.stderr)
+                follower.missed = False
             idle()
+            save(follower.place())
             time.sleep(interval)
     finally:
         follower.file.close()

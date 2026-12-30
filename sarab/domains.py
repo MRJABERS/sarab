@@ -6,15 +6,16 @@ known one: аррӏе.com is written with Cyrillic letters and is stored as xn--
 Names in xn-- form are checked wherever they are. Names written in real letters are checked after ://
 or when they are the whole field, such as a DNS query.
 
-A name is suspicious when one part of it mixes Latin letters with Greek or Cyrillic ones, or is made
+A name is suspicious when it shows a well-known name with accents, such as microsoft with a dot under
+its last o, when one part of it mixes Latin letters with Greek or Cyrillic ones, or is made
 only of Greek or Cyrillic letters that look Latin. Real Arabic, Russian or Greek names stay quiet,
 because they use letters that do not imitate Latin ones.
 """
 import re
 import unicodedata
 
-from .checks import LOOKALIKE, PROGRAM, Span
-from .disguise import letters
+from .checks import INVISIBLE, LOOKALIKE, PROGRAM, Span
+from .disguise import brand, letters
 
 # A host name: up to 10 labels of up to 63 characters, with a top-level part. Limits keep it fast.
 _HOST = re.compile(r"(?<![\w.-])(?:[\w-]{1,63}\.){1,10}[A-Za-z\u00c0-\uffff][\w-]{1,62}(?![\w-])")
@@ -44,6 +45,8 @@ def _decode(label):
 
 
 def _fake(label, coded):
+    if brand(label) or coded and not INVISIBLE.isdisjoint(label):       # g\u1ecd\u1ecdgle, or a hidden character
+        return True
     if coded and letters(label):                        # xn-- with a letter no language uses, such as U+0251 for a
         return True
     alphabetic = [ch for ch in label if ch.isalpha()]

@@ -119,9 +119,15 @@ def qradar():
                 return None                             # leave it as it is
             return super().apply_detection_item(detection_item)
 
+    def whole(m):
+        """IBM does not say whether MATCHES looks for a pattern anywhere or wants it to fit the whole text. With .* on
+        both sides the answer is the same."""
+        pattern = f"(?i:{m[1][4:]})" if m[1].startswith("(?i)") else f"(?:{m[1]})"
+        return f"MATCHES '^(?s:.*){pattern}(?s:.*)$'"
+
     class Backend(QRadarAQLBackend):
         def convert(self, collection):
-            return [visible(super().convert(collection)[0])]
+            return [re.sub(r"MATCHES '((?:[^']|'')*)'", whole, visible(super().convert(collection)[0]))]
 
     pipeline = QRadarAQL_fields_pipeline()
     for item in pipeline.items:
@@ -149,7 +155,8 @@ TARGETS = {
     "defender": (defender, "Microsoft Defender XDR and Sentinel KQL",
                  "Advanced hunting tables (DeviceProcessEvents). "
                  "Sentinel has them through the Defender XDR connector."),
-    "sentinel-web": (sentinel_web, "Microsoft Sentinel KQL, web logs (ASIM)", "ASIM imWebSession. Only the web rules."),
+    "sentinel-web": (sentinel_web, "Microsoft Sentinel KQL, web logs (ASIM)",
+                     "ASIM's own _Im_WebSession() parser. Only the web rules."),
     "cortex": (cortex, "Palo Alto Cortex XDR and XSIAM XQL", "Process events of the Cortex agent (xdr_process)."),
     "qradar": (qradar, "IBM QRadar AQL", "QRadar's default field names and log source types. "
                "Without START or LAST, AQL reads only the last 5 minutes."),

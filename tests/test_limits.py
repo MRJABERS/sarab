@@ -2,6 +2,7 @@
 import contextlib
 import gzip
 import io
+import json
 import tempfile
 import time
 import tracemalloc
@@ -18,6 +19,43 @@ BAD = "mimi\u200bkatz.exe"
 
 def check(data, name="a.log"):
     return scan(readers.read(io.BytesIO(data if isinstance(data, bytes) else data.encode()), name))
+
+
+class LongNameTests(unittest.TestCase):
+    """The name of a list is repeated for everything in it, and a CSV heading for every row. So one long name in a
+    small file could keep Sarab busy for minutes."""
+
+    def seconds(self, data, name):
+        start = time.process_time()
+        report = scan(readers.read(io.BytesIO(data), name))
+        return time.process_time() - start, report
+
+    def test_one_long_name_for_many_values(self):
+        long = "é" * 20_000
+        line = json.dumps({long: ["x"] * 3000}, ensure_ascii=False).encode()
+        table = f"{long},b\n{'x,y' * 1}\n".encode() + b"x,y\n" * 3000
+        for data, name in ((line, "a.jsonl"), (table, "a.csv")):
+            with self.subTest(name):
+                self.assertLess(self.seconds(data, name)[0], 5)     # it was 60 seconds
+
+    def test_a_trick_in_a_long_name_is_still_found(self):
+        trick = "a" * 500 + " invoice\u202efdp.exe " + "b" * 500
+        nested = {"a" * 200: {"b" * 90: {"mimi\u200bkatz" + "c" * 80: {"d" * 200: "x"}}}}
+        for data, name, check in ((json.dumps({trick: ["x", "y"]}).encode(), "a.jsonl", "direction-in-program"),
+                                  (json.dumps(nested).encode(), "a.jsonl", "hidden-in-word"),
+                                  (f"{trick},b\nx,y\n".encode(), "a.csv", "direction-in-program")):
+            with self.subTest(name + check):
+                _, report = self.seconds(data, name)
+                self.assertIn(check, report.checks)
+
+    def test_every_value_is_kept(self):
+        value = {"a" * 400: [{"b": "1"}, {"b": "2"}], "c": {"d": ["3", ["4", {"e" * 301: "5"}]]}, "": "6"}
+        self.assertEqual([v for _, v in readers.flatten(value) if len(v) == 1], list("123456"))
+        self.assertTrue(all(len(n) <= 300 for n, _ in readers.flatten(value)))
+
+    def test_only_the_numbers_in_list_names_are_left_out(self):
+        report = scan([("line 1", {"a\u200bb[0].c": "x", "a\u200bb[1].c": "x", "z\u202e[7]": "x"})])
+        self.assertEqual([f.where for f in report.findings], ["line 1"] * 3)
 
 
 class HiddenLineTests(unittest.TestCase):
@@ -94,9 +132,9 @@ class ResourceTests(unittest.TestCase):
                 self.assertLess(self.memory(lambda: [None for _ in follower.lines()] and None), 3)
 
     def test_repeated_names_are_quick(self):
-        start = time.perf_counter()
+        start = time.process_time()
         pairs = readers.fields([("a", "b")] * 50_000 + [("a (2)", "c")])
-        self.assertLess(time.perf_counter() - start, 2)             # it took minutes
+        self.assertLess(time.process_time() - start, 2)             # it took minutes
         self.assertEqual((len(pairs), pairs["a (2)"]), (50_001, "b"))
 
     def test_too_many_fields_or_columns_are_checked_as_text(self):

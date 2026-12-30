@@ -6,11 +6,13 @@ import shutil
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from contextlib import redirect_stdout
 from pathlib import Path
 
 from sarab import packs
 from sarab.__main__ import main
+from sarab.display import DIRECTION
 from sarab.normal import NORMAL
 from sarab.tricks import TRICKS
 
@@ -59,13 +61,44 @@ class PackTests(unittest.TestCase):
         for rule in packs.load("splunk")["rules"]:
             self.assertRegex(rule["query"], r"^([\w-]+)=\*\n\| regex \1=")
 
-    def test_patterns_work_in_re2_and_java(self):
-        # Sentinel uses RE2: no lookarounds or back references
+    def test_every_query_has_a_form_its_product_reads(self):
         for target in packs.targets():
             for rule in packs.load(target)["rules"]:
-                for _, pattern, _ in check_packs.parts(target, rule.get("query", "")) if "query" in rule else []:
-                    for unsupported in ("(?=", "(?!", "(?<", "\\1"):
-                        self.assertNotIn(unsupported, pattern, f"{target} {rule['file']}")
+                if "query" in rule:
+                    self.assertEqual(check_packs.problems(target, rule["query"]), [], f"{target} {rule['file']}")
+
+    def test_a_badly_written_query_is_refused(self):
+        def query(target, file="wide_characters_in_web_address.yml"):
+            return next(r["query"] for r in packs.load(target)["rules"] if r["file"] == file)
+        agent = "hidden_character_in_user_agent.yml"
+        broken = [
+            ("splunk", query("splunk").replace("CommandLine=*", "*")),                     # reads every event
+            ("splunk", query("splunk").replace("regex CommandLine", "regex Image")),       # two different fields
+            ("splunk", query("splunk").replace("\\\\s", "\\s")),                           # one \ is lost
+            ("defender", query("defender").replace("DeviceProcessEvents", "DeviceEvents")),
+            ("defender", query("defender").replace("ProcessCommandLine", "CommandLine")),
+            ("defender", query("defender")[:-1] + '" or 1 == 1'),
+            ("sentinel-web", query("sentinel-web", agent).replace("_Im_WebSession()", "imWebSession")),
+            ("cortex", query("cortex").replace("http", 'ht"tp').replace("[hH]", '["hH]')), # ends the text early
+            ("cortex", query("cortex")[:-3] + '\\")'),                                     # \" is a quote, not the end
+            ("qradar", query("qradar").replace("[^/", "[^'/")),                            # ' must be written twice
+            ("qradar", query("qradar").replace("Command ", "CommandLine ")),
+            ("elastic-eql", query("elastic-eql").replace("process.command_line", "process.args")),
+            ("elastic-lucene", query("elastic-lucene").replace("\\/", "/")),               # / ends the pattern
+            ("elastic-lucene", query("elastic-lucene")[:-1] + "a" * 1000 + "/"),           # Elasticsearch: at most 1000
+            ("defender", query("defender").replace('regex "', 'regex "(?=a)')),            # RE2 has no lookahead
+            ("splunk", query("splunk").replace('="', '="(a)\\\\1')),
+        ]
+        for target, text in broken:
+            with self.subTest(target=target, query=ascii(text)):
+                self.assertNotIn(text, [r.get("query") for r in packs.load(target)["rules"]])
+                self.assertTrue(check_packs.problems(target, text))
+
+    def test_qradar_finds_the_same_with_a_search_and_with_a_whole_match(self):
+        """IBM's pages do not say which of the two MATCHES does."""
+        for rule in packs.load("qradar")["rules"]:
+            for _, pattern, _ in check_packs.parts("qradar", rule["query"]):
+                self.assertRegex(pattern, r"(?s)^\^\(\?s:\.\*\)\(\?i?:.*\)\(\?s:\.\*\)\$$")
 
     def test_each_trick_sets_off_its_own_rule_and_plain_versions_stay_quiet(self):
         for target in packs.targets():
@@ -80,6 +113,36 @@ class PackTests(unittest.TestCase):
             alarms = [fires(target, e) for e in NORMAL if fires(target, e)]
             expected = [] if target == "sentinel-web" else [["direction_control_in_program_name.yml"]]
             self.assertEqual(alarms, expected, target)
+
+
+class WebLogTests(unittest.TestCase):
+    """A web server's log can hold one character in three ways: as it is, as %E2%80%AE and as \\xe2\\x80\\xae."""
+    WEB = ["elastic-eql", "elastic-lucene", "qradar", "sentinel-web", "splunk"]
+
+    @staticmethod
+    def forms(c):
+        return c, urllib.parse.quote(c), "".join(f"\\x{b:02x}" for b in c.encode())
+
+    def found(self, field, text):
+        event = {"cs-user-agent": "Mozilla/5.0", "c-uri": "https://example.com/", field: text}
+        return {t: fires(t, event) for t in self.WEB}
+
+    def test_reversing_character_in_an_address(self):
+        for c in "\u202d\u202e":
+            for form in (*self.forms(c), urllib.parse.quote(c).lower(), self.forms(c)[2].replace("xe2", "xE2")):
+                self.assertEqual(self.found("c-uri", f"https://example.com/a{form}fdp.exe"),
+                                 dict.fromkeys(self.WEB, ["coded_direction_control_in_web_address.yml"]), ascii(form))
+
+    def test_normal_arabic_and_persian_addresses(self):
+        for word in ("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "\u200f\u0633\u0631\u0627\u0628", "\u20ac", "caf\u00e9"):
+            for form in self.forms(word):
+                self.assertEqual(self.found("c-uri", f"https://example.com/{form}"), dict.fromkeys(self.WEB, []), ascii(form))
+
+    def test_every_hidden_character_in_a_browser_name(self):
+        for c in "\u00ad\u200b\u200c\u200d\u2060\ufeff" + DIRECTION:
+            for form in (c, self.forms(c)[2]):
+                self.assertEqual(self.found("cs-user-agent", f"sql{form}map/1.7"),
+                                 dict.fromkeys(self.WEB, ["hidden_character_in_user_agent.yml"]), ascii(form))
 
 
 class EngineTests(unittest.TestCase):

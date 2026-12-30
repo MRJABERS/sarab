@@ -51,9 +51,9 @@ class FakeDomainTests(unittest.TestCase):
 
     def test_long_crafted_lines_stay_fast(self):
         for text in ["a." * 50000, "xn--a." * 20000, "xn--" + "a" * 100000 + ".com", "-." * 50000 + "\u0430"]:
-            start = time.perf_counter()
+            start = time.process_time()
             check_text(text)
-            self.assertLess(time.perf_counter() - start, 2)
+            self.assertLess(time.process_time() - start, 2)
 
 
 if __name__ == "__main__":
