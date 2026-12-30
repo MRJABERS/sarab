@@ -3,8 +3,8 @@ sarab watch: follows a growing log, like tail -f, and reports each finding as so
 Findings can also go to a SIEM as CEF over syslog, or to a chat webhook (Slack, Teams and similar).
 Handles log rotation: when the file is replaced or shrinks, it starts again from the top.
 """
+import codecs
 import http.client
-import io
 import json
 import os
 import socket
@@ -19,11 +19,13 @@ from .advice import ADVICE
 from .checks import BY_ID
 from .display import reveal
 from .hashes import shown
-from .readers import ReadError, read
+from .readers import read_line
 from .scan import scan
 
 CEF_SEVERITY = {"high": 8, "medium": 5, "low": 3}
 MAX_LINE = 1024 * 1024                  # a line longer than this is checked in pieces
+CHUNK = 4 * 1024 * 1024                 # read this much at a time, so a big file does not fill the memory
+OVERLAP = 1000                          # pieces share some bytes, so a trick at the cut is still seen
 
 
 def _header(text):
@@ -40,14 +42,14 @@ def cef(name, finding):
     c, a = BY_ID[finding.check], ADVICE[finding.check]
     ext = {"msg": reveal(finding.text), "fname": reveal(name), "cs1Label": "field", "cs1": reveal(finding.field),
            "cs2Label": "where", "cs2": reveal(finding.where), "cs3Label": "technique", "cs3": a.technique,
-           "cs4Label": "todo", "cs4": a.todo}
+           "cs4Label": "todo", "cs4": a.todo, "cn1Label": "score", "cn1": finding.score}
     for f in shown(finding.files):                      # only the disguised file: fileHash has no room for a name
         if f["flagged"]:
             ext["fileHash"] = f["hash"]
             break
     extension = " ".join(f"{k}={_value(v)}" for k, v in ext.items())
     return (f"CEF:0|MRJABERS|Sarab|{_header(__version__)}|{_header(c.id)}|{_header(c.title)}|"
-            f"{CEF_SEVERITY[c.severity]}|{extension}")
+            f"{CEF_SEVERITY[finding.severity]}|{extension}")
 
 
 class Syslog:
@@ -91,7 +93,7 @@ class Webhook:
         c = BY_ID[finding.check]
         more = f" ({self.held} more findings were not posted)" if self.held else ""
         self.held = 0
-        text = (f"Sarab {c.severity.upper()}: {c.title} in {reveal(name)}, {reveal(finding.where)}, "
+        text = (f"Sarab {finding.severity.upper()}: {c.title} in {reveal(name)}, {reveal(finding.where)}, "
                 f"{reveal(finding.field)}: {reveal(finding.text)[:300]}{more}")
         # Slack reads <!channel> as a command and tells everyone, so text from a log must not contain it.
         text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -139,27 +141,29 @@ class Follower:
         yield from self._added()
 
     def _added(self, last=False):
-        data = self.partial + self.file.read()
-        *complete, self.partial = data.split(b"\n")
+        while data := self.file.read(CHUNK):
+            *complete, self.partial = (self.partial + data).split(b"\n")
+            for line in complete:
+                self.number += 1
+                yield from self._pieces(line)
+            while len(self.partial) > MAX_LINE:         # still the same line, so the number stays
+                yield self.number + 1, self.partial[:MAX_LINE]
+                self.partial = self.partial[MAX_LINE - OVERLAP:]
         if last:                                        # the old file will not grow, so its last line is complete
-            complete, self.partial = [*complete, self.partial], b""
-        if len(self.partial) > MAX_LINE:
-            complete.append(self.partial)
-            self.partial = b""
-        for line in complete:
             self.number += 1
-            if line.strip():
-                yield self.number, line
+            yield from self._pieces(self.partial)
+            self.partial = b""
+
+    def _pieces(self, line):
+        for start in range(0, max(1, len(line) - OVERLAP), MAX_LINE - OVERLAP):
+            if line[start:start + MAX_LINE].strip():
+                yield self.number, line[start:start + MAX_LINE]
 
 
 def check_line(name, number, line, encoding=None):
     """The findings in one line of a log (JSON or text)."""
-    try:
-        # Read as a line of JSON or text, whatever the file is called: a CSV header is not repeated per line.
-        records = [(f"line {number}", fields) for _, fields in read(io.BytesIO(line), "line.log", encoding)]
-    except ReadError:
-        return []
-    return scan(records).findings
+    # Read as a line of JSON or text, whatever the file is called: a CSV header is not repeated per line.
+    return scan((f"line {number}", fields) for _, fields in read_line(line, encoding)).findings
 
 
 def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None):
@@ -169,6 +173,7 @@ def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encod
     wide = (encoding or "").lower()
     if start in (b"\xff\xfe", b"\xfe\xff") or wide.startswith(("utf-16", "utf16", "utf-32", "utf32")):
         raise OSError("watch cannot follow UTF-16 logs, because their lines end differently. Use sarab scan.")
+    codecs.lookup(encoding or "utf-8")                  # an unknown name gives a message now, not later
     follower = Follower(path, from_start)
     try:
         while not stop():

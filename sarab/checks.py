@@ -6,6 +6,8 @@ Log text can come from an attacker, so a pattern must never use an open-ended re
 at many places (such as "word.*x"): a long crafted line would freeze the scan. Use limits like {0,200}.
 """
 import re
+import sys
+import unicodedata
 from dataclasses import dataclass
 
 from . import disguise
@@ -13,6 +15,10 @@ from .display import BLANK, DIRECTION, HIDDEN
 
 RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
 DIGITS = "\u0660-\u0669\u06f0-\u06f9"
+# Digits of every script, apart from wide and styled ones, which have their own checks.
+_NUMBERS = "".join(ch for ch in map(chr, range(0x80, sys.maxunicode + 1)) if unicodedata.category(ch) == "Nd"
+                   and not "\uff10" <= ch <= "\uff19" and not "\U0001d7ce" <= ch <= "\U0001d7ff")
+ODD_DIGITS = "".join(f"{ch}-{chr(ord(ch) + 9)}" for ch in _NUMBERS if unicodedata.digit(ch) == 0)
 PROGRAM = (r"\.(?:exe|scr|com|pif|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|msi|msc|cpl|dll|jar|iso|img|"
            r"sh|py|pl|rb|elf|bin|run|apk|desktop)(?![A-Za-z0-9])")
 # Greek and Cyrillic letters that look the same as Latin ones.
@@ -113,14 +119,16 @@ CHECKS = [
           "علامة من كتابة أخرى داخل كلمة لاتينية",
           "تطويل أو حركة أو علامة مشابهة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
           "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]", also=disguise.marks),
-    Check("arabic-port", "medium", "Port or address in Arabic digits",
-          "Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.",
-          "منفذ أو عنوان بأرقام عربية",
-          "بعض البرامج تقرأ الأرقام العربية كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.",
+    Check("arabic-port", "medium", "Port or address in Arabic or other digits",
+          "Some programs read these digits as normal numbers, but a search for the normal number misses them.",
+          "منفذ أو عنوان بأرقام عربية أو غيرها",
+          "بعض البرامج تقرأ الأرقام العربية وغيرها كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.",
           # the number may be in quotes, and end at a quote or < when the log is JSON or XML
-          rf"(?:^|[\s\"'>])--?(?:l|r|local|remote)?-?p(?:ort)?[ =:]?\\{{0,2}}[\"']?[{DIGITS}]{{2,5}}"
+          rf"(?<!mkdir)(?<!cp)(?<!rsync)(?:^|[\s\"'>])--?(?:l|r|local|remote)?-?p(?:ort)?[ =:]?\\{{0,2}}[\"']?"
+          rf"(?=[0-9]{{0,4}}[{ODD_DIGITS}])[0-9{ODD_DIGITS}]{{2,5}}"
           rf"(?![^\s\"'\\<,;)\]}}&])"
-          rf"|(?<![{DIGITS}.])(?:[{DIGITS}]{{1,3}}\.){{3}}[{DIGITS}]{{1,3}}(?![{DIGITS}.])", flags=re.I),
+          rf"|(?<![0-9{ODD_DIGITS}.])(?=[0-9.]{{0,14}}[{ODD_DIGITS}])(?:[0-9{ODD_DIGITS}]{{1,3}}\.){{3}}"
+          rf"[0-9{ODD_DIGITS}]{{1,3}}(?![0-9{ODD_DIGITS}.])", flags=re.I),
     Check("wide-characters", "medium", "Wide characters in a command or address",
           "Some Windows programs quietly turn wide characters into normal ones. Rules see them as different.",
           "حروف عريضة داخل أمر أو عنوان",

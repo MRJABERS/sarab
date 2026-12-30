@@ -11,6 +11,8 @@ from .advice import ADVICE
 from .checks import BY_ID, CHECKS, SEVERITIES
 from .display import reveal
 from .hashes import shown, whose
+from .scan import steps
+from .score import SIGNALS, line
 from .virustotal import describe as vt_line
 
 SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
@@ -34,7 +36,9 @@ def json_lines(results):
                                    "title": BY_ID[f.check].title,
                                    "where": f.where, "field": f.field, "text": f.text, "real": reveal(f.text),
                                    "decoded": f.decoded, "technique": ADVICE[f.check].technique,
-                                   "todo": ADVICE[f.check].todo, "files": shown(f.files), "event": f.event}))
+                                   "todo": ADVICE[f.check].todo, "files": shown(f.files), "event": f.event,
+                                   "layers": [{"step": s["step"], "text": s["text"]} for s in steps(f)],
+                                   "score": f.score, "signals": [SIGNALS[s][1] for s in f.signals]}))
     return "\n".join(out) + ("\n" if out else "")
 
 
@@ -42,7 +46,7 @@ def csv_text(results):
     buffer = io.StringIO()
     w = csv.writer(buffer, lineterminator="\n")
     w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded",
-                "technique", "what to do", "file hash", "hash belongs to", "VirusTotal"])
+                "technique", "what to do", "file hash", "hash belongs to", "VirusTotal", "score"])
     for name, report in results:
         for f in report.findings:
             row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
@@ -50,6 +54,7 @@ def csv_text(results):
             first = shown(f.files)[:1]                  # the disguised file, if the log has its hash
             row += [first[0]["hash"], whose(first[0]), vt_line(first[0]["virustotal"])
                     if "virustotal" in first[0] else first[0]["link"]] if first else ["", "", ""]
+            row.append(str(f.score))
             # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
             w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
     return buffer.getvalue()
@@ -87,7 +92,7 @@ def sarif(results, checks=CHECKS):
                     location["physicalLocation"]["region"]["startColumn"] = int(column[1])
             findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
-                             "locations": [location],
+                             "locations": [location], "rank": float(f.score),
                              "properties": {"decoded": f.decoded, **({"files": shown(f.files)} if f.files else {})}})
             if why is not None:                         # shown as dismissed, with the team's reason
                 findings[-1]["suppressions"] = [{"kind": "external", "justification": why}]
@@ -111,6 +116,11 @@ def html_report(results, title="Sarab scan", checked=None):
 
     from .report import CSS, true_order
 
+    def way(finding):
+        """From the stored codes to the text above, one line for each step."""
+        return "".join(f'<p class="soft">{escape(s["step"])}: <code dir="ltr">{escape(s["text"])}</code></p>'
+                       for s in steps(finding)[:-1])
+
     def hashes(finding):
         return "".join(
             f'<p class="soft">{f["kind"].upper()} <span class="hash">{f["hash"]}</span><br>{escape(whose(f))}. '
@@ -124,17 +134,20 @@ def html_report(results, title="Sarab scan", checked=None):
     for name, report in results:
         for f in report.findings:
             groups.setdefault(f.check, []).append((name, f))
-    order = sorted(groups, key=lambda c: (SEVERITIES.index(BY_ID[c].severity), -len(groups[c])))
+    worst = {c: min((f.severity for _, f in found), key=SEVERITIES.index) for c, found in groups.items()}
+    order = sorted(groups, key=lambda c: (SEVERITIES.index(worst[c]), -len(groups[c])))
     parts = []
     for check in order:
         c, a = BY_ID[check], ADVICE[check]
         rows = "".join(
             f'<span>{escape(reveal(name)) + ", " if len(results) > 1 else ""}{escape(reveal(f.where))}, '
             f'{escape(reveal(f.field))}</span>'
-            f'<div><code dir="ltr">{true_order(f.text)}</code>{hashes(f)}</div>' for name, f in groups[check][:50])
+            f'<div><code dir="ltr">{true_order(f.text)}</code>{way(f)}'
+            f'<p class="soft">{escape(line(f))}</p>{hashes(f)}</div>' for name, f in groups[check][:50])
         more = len(groups[check]) - 50
         parts.append(
-            f'<section><span class="sev {c.severity}">{c.severity}</span> <span class="soft">{len(groups[check])} found'
+            f'<section><span class="sev {worst[check]}">{worst[check]}</span> '
+            f'<span class="soft">{len(groups[check])} found'
             f'</span><h2>{escape(c.title)}</h2><p>{escape(c.why)}</p>'
             f'<p><b>What to do:</b> {escape(a.todo)}</p>'
             f'<p class="soft"><a href="{escape(a.url)}">{escape(a.technique)} {escape(a.name)}</a></p>'

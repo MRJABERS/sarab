@@ -57,8 +57,8 @@ class CheckTests(unittest.TestCase):
         for text in ("GET /invoice%E2%80%AEfdp.exe", "file invoice\\u202efdp.exe",
                      "type=PATH name=" + "a\u202efdp.exe".encode().hex().upper()):
             with self.subTest(text):
-                (check, _, decoded), = check_text(text)
-                self.assertEqual((check.id, decoded), ("direction-in-program", True))
+                (check, _, layers), = check_text(text)
+                self.assertEqual((check.id, bool(layers)), ("direction-in-program", True))
 
     def test_arabic_text_is_complete(self):
         for c in CHECKS:

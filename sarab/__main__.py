@@ -143,7 +143,7 @@ def cmd_watch(a):
                      stop=lambda: deadline is not None and time.monotonic() > deadline)
     except KeyboardInterrupt:
         pass
-    except OSError as e:
+    except (OSError, LookupError) as e:
         print(f"{a.file}: {e}", file=sys.stderr)
         return 2
     return 0

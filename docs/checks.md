@@ -19,7 +19,7 @@ Severity: **high** means the text is very likely a trick; **medium** means it is
 | [Lookalike letters from another alphabet](#lookalike-letters-from-another-alphabet) | `lookalike-letters` | medium | T1036 |
 | [Arabic digit inside a Latin word](#arabic-digit-inside-a-latin-word) | `digit-in-word` | medium | T1036 |
 | [Foreign mark inside a Latin word](#foreign-mark-inside-a-latin-word) | `marks-in-word` | medium | T1027.010 |
-| [Port or address in Arabic digits](#port-or-address-in-arabic-digits) | `arabic-port` | medium | T1027 |
+| [Port or address in Arabic or other digits](#port-or-address-in-arabic-or-other-digits) | `arabic-port` | medium | T1027 |
 | [Wide characters in a command or address](#wide-characters-in-a-command-or-address) | `wide-characters` | medium | T1027.010 |
 | [Unusual dash in a PowerShell command](#unusual-dash-in-a-powershell-command) | `odd-dash` | medium | T1027.010 |
 | [Word disguised as a known program](#word-disguised-as-a-known-program) | `imitates-program` | high | T1036.005 |
@@ -174,17 +174,17 @@ Tatweel, a vowel mark or a similar sign splits a Latin word, so searches and rul
 
 </div>
 
-### Port or address in Arabic digits
+### Port or address in Arabic or other digits
 
 `arabic-port`, **medium**, [T1027 Obfuscated Files or Information](https://attack.mitre.org/techniques/T1027/)
 
-Some programs read Arabic digits as normal numbers, but a search for the normal number misses them.
+Some programs read these digits as normal numbers, but a search for the normal number misses them.
 
 **What to do:** Convert the digits to 0-9 and search for that port or address in your network logs.
 
 <div dir="rtl" lang="ar">
 
-**منفذ أو عنوان بأرقام عربية**: بعض البرامج تقرأ الأرقام العربية كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.
+**منفذ أو عنوان بأرقام عربية أو غيرها**: بعض البرامج تقرأ الأرقام العربية وغيرها كأرقام عادية، لكن البحث عن الرقم العادي لا يجدها.
 
 **ماذا تفعل:** حوّل الأرقام إلى 0-9 وابحث عن ذلك المنفذ أو العنوان في سجلات الشبكة.
 

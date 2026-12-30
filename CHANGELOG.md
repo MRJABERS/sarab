@@ -2,6 +2,23 @@
 
 ## 0.8.0 (not released yet)
 
+**Finds more**
+
+- **More kinds of coded text**: long and short `\u` codes, HTML names such as `&zwnj;`, characters that PowerShell
+  builds from numbers, coded mail subjects, and escape signs around an odd letter.
+- **Shows the way**: a coded finding lists every step from the stored text to what it means (`layers` in JSON).
+- **How sure is it?** Every finding has a score from 0 to 100 with the reasons, such as "another trick in the same
+  record" or "a document program started it". A medium finding becomes high only with a second trick beside it.
+- Port numbers and addresses in the digits of any script, also mixed with normal digits.
+
+**Harder to hide from**
+
+- `sarab watch` skipped a line that starts like a PDF, a zip or a program. Anyone who can write into a log could use
+  that. Now every line is checked, and a log file that only starts that way is read too.
+- One open quote in a CSV file could hide the next 10 MB.
+- Very long lines, records with many repeated names, files that grow enormously from a small `.gz`, and big standard
+  input no longer fill the memory or take minutes. When Sarab stops early, it says so and exits with code 2.
+
 **Fixed**
 
 - A crafted event with one very long line of spaces could keep the hash finder busy for more than a minute.
