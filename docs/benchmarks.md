@@ -23,6 +23,29 @@ Still missed: a Greek letter at the end of an ordinary word (`reporτ`), a word 
 letters in it at once, one rare blank (U+3164) after `certutil`, and web addresses such as `ɡoogle`, `netflıx` and
 `amazo` with an Armenian letter (U+0578) for the n, where the odd letter is one that some language really uses.
 
+## A second exam, for 0.9.0
+
+`tools/holdout2.py` makes 480 examples in 12 new families: more codes, commands in base64, false system folders, tag
+characters, variation selectors, direction characters outside program names, signs on top of letters, whole words in
+other letters, characters that end a text early, account names, numbers, and web addresses.
+
+| | Noticed |
+|---|---|
+| Version 0.7.0 | 297 of 480 |
+| Version 0.8.0 | 304 of 480 |
+| 0.9.0, **first score**, before looking at the misses | **304 of 480** |
+| 0.9.0 after fixing what it missed | 449 of 480 |
+| 0.9.0 after the fixes, with other random choices (`--seed 20270108`) | 438 of 480 |
+
+At least one example is no trick at all: a random choice left `C:\Windows\System32\svchost.exe` as it was. It counts as
+missed. Not noticed on purpose, because ordinary text looks the same: `\2066` (a folder can have that name), `U+200F`
+written out, flags in a row, a middle dot between words, a normal space after `Program Files`, and a space from a web page
+(U+00A0) after an account name. Still missed: Greek letters such as η in an English word.
+
+The fixes also found something real. In a public recording of an attack, a file named with U+202E and `cod.3aka3.scr`
+had been written to the log as misread bytes (`â€®`). Version 0.8.0 read that log and said nothing. Now it gives 273
+findings.
+
 ## Harmless Arabic, Persian and Urdu
 
 `tools/benign.py` makes 2,016 events: documents, programs, dates, web requests, mail, commands and Windows messages,
@@ -33,6 +56,18 @@ each in 3 log forms. They are made up, but use the invisible characters that rea
 | Version 0.7.0 | 72 |
 | 0.8.0, **first score** | **110** (reading HTML codes caused new ones) |
 | 0.8.0 after the fixes | 0 |
+
+`tools/corpus.py` puts 20,000 more together from parts: names, copies and screenshots as Arabic Windows, Macs and phones
+name them, installers, dates, web and mail logs, copy commands, and messages of business programs.
+
+| | False alarms |
+|---|---|
+| 0.9.0, **first score** | **697**, all from the check "Names may appear swapped" (low) |
+| 0.9.0 after the fixes | 191, the same check |
+| 0.9.0, three other seeds with 25,000 events each | 264, 272 and 267, the same check |
+
+The other 18 checks gave none. The ones that are left are copy commands with two Arabic names side by side, which is what
+that check is for: they really are hard to read.
 
 **What changed for right-to-left marks.** An Arabic name with a mark before `.exe` was always reported. Now Sarab
 draws the name with and without the mark, in both reading directions. If nothing moves, the mark is ordinary. If

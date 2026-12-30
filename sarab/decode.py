@@ -32,7 +32,28 @@ def _url(m):
 
 
 def _bytes(m):
-    return _utf8(bytes.fromhex(m[0].replace("\\x", "")), m[0])
+    return _utf8(bytes.fromhex(m[0].replace("\\x", "").replace("%", "")), m[0])
+
+
+def _misread(m):
+    """UTF-8 that a program read as one letter for each byte."""
+    for name in ("latin-1", "cp1252"):
+        try:
+            return m[0].encode(name).decode("utf-8")
+        except ValueError:
+            continue
+    return m[0]
+
+
+def _base64(m):
+    """A command that is given in base64. PowerShell wants two bytes for each letter, other programs one."""
+    try:
+        data = base64.b64decode(m[1] or m[2] or m[3], validate=True)
+        plain = data.decode("utf-16-le" if m[1] else "utf-8")
+    except ValueError:
+        return None
+    # a long word that is no base64 also turns into something, but not into something that can be read
+    return plain if sum(ch.isascii() for ch in plain) * 2 > len(plain) else None
 
 
 def _utf8(data, stored):
@@ -54,13 +75,13 @@ def _quoted(m):
 
 def _units(m):
     """A run of \\uXXXX or %uXXXX. Two of them can be one character; half of such a pair stays as it was."""
-    units = "".join(chr(int(u, 16)) for u in re.split(r"[\\%]u", m[0])[1:])
+    units = "".join(chr(int(u, 16)) for u in re.split(r"\\u{1,3}|%u", m[0])[1:])
     whole = units.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
     return "".join(f"\\u{ord(ch):04x}" if 0xD800 <= ord(ch) <= 0xDFFF else ch for ch in whole)
 
 
 def _long(m):
-    return _char(int(m[1] or m[2] or m[3], 16)) or m[0]
+    return _char(int(next(g for g in m.groups() if g), 16)) or m[0]
 
 
 def _entity(m):
@@ -102,27 +123,46 @@ class Step:
     pattern: re.Pattern
     undo: object
     alone: bool = False
-    other: str = ""                 # or this
+    others: tuple = ()              # or one of these
+    needs: str = ""                 # and this
 
 
+_B64 = r"[A-Za-z0-9+/]{16,100000}={0,2}"
+_HEX = "[0-9a-fA-F]"
 STEPS = (
+    Step("doubled percent", "علامة % مكررة", "%%", re.compile(rf"%%(?={_HEX}{{2}})"), lambda m: "%"),     # batch files
+    Step("two byte codes", "ترميزان معًا", "%", re.compile(
+        rf"(?:%{_HEX}{{2}}){{1,3}}(?:\\x{_HEX}{{2}}){{1,3}}|(?:\\x{_HEX}{{2}}){{1,3}}(?:%{_HEX}{{2}}){{1,3}}"),
+        _bytes, needs="\\x"),
+    Step("misread bytes", "بايتات قُرئت خطأ", "\u00e2", re.compile(
+        "\u00e2[\u0080-\u00bf\u20ac\u2018-\u203a\u0152-\u0192\u02c6\u02dc\u2122]{2}|\u00c2\u00ad|\u00d8[\u009c\u0153]"),
+        _misread, others=("\u00c2", "\u00d8")),
+    Step("base64 command", "أمر بترميز base64", "ase64", re.compile(
+        rf"(?i: [-/\u2013-\u2015](?:e|ec|en|enc|encod[a-z]{{1,10}})\s{{1,5}}[\"']?)({_B64})(?![A-Za-z0-9+/=])"
+        rf"|(?i:FromBase64String\(\s?[\"'])({_B64})[\"']"
+        rf"|(?<![A-Za-z0-9+/])({_B64})[\"']?\s{{0,3}}\|\s{{0,3}}(?:openssl\s)?base64\s"),
+        _base64, alone=True, others=(" -e", " -E", " /e", " /E", " \u2013", " \u2014", " \u2015")),
     Step("URL code", "ترميز الروابط", "%", re.compile(r"(?:%[0-9A-Fa-f]{2})+"), _url),
     Step("\\x code", "ترميز \\x", "\\x", re.compile(r"(?:\\x[0-9a-fA-F]{2})+"), _bytes),
-    Step("\\u code", "ترميز \\u", "u", re.compile(r"(?:\\u[0-9a-fA-F]{4})+|(?:%u[0-9a-fA-F]{4})+"), _units),
+    Step("\\u code", "ترميز \\u", "u", re.compile(r"(?:\\u{1,3}[0-9a-fA-F]{4})+|(?:%u[0-9a-fA-F]{4})+"), _units),
     Step("long \\U code", "ترميز \\U الطويل", "\\", re.compile(
-        r"\\U([0-9a-fA-F]{8})|\\[ux]\{([0-9a-fA-F]{1,6})\}|\\N\{U\+([0-9a-fA-F]{4,6})\}"), _long),
+        r"\\U([0-9a-fA-F]{8})|\\[ux]\{([0-9a-fA-F]{1,6})\}|\\N\{U\+([0-9a-fA-F]{4,6})\}"
+        # C# and CSS need no braces. Only codes that cannot be a space and a number, or a folder with a year
+        r"|\\x(200[b-f]|202[a-e]|206[a-f]|feff|(?<=[A-Za-z]\\x)206[0-9](?=[A-Za-z]))"
+        r"|\\(200[b-f]|202[a-e]|206[a-f]|feff)(?![0-9a-fA-F]) ?"), _long),
     Step("octal code", "ترميز ثماني", "\\", re.compile(r"(?:\\[23][0-7]{2}){2,}"), _octal),
     Step("mail bytes", "بايتات البريد", "=", re.compile(r"(?:=[89A-F][0-9A-F]){2,}"), _quoted),
     Step("<U+> code", "ترميز <U+>", "<U+", re.compile(r"<U\+([0-9A-Fa-f]{4,6})>"),
          lambda m: _char(int(m[1], 16)) or m[0]),
     Step("HTML code", "ترميز HTML", "&", re.compile(
-        r"&(?:#x([0-9a-f]{2,6})|#([0-9]{2,7})|(" + "|".join(sorted(_NAMED, key=len, reverse=True)) + "));?", re.I),
+        r"&(?:#x0{0,8}([0-9a-f]{2,6})|#0{0,8}([0-9]{2,7})|("
+        + "|".join(sorted(_NAMED, key=len, reverse=True)) + "));?", re.I),
         _entity),
     Step("PowerShell code", "ترميز PowerShell", "[", re.compile(
         rf"`u\{{([0-9a-f]{{1,6}})\}}|[\"'] ?\+ ?\(?\[char\]\(?{_N}\)?\)?(?: ?\+ ?[\"'])?"
         rf"|\$\(\[char\]\(?{_N}\)?\)", re.I),
-        _powershell, other="`"),
-    Step("escape sign", "علامة هروب", "^", re.compile(r"(?<=\w)[\^`](?=\w)"), lambda m: "", other="`"),
+        _powershell, others=("`",)),
+    Step("escape sign", "علامة هروب", "^", re.compile(r"(?<=\w)[\^`](?=\w)"), lambda m: "", others=("`",)),
     Step("mail code", "ترميز البريد", "=?", re.compile(
         r"=\?([A-Za-z0-9-]{2,20})\?([BbQq])\?([^?\s]{1,1000})\?=(?:\s{1,3}(?==\?))?"), _mail),
     Step("audit hex", "ترميز auditd", "=", re.compile(
@@ -133,7 +173,7 @@ JOINED = "joined command"           # auditd splits one command into a0= a1= a2=
 JOINED_AR = "أمر مجمّع"
 NAMES_AR = {s.name: s.name_ar for s in STEPS} | {JOINED: JOINED_AR, "stored": "المخزّن",
                                                     "hidden characters": "رموز مخفية"}
-_CODED = re.compile(r"[%=&^`]|\\[uUxN23]|<U\+|\[[cC][hH]")
+_CODED = re.compile(r"[%=&^`\u00e2\u00c2\u00d8]|\\[uUxNf23]|<U\+|\[[cC][hH]|ase64| [-/\u2013-\u2015][eE]")
 
 
 def coded(text):
@@ -158,7 +198,13 @@ def _joined(text):
 def _once(text):
     """(decoded text, (step name, place)) for every code in the text."""
     for step in STEPS:
-        if step.sign not in text and (not step.other or step.other not in text):
+        if step.sign not in text:
+            for sign in step.others:
+                if sign in text:
+                    break
+            else:
+                continue
+        if step.needs and step.needs not in text:
             continue
         if step.alone:
             for m in step.pattern.finditer(text):
@@ -205,7 +251,8 @@ def _redo(text, step_name, place):
     if step.alone:
         m = step.pattern.search(text, place)
         plain = step.undo(m)
-        return plain, [(0, len(plain), m.start(1), m.end(1))]
+        group = m.lastindex
+        return plain, [(0, len(plain), m.start(group), m.end(group))]
     out, spans, size, last = [], [], 0, 0
     for m in step.pattern.finditer(text):
         plain = step.undo(m)

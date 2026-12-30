@@ -26,9 +26,9 @@ class LongNameTests(unittest.TestCase):
     small file could keep Sarab busy for minutes."""
 
     def seconds(self, data, name):
-        start = time.perf_counter()
+        start = time.process_time()
         report = scan(readers.read(io.BytesIO(data), name))
-        return time.perf_counter() - start, report
+        return time.process_time() - start, report
 
     def test_one_long_name_for_many_values(self):
         long = "é" * 20_000
@@ -132,9 +132,9 @@ class ResourceTests(unittest.TestCase):
                 self.assertLess(self.memory(lambda: [None for _ in follower.lines()] and None), 3)
 
     def test_repeated_names_are_quick(self):
-        start = time.perf_counter()
+        start = time.process_time()
         pairs = readers.fields([("a", "b")] * 50_000 + [("a (2)", "c")])
-        self.assertLess(time.perf_counter() - start, 2)             # it took minutes
+        self.assertLess(time.process_time() - start, 2)             # it took minutes
         self.assertEqual((len(pairs), pairs["a (2)"]), (50_001, "b"))
 
     def test_too_many_fields_or_columns_are_checked_as_text(self):

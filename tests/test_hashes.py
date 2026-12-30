@@ -81,10 +81,10 @@ class OwnerTests(unittest.TestCase):
 
 class HostileTests(unittest.TestCase):
     def test_a_long_line_of_spaces_is_quick(self):
-        start = time.perf_counter()
+        start = time.process_time()
         files(m="Hashes\na: " + " " * 99_000 + "x", Image=BAD)
         files(m="Hashes" + "\n" * 99_000 + "x", Image=BAD)
-        self.assertLess(time.perf_counter() - start, 3)          # took over a minute before
+        self.assertLess(time.process_time() - start, 3)          # took over a minute before
 
     def test_strange_answers_become_a_message(self):
         for problem in (http.client.IncompleteRead(b"x"), http.client.BadStatusLine("x"), None):

@@ -92,9 +92,9 @@ class LimitTests(unittest.TestCase):
                      "name=" + "41" * 200 + " ", "'+[char]8203+'", "[char]", "`u{", "&" * 50, "$([char]("):
             text = part * (200_000 // len(part))
             with self.subTest(part[:20]):
-                start = time.perf_counter()
+                start = time.process_time()
                 size = sum(len(plain) for plain, way in decodings(text) if len(way) <= LAYERS)
-                self.assertLess(time.perf_counter() - start, 3)
+                self.assertLess(time.process_time() - start, 3)
                 self.assertLessEqual(size, 8 * len(text))
 
     def test_quick_look_agrees(self):

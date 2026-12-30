@@ -82,7 +82,18 @@ def fields(pairs):
     return out
 
 
+def _missing(stream):
+    """True if an .evtx file is shorter than its first bytes promise: the end was lost or taken away. A cut between two
+    blocks of records leaves no damaged record behind, so nothing else would show it."""
+    head = stream.read(44)
+    size = stream.seek(0, 2)
+    stream.seek(0)
+    return len(head) == 44 and head[:8] == b"ElfFile\x00" and (
+        size < int.from_bytes(head[40:42], "little") + int.from_bytes(head[42:44], "little") * 65536)
+
+
 def _evtx(stream):
+    cut = "" if not _missing(stream) else " The file is cut off: records at its end are missing."
     try:
         from evtx import PyEvtxParser
     except ImportError as e:
@@ -108,7 +119,9 @@ def _evtx(stream):
         except (ValueError, RecursionError):
             yield where, {"record": record["data"]}
     if damaged:
-        raise ReadError(f"{damaged} damaged records in this .evtx file could not be read ({first}).")
+        raise ReadError(f"{damaged} damaged records in this .evtx file could not be read ({first}).{cut}")
+    if cut:
+        raise ReadError(cut.strip())
 
 
 def _encoding(head):

@@ -18,6 +18,11 @@ from .scan import steps
 from .score import SIGNALS, line
 from .virustotal import describe as vt_line
 
+# The names and the order of what json_lines(), csv_text() and sarif() write, described in docs/output.md. A new field
+# at the end makes it 1.1. A field that is removed, renamed, moved or gets another type makes it 2.0.
+SCHEMA_VERSION = "1.0"
+COLUMNS = ("file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded", "technique",
+           "what to do", "file hash", "hash belongs to", "VirusTotal", "score", "schema_version")
 SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
 SCORE = {"high": "8.0", "medium": "5.0", "low": "2.0"}        # GitHub code scanning reads this as the severity
 _LINE = re.compile(r"^(?:line|row) (\d+)$")
@@ -41,15 +46,15 @@ def json_lines(results):
                                    "decoded": f.decoded, "technique": ADVICE[f.check].technique,
                                    "todo": ADVICE[f.check].todo, "files": shown(f.files), "event": f.event,
                                    "layers": [{"step": s["step"], "text": s["text"]} for s in steps(f)],
-                                   "score": f.score, "signals": [SIGNALS[s][1] for s in f.signals]}))
+                                   "score": f.score, "signals": [SIGNALS[s][1] for s in f.signals],
+                                   "schema_version": SCHEMA_VERSION}))
     return "\n".join(out) + ("\n" if out else "")
 
 
 def csv_text(results):
     buffer = io.StringIO()
     w = csv.writer(buffer, lineterminator="\n")
-    w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded",
-                "technique", "what to do", "file hash", "hash belongs to", "VirusTotal", "score"])
+    w.writerow(COLUMNS)
     for name, report in results:
         for f in report.findings:
             row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
@@ -57,7 +62,7 @@ def csv_text(results):
             first = shown(f.files)[:1]                  # the disguised file, if the log has its hash
             row += [first[0]["hash"], whose(first[0]), vt_line(first[0]["virustotal"])
                     if "virustotal" in first[0] else first[0]["link"]] if first else ["", "", ""]
-            row.append(str(f.score))
+            row += [str(f.score), SCHEMA_VERSION]
             # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
             w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
     return buffer.getvalue()
@@ -135,7 +140,8 @@ def sarif(results, checks=CHECKS):
                 findings[-1]["suppressions"] = [_suppression(why)]
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
            "runs": [{"tool": {"driver": {"name": "Sarab", "version": __version__,
-                                         "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules}},
+                                         "informationUri": "https://github.com/MRJABERS/sarab", "rules": rules,
+                                         "properties": {"schema_version": SCHEMA_VERSION}}},
                      "invocations": [{"executionSuccessful": not problems,
                                       **({"toolExecutionNotifications": problems} if problems else {})}],
                      "columnKind": "unicodeCodePoints", "results": findings}]}

@@ -341,10 +341,10 @@ class FuzzTests(unittest.TestCase):
         texts = [(p * 40_000)[:40_000] for p in self.PARTS]
         texts += [((a + b) * 40_000)[:40_000] for a, b in (rnd.sample(self.PARTS, 2) for _ in range(40 * self.ROUNDS))]
         for text in texts:
-            start = time.perf_counter()
+            start = time.process_time()
             check_text(text)
             with self.subTest(ascii(text[:30])):
-                self.assertLess(time.perf_counter() - start, 3)
+                self.assertLess(time.process_time() - start, 3)
 
     def test_allow_files_made_from_findings_can_be_read_back(self):
         rnd = random.Random(11)

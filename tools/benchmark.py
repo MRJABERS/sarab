@@ -143,13 +143,14 @@ def _spaces():
 
 def one(code, kind, path):
     sys.path.insert(0, code)
-    start, extra, error = time.perf_counter(), None, None
+    # the time of the processor for this process alone, so other programs on the computer change little
+    start, extra, error = time.process_time(), None, None
     from sarab.batch import scan_file
     from sarab.scan import check_text
     check_text("caf\u00e9 powershell \u2014x")              # the first text that is not English loads the tables
     if kind == START:
-        extra, records, found = time.perf_counter() - start, 1, 0
-    start = time.perf_counter()
+        extra, records, found = time.process_time() - start, 1, 0
+    start = time.process_time()
     if kind == START:
         pass
     elif kind == WATCH:
@@ -163,17 +164,14 @@ def one(code, kind, path):
     else:
         _, report, error = scan_file(path)
         records, found = report.records, report.total
-    print(json.dumps([extra or time.perf_counter() - start, peak(), records, found, error]))
+    print(json.dumps([extra or time.process_time() - start, peak(), records, found, error]))
 
 
-def measure(code, kind, path, repeat=1):
-    """[seconds, memory, records, found, error]: the fastest of the runs, because other programs only slow one down."""
-    runs = []
-    for _ in range(repeat):
-        done = subprocess.run([sys.executable, __file__, "--code", str(code), "--one", kind, str(path)], check=True,
-                              capture_output=True, text=True)
-        runs.append(json.loads(done.stdout))
-    return min(runs)
+def measure(code, kind, path):
+    """[seconds, memory, records, found, error] of one run in its own process."""
+    done = subprocess.run([sys.executable, __file__, "--code", str(code), "--one", kind, str(path)], check=True,
+                          capture_output=True, text=True)
+    return json.loads(done.stdout)
 
 
 def samples(folder, size, evtx=None):
@@ -223,8 +221,11 @@ def main():
             def show(run, size=size):
                 speed = f"{size / 1e6 / run[0]:.2f}" if size else ""
                 return f"{run[0]:9.3f}{speed:>7}{run[1]:11.0f}{run[3]:7}"
-            old = measure(a.against, kind, path, a.repeat) if a.against else None
-            new = measure(a.code, kind, path, a.repeat)
+            old, new = None, None
+            for _ in range(a.repeat):                   # in turns, so a busy moment of the computer slows down both
+                if a.against:
+                    old = min(filter(None, (old, measure(a.against, kind, path))))
+                new = min(filter(None, (new, measure(a.code, kind, path))))
             problems = over(new, old, a.budget) if old else []
             failed += bool(problems)
             print(f"{kind:11}{new[2]:9}{show(new)}" + (f"  {show(old)}" if old else "")

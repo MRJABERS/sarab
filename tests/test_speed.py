@@ -12,7 +12,9 @@ from sarab.watch import check_line
 from tests.test_exams import tool
 
 
-FILLERS = (" ", "a", "\u00e9", "\u200f", "%41", "\\u0061", ".", "a.", "xn--", "\x1b[", "\"", "cp ", "\u0627", "/", "&#65;", "-p ",
+FILLERS = ("%%41", "&#0", "&#000000", "\u00e2\u20ac", " -e A", "base64 ", "FromBase64String('", "1\uff61", "://a\uff61", "\\Windows  ", "\\\\Windows \\\\",
+           "a.txt\0", "\\200b", "\\x2066", "%41\\x41", "\u00b2.", "\U000e0100", "\u1d00",
+           " ", "a", "\u00e9", "\u200f", "%41", "\\u0061", ".", "a.", "xn--", "\x1b[", "\"", "cp ", "\u0627", "/", "&#65;", "-p ",
            "https://", "\u00e9.", "=?utf-8?q?", "a\u200b", "0\u0660", "1.", "\\", "[char]65+", "powershell ", "net\u00a0",
            "<!--", ".exe", "\u00e9/", '{"a":', "\u0627 cp ", "\u0435", "=E2=80", "<U+0041>", "`", "^a", "\r",
            "type=EXECVE a0=", "SHA256=", "Image: \n", "\u202a+", "\u200e1")
@@ -49,9 +51,9 @@ class SpeedTests(unittest.TestCase):
                 text = name + (filler * size)[:size] + name
                 runs = []
                 for _ in range(2):
-                    start = time.perf_counter()
+                    start = time.process_time()
                     check_line("a.log", 1, text.encode())
-                    runs.append(time.perf_counter() - start)
+                    runs.append(time.process_time() - start)
                 times.append(min(runs))
             with self.subTest(ascii(filler)):
                 self.assertLess(times[1], times[0] * 9 + 0.1)       # 4 times the text; 16 times would be a bad pattern
@@ -74,6 +76,7 @@ class BudgetTests(unittest.TestCase):
                 seconds, memory, records, found, error = benchmark.measure(benchmark.ROOT, kind, kinds[kind])
                 with self.subTest(kind):
                     self.assertIsNone(error)
-                    self.assertGreater(min(seconds, memory, records), 0)
+                    self.assertGreater(min(memory, records), 0)
+                    self.assertGreaterEqual(seconds, 0)             # the clock of Windows moves in steps of 16 ms
                     self.assertEqual(found > 0, kind in ("delay", "spaces"))
         self.assertTrue(Path(benchmark.ROOT, "sarab").is_dir())

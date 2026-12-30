@@ -1,5 +1,33 @@
 # Changes
 
+## 0.9.0 (not released yet)
+
+**Finds more**
+
+- Commands in base64: `powershell -enc`, `FromBase64String` and `base64 -d`. What is inside is checked like any text.
+- False system folders: `C:\Windows \System32`, with a space after the name.
+- Characters that an old program read as separate bytes (`â€®`). This found a real attack that 0.8.0 missed.
+- Hidden characters at the edge of an account name, one lone tag character, a file ending after a zero byte or a line
+  separator, addresses with other dots or raised digits, words in small capitals, and well-known web addresses with
+  accents.
+- An `.evtx` file that is shorter than it says is reported as cut off.
+
+**Fewer false alarms**
+
+- The check for swapped names stops at the end of the command. It took the two names of a person for two files.
+
+**Faster and safer**
+
+- Starting takes about half the time, and memory is 36 MB, before 48. The new checks make reading a text log 7 to 14%
+  slower than in 0.8.0.
+- One very long field name could keep Sarab busy for minutes. Such a line now takes half a second.
+- What stands before the damage in a cut `.gz` file is always checked. Before, a small file could be lost as a whole.
+- GitHub compares the speed and memory of each change with the last release.
+
+**Output**
+
+- JSON, CSV and SARIF carry `schema_version`. [docs/output.md](docs/output.md) says what may change and what may not.
+
 ## 0.8.0 (30 December 2026)
 
 **Finds more**

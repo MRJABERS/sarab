@@ -56,6 +56,7 @@ class _Gzip(gzip.GzipFile):
     def __init__(self, name):
         self.stored = os.path.getsize(name)
         super().__init__(name, "rb")
+        self.broken = None
 
     def _checked(self, data):
         if self.tell() > GROWN and self.tell() > self.stored * GROWTH:
@@ -64,10 +65,26 @@ class _Gzip(gzip.GzipFile):
         return data
 
     def read(self, size=-1):
-        return self._checked(super().read(size))
+        parts, left = [], sys.maxsize if size is None or size < 0 else size
+        while left > 0 and (part := self.read1(min(left, 1024 * 1024))):
+            parts.append(part)
+            left -= len(part)
+        return b"".join(parts)
 
     def read1(self, size=-1):
-        return self._checked(super().read1(size))
+        """A damaged file ends where the damage is, and the error is kept for _Whole. Raising it here would lose what
+        was read just before: up to all of a small file, or the last line of a big one."""
+        if self.broken:
+            return b""
+        try:
+            return self._checked(super().read1(size))
+        except (OSError, EOFError, zlib.error, ReadError) as e:
+            self.broken = e
+            return b""
+
+    def seek(self, offset, whence=0):
+        self.broken = None
+        return super().seek(offset, whence)
 
 
 class _Pipe(io.BufferedIOBase):
@@ -107,15 +124,17 @@ def open_log(name):
 
 
 class _Whole:
-    """A file such as a cut-off .gz fails in the middle of reading. This turns that into a ReadError, so
-    what was found before it is kept."""
+    """The records, and then a ReadError if the file, such as a cut-off .gz, could not be read to its end. So what was
+    found before that place is kept."""
 
-    def __init__(self, records):
-        self.records = records
+    def __init__(self, records, stream):
+        self.records, self.stream = records, stream
 
     def __iter__(self):
         try:
             yield from self.records
+            if broken := getattr(self.stream, "broken", None):
+                raise broken
         except (OSError, EOFError, zlib.error) as e:
             raise ReadError(f"The file is damaged or cut off: {e}") from e
 
@@ -129,7 +148,7 @@ def scan_file(name, encoding=None, limit=200, rules=None, custom=None):
     try:
         stream, kind = open_log(name)
         with stream:
-            report = scan(_Whole(read(stream, kind, encoding)), limit=limit,
+            report = scan(_Whole(read(stream, kind, encoding), stream), limit=limit,
                           allow=(lambda f, file: allow.reason(rules, f, file)) if rules else None, file=name)
         return name, report, report.problem or None
     except (OSError, EOFError, zlib.error, ReadError) as e:

@@ -28,6 +28,8 @@ LOOKALIKE = ("\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1
              "\u0405\u0406\u0408\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425"
              "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0455\u0456\u0458\u04bb\u04cf\u0501\u051b\u051d")
 INVISIBLE = frozenset(HIDDEN + BLANK + DIRECTION) | {chr(c) for c in range(0xE0000, 0xE0080)}
+# not the control codes, which programs leave behind, nor the marks that belong to an emoji
+_UNSEEN = "".join(ch for ch in HIDDEN + BLANK if ch >= "\u00ad" and ch != "\ufeff" and not "\ufe00" <= ch <= "\ufe0f")
 _TURNS = DIRECTION.replace("\u202d", "").replace("\u202e", "")         # those two have their own check
 FINE_LIMIT = 50
 SEVERITIES = ("high", "medium", "low")
@@ -96,13 +98,19 @@ CHECKS = [
           # between two letters, at the edge of a word that goes on (mimikatz_.exe, \\_mimikatz), or in
           # front of a program name that starts the text
           rf"[A-Za-z0-9][{HIDDEN}{BLANK}{_TURNS}\U000e0000-\U000e007f]+[A-Za-z0-9]|[A-Za-z0-9][{HIDDEN}]+[./\\_:@=+-][A-Za-z0-9]"
-          rf"|[ ./\\_:@=+(-][{HIDDEN}]+[A-Za-z0-9]|(?:^|[\"'>])[{HIDDEN}]+[A-Za-z0-9][\w.-]{{0,80}}{PROGRAM}",
+          rf"|[ ./\\_:@=+(-][{HIDDEN}]+[A-Za-z0-9]|(?:^|[\"'>])[{HIDDEN}]+[A-Za-z0-9][\w.-]{{0,80}}{PROGRAM}"
+          # one tag that is not part of a flag, or a sign that picks the form of a Chinese letter, after an English one
+          "|(?<![\U0001f3f4\U000e0020-\U000e007f])[\U000e0020-\U000e007f]|[\x20-\x7e][\U000e0100-\U000e01ef]"
+          # a whole value, such as an account name, with one at its edge. Files may start with U+FEFF
+          rf"|\A(?:[{_UNSEEN}]+[A-Za-z0-9_.@\\ -]{{2,64}}|[A-Za-z0-9_.@\\ -]{{2,64}}[{_UNSEEN}\ufeff]+)\Z",
           flags=re.I, only_with=INVISIBLE),
     Check("padded-extension", "high", "File ending pushed out of view",
-          "A long blank gap hides the real file ending, so only the harmless-looking part is visible.",
+          "A long blank gap, or a character that ends the text early, hides the real file ending, so only the "
+          "harmless-looking part is visible.",
           "امتداد الملف مدفوع خارج الشاشة",
-          "فراغ طويل يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.",
-          rf"(?:[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000{BLANK}]{{10}}|[{BLANK}]{{2}}){PROGRAM}", flags=re.I),
+          "فراغ طويل، أو رمز ينهي النص مبكرًا، يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.",
+          rf"(?:[ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000{BLANK}]{{10}}|[{BLANK}]{{2}}){PROGRAM}", flags=re.I,
+          also=lambda text: None if text.isprintable() else _ENDED.search(text)),
     Check("terminal-codes", "high", "Codes that rewrite the terminal",
           "These codes can erase or hide part of the line when the log is viewed in a terminal.",
           "رموز تعيد كتابة شاشة الطرفية",
@@ -154,11 +162,11 @@ CHECKS = [
           "شرطة غير معتادة في أمر PowerShell",
           "يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.",
           "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh"),
-    Check("imitates-program", "high", "Word disguised as a known program",
-          "The word looks like the name of a program that attackers use or imitate, but it is stored with "
-          "different characters. Searches and rules for the real name miss it.",
-          "كلمة متنكّرة باسم برنامج معروف",
-          "تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، لكنها مخزّنة برموز مختلفة، "
+    Check("imitates-program", "high", "Name disguised as a known program or folder",
+          "The word looks like the name of a program that attackers use or imitate, or of a Windows folder, but it is "
+          "stored with different characters. Searches and rules for the real name miss it.",
+          "اسم متنكّر كبرنامج أو مجلد معروف",
+          "تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، أو كمجلد من مجلدات ويندوز، لكنها مخزّنة برموز مختلفة، "
           "فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.",
           "", finder=disguise.imitates, plain=True),
     Check("disguised-sign", "medium", "Sign that looks like a slash, dot, colon or dash",
@@ -194,6 +202,8 @@ CHECKS = [
           "هذا طبيعي غالبًا: تحقّق من الترتيب الحقيقي.",
           "", finder=lambda text: _swapped(text)),
 ]
+# invoice.txt, a character where some programs stop reading, .exe
+_ENDED = re.compile(rf"\w\.[a-z0-9]{{2,5}}[\x00\x0b\x0c\x85\u2028\u2029]{PROGRAM}", re.I)
 _COPY = re.compile(r"(?<!- )\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?(?:\\*\")?\s", re.I)
 # "in quotes" or \"in quotes\" or 'in quotes', or up to a space
 _VALUE = re.compile(r"\\*\"[^\"]*\"|'[^'\n]*'|[^\s\"<]+")

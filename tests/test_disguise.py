@@ -88,9 +88,9 @@ class DisguiseTests(unittest.TestCase):
         import time
         for part in ("\u2024a", "\u0430\u2009", "powersh\u6f22ll ", "\u0301a", "\U0001d5c6 ", "\u4e00", "a\u4e00"):
             with self.subTest(ascii(part)):
-                start = time.perf_counter()
+                start = time.process_time()
                 check_text(part * 5000)
-                self.assertLess(time.perf_counter() - start, 4)
+                self.assertLess(time.process_time() - start, 4)
 
 
 class RealWritingTests(unittest.TestCase):

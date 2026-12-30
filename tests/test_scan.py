@@ -71,9 +71,9 @@ class CheckTests(unittest.TestCase):
                      "\x1b[" + "8;" * n, "\u202e" * n, "\u3164" * n, "\u0661." * n, "%E2%80%AE" * (n // 9),
                      "a\u200c" * n, "\\u202e" * (n // 6), "name=" + "E2" * n + "\u200f"):
             with self.subTest(ascii(text[:12])):
-                t0 = time.perf_counter()
+                t0 = time.process_time()
                 check_text(text)
-                self.assertLess(time.perf_counter() - t0, 3)
+                self.assertLess(time.process_time() - t0, 3)
 
 
 class DisplayTests(unittest.TestCase):

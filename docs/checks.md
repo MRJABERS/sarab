@@ -22,7 +22,7 @@ Severity: **high** means the text is very likely a trick; **medium** means it is
 | [Port or address in Arabic or other digits](#port-or-address-in-arabic-or-other-digits) | `arabic-port` | medium | T1027 |
 | [Wide characters in a command or address](#wide-characters-in-a-command-or-address) | `wide-characters` | medium | T1027.010 |
 | [Unusual dash in a PowerShell command](#unusual-dash-in-a-powershell-command) | `odd-dash` | medium | T1027.010 |
-| [Word disguised as a known program](#word-disguised-as-a-known-program) | `imitates-program` | high | T1036.005 |
+| [Name disguised as a known program or folder](#name-disguised-as-a-known-program-or-folder) | `imitates-program` | high | T1036.005 |
 | [Sign that looks like a slash, dot, colon or dash](#sign-that-looks-like-a-slash-dot-colon-or-dash) | `disguised-sign` | medium | T1027.010 |
 | [Unusual space in a command](#unusual-space-in-a-command) | `odd-space` | medium | T1027.010 |
 | [Direction character with no Arabic text](#direction-character-with-no-arabic-text) | `direction-without-arabic` | medium | T1036.002 |
@@ -82,13 +82,13 @@ An invisible character splits a Latin word. It looks normal, but searches and ru
 
 `padded-extension`, **high**, [T1036 Masquerading](https://attack.mitre.org/techniques/T1036/)
 
-A long blank gap hides the real file ending, so only the harmless-looking part is visible.
+A long blank gap, or a character that ends the text early, hides the real file ending, so only the harmless-looking part is visible.
 
 **What to do:** Look at the real file ending after the gap. Treat it by that ending, and check how the file arrived.
 
 <div dir="rtl" lang="ar">
 
-**امتداد الملف مدفوع خارج الشاشة**: فراغ طويل يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.
+**امتداد الملف مدفوع خارج الشاشة**: فراغ طويل، أو رمز ينهي النص مبكرًا، يخفي الامتداد الحقيقي، فلا يظهر إلا الجزء الذي يبدو آمنًا.
 
 **ماذا تفعل:** انظر إلى الامتداد الحقيقي بعد الفراغ، وتعامل مع الملف على أساسه، وتحقّق من طريقة وصوله.
 
@@ -222,17 +222,17 @@ PowerShell accepts long dashes as a normal dash. A rule that searches for the no
 
 </div>
 
-### Word disguised as a known program
+### Name disguised as a known program or folder
 
 `imitates-program`, **high**, [T1036.005 Masquerading: Match Legitimate Resource Name or Location](https://attack.mitre.org/techniques/T1036/005/)
 
-The word looks like the name of a program that attackers use or imitate, but it is stored with different characters. Searches and rules for the real name miss it.
+The word looks like the name of a program that attackers use or imitate, or of a Windows folder, but it is stored with different characters. Searches and rules for the real name miss it.
 
 **What to do:** Search for the real name the finding shows. Check the path, signature and hash of the file, and who ran it.
 
 <div dir="rtl" lang="ar">
 
-**كلمة متنكّرة باسم برنامج معروف**: تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، لكنها مخزّنة برموز مختلفة، فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.
+**اسم متنكّر كبرنامج أو مجلد معروف**: تبدو الكلمة كاسم برنامج يستخدمه المهاجمون أو يقلّدونه، أو كمجلد من مجلدات ويندوز، لكنها مخزّنة برموز مختلفة، فلا يجدها البحث ولا القواعد الخاصة بالاسم الحقيقي.
 
 **ماذا تفعل:** ابحث عن الاسم الحقيقي الذي تعرضه النتيجة، وافحص مسار الملف وتوقيعه وبصمته ومن شغّله.
 

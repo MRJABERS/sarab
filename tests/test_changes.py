@@ -123,12 +123,12 @@ class OrdinaryTests(unittest.TestCase):
 
 class HostileTests(unittest.TestCase):
     def test_made_to_be_slow(self):
-        start = time.perf_counter()
+        start = time.process_time()
         for text in ("<!--" * 100_000, "<a hidden>" * 50_000, "<a " * 100_000, "\u0430" * 300_000, "a\u200c" * 60_000,
                      "ignore a " * 50_000, "\\ud83d" * 60_000, "[a]: # (" * 40_000, "\U0001d41e" * 200_000):
             code.check_file(text, name="a.json")
             code.check_file(text, name="a.md")
-        self.assertLess(time.perf_counter() - start, 20)
+        self.assertLess(time.process_time() - start, 20)
 
 
 PATCH = f"""diff --git a/a.py b/a.py
