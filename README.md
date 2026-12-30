@@ -178,7 +178,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0         # needed for base
-      - uses: MRJABERS/sarab@v0.8.0
+      - uses: MRJABERS/sarab@v0.9.0
         with:
           base: origin/${{ github.base_ref }}      # only what the pull request adds; leave it out to check everything
           fail-on: high                            # or medium, low, never
@@ -197,7 +197,7 @@ Or before every commit, with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/MRJABERS/sarab
-    rev: v0.8.0
+    rev: v0.9.0
     hooks:
       - id: sarab-code
 ```
@@ -303,13 +303,17 @@ wrong, and with code 1 if an allowed finding has passed its `expires` date. More
 
 Every change runs on GitHub before it is merged:
 
-- the rule packs, built again and compared, so they cannot fall behind the rules;
+- the rule packs, built again and compared, so they cannot fall behind the rules. Every query is checked for its form and
+  run on tricks and harmless events in its product's kind of regex engine; the Elastic ones in the real Elasticsearch;
 - the tests on Windows and Linux, with the oldest and newest Python Sarab supports, and at least 85% of the
   code covered by tests;
 - `ruff` for mistakes and security problems in the code, CodeQL for deeper security analysis, and
   `pip-audit` for known vulnerabilities in the packages Sarab uses;
-- Sarab's own code check on its own code, the GitHub Action, the Docker image, the Windows app, and the browser
-  page in a real browser.
+- the speed and memory, against the last release;
+- Sarab's own code check on its own code, the GitHub Action, the Docker image, the Windows app, and both pages in a real
+  browser.
+
+[The threat model](docs/threat-model.md) says what Sarab protects against, its limits, and what is left to you.
 
 Every action and package it uses is pinned to an exact version or commit, and Dependabot proposes updates every week.
 
@@ -340,7 +344,7 @@ Defender has no table for web server logs, so its 2 web rules are in `sentinel-w
 real Elasticsearch (see the [Elastic lab](lab/elastic)): 15 of 15 tricks and 4,535 of 4,535 variants. The patterns of
 the other packs are tested in the same kind of regex engine as their product (RE2, Java or PCRE), but the queries have
 not been run in those products yet: field names differ between setups, so check them on your own logs first.
-The rules find less than the scanner: 146 of the 440 exam tricks, against 434.
+The rules find less than the scanner: 146 of the 440 exam tricks, against 437.
 [How the packs are tested, and what they miss](docs/siem.md). They are built with
 [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
@@ -406,9 +410,10 @@ One example of each trick proves little: Sarab once passed all 15 and still miss
 - **1,746 made-up harmless events** in 11 languages, in the same 4 forms: no false alarms from either.
 - **2,103,546 real records** (5.4 GB) from two public collections recorded in attack labs,
   [EVTX-ATTACK-SAMPLES](https://github.com/sbousseaden/EVTX-ATTACK-SAMPLES) and
-  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms, and 6 lines of a real web attack that
-  used wide dots (`/%uff0e%uff0e/`) to climb out of a folder. The first run, with an older version, had 147 false alarms,
-  and they were fixed, so this is not a blind test. Another 20 files could not be read, because antivirus blocked them.
+  [Security-Datasets](https://github.com/OTRF/Security-Datasets): no false alarms, and tricks from three real attacks: a
+  reversed file name, a false `C:\Windows \System32` folder, and wide dots (`/%uff0e%uff0e/`) in a web address. The first
+  run, with an older version, had 147 false alarms, and they were fixed, so this is not a blind test. Another 20 files
+  could not be read, because antivirus blocked them.
 - **Damaged and hostile input:** random text, broken files, cut-off archives and lines made to be slow, on
   every test run. This found real mistakes, now fixed: one zero byte used to hide a whole log.
 
@@ -423,11 +428,12 @@ nobody chose:
 | Each of 18 unusual spaces, in `net user` | 0 | all caught |
 | False alarms on 77,503 real words and dates from 889 language settings of Windows | not measured | 1 |
 
-A later exam used 440 examples of other kinds of tricks. The scanner found 332 the first time it saw them, and 434 after
-the fixes; version 0.7.0 finds 276. On 2,016 harmless Arabic, Persian and Urdu events it now raises no false alarm
-(0.7.0: 72). These events are made up: [all results, with the first scores](docs/benchmarks.md).
+Two later exams used tricks of other kinds. First scores, before anything was fixed: 332 of 440 and 304 of 480. Now: 437
+and 449. On 2,016 harmless Arabic, Persian and Urdu events there is no false alarm, and on 20,000 more there are 191, all
+"low" and all from one check. These events are made up: [all results](docs/benchmarks.md).
 
-You can repeat it: `python tools/variants.py`, `python tools/holdout.py`, `python tools/benign.py`, `python tools/harmless_words.py` (Windows), and
+You can repeat it: `python tools/variants.py`, `python tools/holdout.py`, `python tools/holdout2.py`,
+`python tools/benign.py`, `python tools/corpus.py`, `python tools/harmless_words.py` (Windows), and
 `python -m unittest tests.test_disguise tests.test_robust`.
 
 Smaller checks from earlier versions:
@@ -444,8 +450,9 @@ Smaller checks from earlier versions:
 - No tool catches every trick. "Any character" above is about names Sarab knows (about 100 programs that attackers
   use or imitate). In a word it does not know, it finds characters that are invisible or look like normal ones, but
   an accent (`invòice`) is seen as normal writing. If you find a trick that gets through, please open an issue.
-- Sarab does not look at commands hidden with ordinary letters and signs, such as `m^imi^katz`, base64 or a
-  renamed program. Your SIEM or antivirus needs its own rules for those.
+- Sarab does not look at commands hidden with ordinary letters and signs, such as `m^imi^katz` or a renamed program. It
+  reads base64 after `powershell -enc`, `FromBase64String` and `base64 -d`, but only to look for misleading text in it.
+  Your SIEM or antivirus needs its own rules for the rest.
 - The rules for SIEMs know fewer characters than the scanner, because a SIEM rule cannot work out what a word looks
   like. For full coverage, run `sarab scan` or `sarab watch` and send the findings to your SIEM.
 - The real logs above are mostly in English, so they say little about false alarms on real Arabic logs.

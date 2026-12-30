@@ -89,12 +89,9 @@ def peak():
 def _watch(path):
     """Reads a whole log the way `sarab watch --from-start` does."""
     from sarab.watch import follow
-    found, rounds = [], []
-
-    def stop():
-        rounds.append(1)
-        return len(rounds) > 1
-    follow(path, found.append, True, interval=0, stop=stop)
+    found, done = [], []
+    # idle() is called when every line was read. stop() can be asked after each line.
+    follow(path, found.append, True, interval=0, stop=lambda: bool(done), idle=lambda: done.append(1))
     return Path(path).read_bytes().count(b"\n"), len(found)
 
 

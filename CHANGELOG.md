@@ -18,8 +18,8 @@
 
 **Faster and safer**
 
-- Starting takes about half the time, and memory is 36 MB, before 48. The new checks make reading a text log 7 to 14%
-  slower than in 0.8.0.
+- Starting takes about half the time, and memory is 35 MB, before 49. The new checks make reading a log 7 to 13% slower
+  than in 0.8.0; `sarab watch` is faster.
 - One very long field name could keep Sarab busy for minutes. Such a line now takes half a second.
 - What stands before the damage in a cut `.gz` file is always checked. Before, a small file could be lost as a whole.
 - GitHub compares the speed and memory of each change with the last release.
@@ -66,6 +66,7 @@
 
 **The page**
 
+- On a phone, the HTML report shows the evidence in full width. It was squeezed to nothing. The page's top bar fits too.
 - GitHub opens the page in a real browser: text from a log stays text, everything works with the keyboard alone, nothing
   is wider than a phone, colours have enough contrast, and the report fits its paper, in English and Arabic.
 
@@ -74,6 +75,11 @@
 - `--virustotal` says how many hashes it will send before it sends them. It tries again when VirusTotal is busy, and says
   clearly when the computer is offline.
 - The app asks about the same file once an hour, and asks nothing while your limit is reached.
+
+**Documents**
+
+- [The threat model](docs/threat-model.md), and in [the team guide](docs/teams.md) a service for Linux and what to know
+  before you update.
 
 **Output**
 

@@ -213,7 +213,8 @@ def html_report(results, title="Sarab scan", checked=None):
     extra = (".sev{font-weight:700;text-transform:uppercase;font-size:13px}.high{color:var(--bad)}"
              ".medium{color:var(--mark)}.low{color:var(--soft)}a{color:inherit}"
              ".hash{font-family:Consolas,monospace;overflow-wrap:anywhere}"
-             ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}")
+             ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}"
+             "@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr)}}")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {policy(CSS + extra)}

@@ -218,6 +218,8 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(self.b.run("[typeof bad, document.scripts.length, "
                                             "document.querySelectorAll('img,#fromlog').length]"), ["undefined", 0, 0])
                 self.assertLessEqual(self.b.run("document.documentElement.scrollWidth"), width)
+                self.assertGreater(self.b.run("Math.min(...[...document.querySelectorAll('.row code')].map(e => "
+                                              "e.parentElement.getBoundingClientRect().width))"), 200)
                 self.assertEqual(self.b.problems()[0], [])
 
 

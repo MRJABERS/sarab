@@ -74,15 +74,65 @@ the webhook address.
 sarab rules --to splunk --out rules/
 ```
 
-The packs exist for Splunk, Elastic, Microsoft Defender and Sentinel, and IBM QRadar. Test each rule on
-your own data before you turn it on: field names differ between companies. Elastic and Wazuh were tested in
-labs (see `lab/`); the others were converted and checked against Sarab's own events, not run in the product.
+The packs exist for Splunk, Elastic, Microsoft Defender and Sentinel, IBM QRadar and Palo Alto Cortex. For Sentinel,
+Cortex and Fortinet FortiSIEM there are also [packages to import](../integrations). Test each rule on your own data
+before you turn it on: field names differ between companies. Elastic and Wazuh were tested in labs (see `lab/`). The
+others were checked against Sarab's own events in the same kind of regex engine, not run in the product.
+[What each SIEM loses before its rules run](siem.md).
 
 ## 4. Watch live logs and check code
 
 - On log servers: `sarab watch /var/log/app.jsonl --config sarab.toml` sends each finding to the SIEM as
   CEF over syslog.
 - In repositories: the GitHub Action or the pre-commit hook stops Trojan Source before it is merged.
+
+To keep watching after a restart, run it as a service. An example for Linux with systemd, one service for each log:
+
+```ini
+# /etc/systemd/system/sarab-app.service
+[Unit]
+Description=Sarab watches app.jsonl
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/sarab/bin/sarab watch /var/log/app.jsonl --config /etc/sarab/sarab.toml --state /var/lib/sarab/app.state
+DynamicUser=yes
+SupplementaryGroups=adm
+StateDirectory=sarab
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`adm` is the group that may read the logs on Debian and Ubuntu; use your own. `--state` makes Sarab go on from its place,
+also when the log was rotated while it was down. So keep the last rotated files in the same folder.
+
+What to look at from time to time:
+
+| Message | Meaning |
+|---|---|
+| `trying again in ... seconds` | The SIEM or chat does not answer. Up to 1,000 findings for the SIEM and 100 for the chat wait; then the oldest are dropped |
+| `findings did not reach` | That many were lost. Scan the log again with `sarab scan` |
+| `some lines may not have been checked` | The log was rotated and the old file is gone. Keep more rotated files |
+| `could not be written` | The state file has no place to go: a full disk or missing rights. Watching goes on |
+
+## Changes to know before you update
+
+| From | Change | What to do |
+|---|---|---|
+| 0.7.0 or older | `sarab watch` refuses to send to addresses inside your own network | Add `--allow-private`, or `allow-private = true` |
+| 0.7.0 or older | An allow entry that silences much more than one finding is refused | Make it narrower, or add `broad = true` |
+| 0.8.0 | JSON, CSV and SARIF have a new field, `schema_version` | Nothing, if your program reads fields by name |
+| 0.8.0 | The GitHub Action leaves allowed findings out of its SARIF file | Nothing. For the old way, run `sarab code` without `--hide-allowed` |
+| 0.8.0 | New checks and more deceptive file names in `sarab code` | Run it once with `--fail-on never`, and allow what is honest |
+| 0.8.0 | The web address rule and all QRadar searches changed | Import the packs again |
 
 ## Reading a finding
 

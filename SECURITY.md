@@ -10,6 +10,8 @@ misleading is a security problem. So is anything that:
 
 A trick that Sarab does not know yet, or a false alarm, is not a secret: please open a normal issue.
 
+[The threat model](docs/threat-model.md) says who Sarab protects against, every limit, and what is left to you.
+
 ## Reporting a problem
 
 Please do not open a public issue. Use **Report a vulnerability** on the project's

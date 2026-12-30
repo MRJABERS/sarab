@@ -60,8 +60,8 @@ score of 332, and the rules were not changed.
 | Odd spaces | 4 of 40 | 39 of 40 |
 | Terminal codes | 3 of 40 | 40 of 40 |
 | Hidden messages | 12 of 40 | 40 of 40 |
-| Fake web addresses | 11 of 40 | 37 of 40 |
-| **All** | **146 of 440** | **434 of 440** |
+| Fake web addresses | 11 of 40 | 40 of 40 |
+| **All** | **146 of 440** | **437 of 440** |
 
 Repeat it with `python tools/holdout.py --rules` and `python tools/holdout.py`.
 
