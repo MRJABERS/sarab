@@ -22,7 +22,7 @@ PYODIDE = "314.0.8"
 SHA256 = "ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37"
 URL = f"https://github.com/pyodide/pyodide/releases/download/{PYODIDE}/pyodide-core-{PYODIDE}.tar.bz2"
 NEEDED = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
-MODULES = ("__init__", "advice", "checks", "disguise", "display", "domains", "hashes", "readers", "scan",
+MODULES = ("__init__", "advice", "checks", "disguise", "display", "domains", "event", "hashes", "readers", "scan",
            "tricks", "view", "virustotal")
 POLICY = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'self' blob: 'unsafe-inline' 'wasm-unsafe-eval'; "
           "worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'")

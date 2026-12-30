@@ -8,6 +8,7 @@ from . import virustotal
 from .advice import ADVICE
 from .checks import BY_ID, CHECKS, ENGLISH, PLAIN
 from .display import on_screen, pieces, reveal, specials
+from .event import about
 from .hashes import files, shown, whose
 from .readers import ReadError
 
@@ -29,6 +30,7 @@ class Finding:
     text: str                   # the part of the stored text around the finding
     decoded: bool               # True if it was hidden behind URL, audit, \\u or \\x coding
     files: list = field(default_factory=list)   # the hashed files of this record (see hashes.py)
+    event: dict = field(default_factory=dict)   # who, where and when (see event.py)
 
     def as_dict(self):
         return {**self.__dict__, "files": shown(self.files), "screen": on_screen(self.text),
@@ -202,7 +204,7 @@ def scan(records, limit=2000, allow=None, file=""):
                     report.counts[c.severity] += 1
                     report.checks[c.id] += 1
                     if len(report.findings) < limit:
-                        finding.files = files(fields, value, check)
+                        finding.files, finding.event = files(fields, value, check), about(fields)
                         report.findings.append(finding)
     return report
 

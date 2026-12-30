@@ -7,6 +7,12 @@
   often has only the hash of `cmd.exe`.
 - **Ask VirusTotal**, with your own key: a button in the app, and `sarab scan --virustotal`. Only the hash is sent,
   and only when you ask. The browser-only page has the link, but not the button.
+- **New look for the app and the web page**: a short list first, and the full story when you open a finding. It has a
+  search box, a severity bar, and "Save as PDF". The same trick in two fields of one record is now one card there, so
+  the number can be lower than in the command line.
+- **More detail in each finding**: when it happened, the computer, the user, and what started the program, if the log
+  has them (also `event` in JSON). VirusTotal answers also show the file type, size, first seen date, known names,
+  test runs, and what each antivirus engine calls the file.
 - CEF lines have `fileHash` for the disguised file, and CSV has three new columns at the end.
 
 ## 0.6.0 (29 December 2026)

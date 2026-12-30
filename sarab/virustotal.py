@@ -23,6 +23,10 @@ _HASH = re.compile(r"[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32}")
 _KEY = re.compile(r"[0-9A-Za-z_-]{20,200}")
 
 
+WELL_KNOWN = ("Microsoft", "Kaspersky", "BitDefender", "ESET-NOD32", "CrowdStrike", "SentinelOne", "Symantec",
+              "Sophos", "TrendMicro", "Paloalto", "Fortinet", "McAfee", "Avast", "Malwarebytes", "ClamAV")
+
+
 class VirusTotalError(Exception):
     """No answer. The message is written for the person using Sarab, and never contains the key."""
 
@@ -59,17 +63,42 @@ def _text(value):
     return reveal(value[:200]) if isinstance(value, str) else ""
 
 
+def _day(value):
+    return datetime.fromtimestamp(value, timezone.utc).date().isoformat() if isinstance(value, int) else ""
+
+
+def _number(value):
+    return value if isinstance(value, int) else 0
+
+
+def _engines(results):
+    """[(engine, what it calls the file)] for the engines that object, the best known ones first."""
+    found = [(_text(r.get("engine_name")) or _text(name), _text(r.get("result")) or r["category"])
+             for name, r in results.items() if r.get("category") in ("malicious", "suspicious")]
+    return sorted(found, key=lambda e: (WELL_KNOWN.index(e[0]) if e[0] in WELL_KNOWN else 99, e[0].lower()))[:100]
+
+
+def _sandboxes(verdicts):
+    """[(sandbox, verdict, malware names)]: what happened when VirusTotal ran the file in a safe machine."""
+    return [(_text(v.get("sandbox_name")) or _text(name), _text(v.get("category")),
+             ", ".join(_text(n) for n in (v.get("malware_names") or [])[:3])) for name, v in verdicts.items()][:10]
+
+
 def _summary(data):
     a = data["data"]["attributes"]
     stats = {k: v for k, v in (a.get("last_analysis_stats") or {}).items() if isinstance(v, int)}
     answered = sum(stats.get(k, 0) for k in ("malicious", "suspicious", "harmless", "undetected"))
     signed = a.get("signature_info") or {}
-    when = a.get("last_analysis_date")
     return {"known": True, "malicious": stats.get("malicious", 0), "suspicious": stats.get("suspicious", 0),
             "engines": answered, "name": _text(a.get("meaningful_name")),
             "threat": _text((a.get("popular_threat_classification") or {}).get("suggested_threat_label")),
             "signed": _text(signed.get("signers")).split(";")[0].strip() if signed.get("verified") == "Signed" else "",
-            "checked": datetime.fromtimestamp(when, timezone.utc).date().isoformat() if isinstance(when, int) else ""}
+            "checked": _day(a.get("last_analysis_date")), "first_seen": _day(a.get("first_submission_date")),
+            "times": _number(a.get("times_submitted")), "type": _text(a.get("type_description")),
+            "size": _number(a.get("size")), "names": [_text(n) for n in (a.get("names") or [])[:6]],
+            "tags": [_text(t) for t in (a.get("tags") or [])[:8]],
+            "found_by": _engines(a.get("last_analysis_results") or {}),
+            "sandboxes": _sandboxes(a.get("sandbox_verdicts") or {})}
 
 
 def lookup(value, key):

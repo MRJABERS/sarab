@@ -78,6 +78,21 @@ class OwnerTests(unittest.TestCase):
             self.assertEqual(files(CommandLine=BAD, Message=value), [])
 
 
+class EventTests(unittest.TestCase):
+    def test_who_where_and_when(self):
+        sysmon = {"Event.System.Computer": "PC1", "Event.System.TimeCreated.#attributes.SystemTime": "2026-12-29T08:00Z",
+                  "Event.EventData.User": "LAB\\huda", "Event.EventData.Image": BAD, "Event.EventData.ParentImage": "p.exe"}
+        elastic = {"host.name": "PC1", "@timestamp": "2026-12-29T08:00Z", "user.name": "LAB\\huda",
+                   "process.executable": BAD, "process.parent.executable": "p.exe"}
+        want = {"time": "2026-12-29T08:00Z", "computer": "PC1", "user": "LAB\\huda", "program": BAD, "parent": "p.exe"}
+        for fields in (sysmon, elastic):
+            self.assertEqual(scan([("1", fields)]).findings[0].event, want)
+
+    def test_missing_long_and_hidden_values(self):
+        event = scan([("1", {"CommandLine": BAD + " " + "a" * 900, "User": "-", "Computer": "P\u200bC"})]).findings[0].event
+        self.assertEqual((len(event["command"]), event["computer"], "user" in event), (501, "P[U+200B]C", False))
+
+
 class OutputTests(unittest.TestCase):
     def setUp(self):
         self.report = scan([("line 1", {"Image": "C:\\invoice\u202efdp.exe", "Hashes": "SHA256=" + A})])
@@ -116,6 +131,14 @@ class Pretend(BaseHTTPRequestHandler):
                                     "failure": 0, "type-unsupported": 4, "confirmed-timeout": 0},
             "meaningful_name": "mimi\u202ekatz.exe", "last_analysis_date": 1767000000,
             "popular_threat_classification": {"suggested_threat_label": "trojan.mimikatz"},
+            "first_submission_date": 1700000000, "times_submitted": 41, "type_description": "Win32 EXE",
+            "size": 1355264, "names": ["mimi\u202ekatz.exe", "m.exe"], "tags": ["peexe", "64bits"],
+            "last_analysis_results": {
+                "Zoner": {"category": "malicious", "engine_name": "Zoner", "result": "Trojan.X"},
+                "Microsoft": {"category": "malicious", "engine_name": "Microsoft", "result": "HackTool:Win32/Mimikatz"},
+                "Odd": {"category": "suspicious", "engine_name": "Odd", "result": None},
+                "Quiet": {"category": "undetected", "engine_name": "Quiet", "result": None}},
+            "sandbox_verdicts": {"Box": {"category": "malicious", "sandbox_name": "Box", "malware_names": ["Mimikatz"]}},
             "signature_info": {"verified": "Signed", "signers": "Some Company; Some Root"}}}}
         if s.limited:
             s.limited -= 1
@@ -160,6 +183,10 @@ class VirusTotalTests(unittest.TestCase):
         a = virustotal.lookup(A, KEY)
         self.assertEqual((a["malicious"], a["engines"], a["threat"], a["signed"], a["checked"]),
                          (60, 70, "trojan.mimikatz", "Some Company", "2025-12-29"))
+        self.assertEqual((a["first_seen"], a["times"], a["type"], a["size"]), ("2023-11-14", 41, "Win32 EXE", 1355264))
+        self.assertEqual(a["found_by"], [("Microsoft", "HackTool:Win32/Mimikatz"), ("Odd", "suspicious"),
+                                         ("Zoner", "Trojan.X")])
+        self.assertEqual((a["sandboxes"], a["names"][0]), ([("Box", "malicious", "Mimikatz")], "mimi[U+202E]katz.exe"))
         self.assertEqual(a["name"], "mimi[U+202E]katz.exe")
         self.assertFalse(virustotal.lookup(B, KEY)["known"])
         self.assertIn("does not mean it is safe", virustotal.describe({"known": False}))

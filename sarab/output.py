@@ -34,7 +34,7 @@ def json_lines(results):
                                    "title": BY_ID[f.check].title,
                                    "where": f.where, "field": f.field, "text": f.text, "real": reveal(f.text),
                                    "decoded": f.decoded, "technique": ADVICE[f.check].technique,
-                                   "todo": ADVICE[f.check].todo, "files": shown(f.files)}))
+                                   "todo": ADVICE[f.check].todo, "files": shown(f.files), "event": f.event}))
     return "\n".join(out) + ("\n" if out else "")
 
 
