@@ -81,11 +81,15 @@ def _letter_sets():
     """near: suspicious next to a Latin letter. inside: only between two. fancy: a whole word of them."""
     near, inside, fancy = set(), set(), set()
     odd = ("SUPERSCRIPT", "SUBSCRIPT", "ARABIC-INDIC", "EXTENDED ARABIC", "BOX", "VULGAR", "INFINITY", "INVERSE")
-    for ch in {c for c, plain in table().items() if plain.isalnum()} | {chr(c) for c in range(0x2100, 0x1F200)}:
-        plain, kind, name = unicodedata.normalize("NFKC", ch), unicodedata.category(ch), unicodedata.name(ch, "")
+    styles = {chr(c) for part in ((0x2100, 0x2E80), (0xA4D0, 0xAC00), (0xF900, 0x1F200)) for c in range(*part)}
+    for ch in {c for c, plain in table().items() if plain.isalnum()} | styles:      # the gaps are CJK and private use
+        kind = unicodedata.category(ch)
+        if kind[0] not in "LNS":
+            continue
+        plain, name = unicodedata.normalize("NFKC", ch), unicodedata.name(ch, "")
         styled = len(plain) == 1 and plain.isascii() and plain.isalnum() and not name.startswith("DIGIT")
         accent = name.startswith(("LATIN", "GREEK", "CYRILLIC")) and " WITH " in name and not styled
-        if (accent or _IS_CJK.match(ch) or ch in _WRITTEN or "\uff01" <= ch <= "\uff5e" or kind[0] not in "LNS"
+        if (accent or _IS_CJK.match(ch) or ch in _WRITTEN or "\uff01" <= ch <= "\uff5e"
                 or name.startswith(odd) or not (styled or ch in table())):
             continue
         if styled and kind != "Lm" and ch != "\u2113":                      # U+2113: a common sign for litre

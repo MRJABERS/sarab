@@ -1,8 +1,8 @@
 """Runs every check on every field of a log and collects what it finds."""
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import virustotal
 from .advice import ADVICE
 from .checks import BY_ID, CHECKS, ENGLISH, PLAIN, has_rtl
 from .decode import NAMES_AR, around, coded, decodings, history
@@ -111,10 +111,18 @@ def _until_problem(records, report):
         report.problem = str(e)
 
 
-def scan(records, limit=2000, allow=None, file=""):
+_PLACE = re.compile(r"\[\d+\]")
+
+
+def scan(records, limit=2000, allow=None, file="", known=None):
     """records: (where, {field: text}) pairs. Keeps the first `limit` findings, counts them all.
-    allow(finding, file) gives a reason to leave a finding out, or None (see allow.py)."""
-    report, known = Report(), {}                        # known: names and values repeat a lot, so check each once
+    allow(finding, file) gives a reason to leave a finding out, or None (see allow.py).
+    known: what earlier calls found in each text. Names and values repeat a lot, so each is checked once."""
+    report, known = Report(), {} if known is None else known
+
+    def check_name(name):
+        """The names of a list differ only in their numbers: item[0], item[1]. One of them is enough."""
+        return check(_PLACE.sub("[0]", name) if name[-1:] == "]" or "]." in name else name)
 
     def check(text):
         if len(text) > 300:
@@ -129,7 +137,7 @@ def scan(records, limit=2000, allow=None, file=""):
         report.records += 1
         found = [(Finding(c.id, c.severity, where, label, text, bool(layers), layers=layers), value)
                  for name, value in fields.items()
-                 for label, results in ((name, check(value)), ("field name", check(name)))
+                 for label, results in ((name, check(value)), ("field name", check_name(name)))
                  for c, text, layers in results]
         if not found:
             continue
@@ -154,6 +162,7 @@ def scan(records, limit=2000, allow=None, file=""):
 
 def describe(finding):
     """Plain text for the terminal. Everything from the log goes through reveal() first."""
+    from .virustotal import describe as answer          # here, not at the top: network code makes every start slower
     c = BY_ID[finding.check]
     how = "".join(f"\n    {name + ':':<16}{reveal(text)}" for name, text in finding.layers[:-1])
     return (f"[{finding.severity.upper()}] {c.title}\n    where:  {reveal(finding.where)}, {reveal(finding.field)}"
@@ -162,5 +171,5 @@ def describe(finding):
             f"    why:    {c.why}\n    do:     {ADVICE[c.id].todo}\n"
             f"    sure:   {line(finding)}\n    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}"
             + "".join(f"\n    hash:   {f['kind'].upper()} {f['hash']} ({whose(f)})\n            "
-                      + (reveal(virustotal.describe(f["virustotal"])) + "\n            " if "virustotal" in f else "")
+                      + (reveal(answer(f["virustotal"])) + "\n            " if "virustotal" in f else "")
                       + f["link"] for f in shown(finding.files)))

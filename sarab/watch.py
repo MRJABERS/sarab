@@ -262,10 +262,10 @@ class Follower:
                 yield self.number, line[start:start + MAX_LINE]
 
 
-def check_line(name, number, line, encoding=None):
-    """The findings in one line of a log (JSON or text)."""
+def check_line(name, number, line, encoding=None, known=None):
+    """The findings in one line of a log (JSON or text). known: see scan()."""
     # Read as a line of JSON or text, whatever the file is called: a CSV header is not repeated per line.
-    return scan((f"line {number}", fields) for _, fields in read_line(line, encoding)).findings
+    return scan(((f"line {number}", fields) for _, fields in read_line(line, encoding)), known=known).findings
 
 
 def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None,
@@ -277,11 +277,11 @@ def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encod
     if start in (b"\xff\xfe", b"\xfe\xff") or wide.startswith(("utf-16", "utf16", "utf-32", "utf32")):
         raise OSError("watch cannot follow UTF-16 logs, because their lines end differently. Use sarab scan.")
     codecs.lookup(encoding or "utf-8")                  # an unknown name gives a message now, not later
-    follower = Follower(path, from_start)
+    follower, known = Follower(path, from_start), {}
     try:
         while not stop():
             for number, line in follower.lines():
-                for finding in check_line(path, number, line, encoding):
+                for finding in check_line(path, number, line, encoding, known):
                     emit(finding)
             idle()
             time.sleep(interval)

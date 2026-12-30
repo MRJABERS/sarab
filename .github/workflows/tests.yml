@@ -47,6 +47,25 @@ jobs:
       - name: Sarab's own code has no hidden characters
         run: sarab code . --exclude 'lab/wazuh/rules-wazuh/*' --fail-on low
 
+  speed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: v0.8.0
+          path: before
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      # Both versions run on this same machine, one after the other, so a slow machine does not count as a slow Sarab.
+      - name: Not more than 1.4 times the time or memory of the last release
+        run: python tools/benchmark.py --size 2 --repeat 3 --against before --budget 1.4
+
   packs:
     strategy:
       fail-fast: false

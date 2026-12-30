@@ -6,7 +6,6 @@ Log text can come from an attacker, so a pattern must never use an open-ended re
 at many places (such as "word.*x"): a long crafted line would freeze the scan. Use limits like {0,200}.
 """
 import re
-import sys
 import unicodedata
 from dataclasses import dataclass
 
@@ -17,8 +16,9 @@ from .display import BLANK, DIRECTION, HIDDEN, rare
 
 RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
 DIGITS = "\u0660-\u0669\u06f0-\u06f9"
-# Digits of every script, apart from wide and styled ones, which have their own checks.
-_NUMBERS = "".join(ch for ch in map(chr, range(0x80, sys.maxunicode + 1)) if unicodedata.category(ch) == "Nd"
+# Digits of every script, apart from wide and styled ones, which have their own checks. Unicode has no digits after
+# U+1FFFF, and looking there too would make every start a third of a second slower.
+_NUMBERS = "".join(ch for ch in map(chr, range(0x80, 0x20000)) if unicodedata.category(ch) == "Nd"
                    and not "\uff10" <= ch <= "\uff19" and not "\U0001d7ce" <= ch <= "\U0001d7ff")
 ODD_DIGITS = "".join(f"{ch}-{chr(ord(ch) + 9)}" for ch in _NUMBERS if unicodedata.digit(ch) == 0)
 PROGRAM = (r"\.(?:exe|scr|com|pif|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|hta|lnk|msi|msc|cpl|dll|jar|iso|img|"
