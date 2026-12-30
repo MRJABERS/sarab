@@ -1,6 +1,7 @@
 """
 The local web page. It listens only on this computer (127.0.0.1), reads files as
-they arrive, never saves them, and never sends anything out.
+they arrive, never saves them, and never sends the log anywhere. Only when the person
+presses "Check on VirusTotal" does it send one file hash, with their own key.
 """
 import io
 import json
@@ -9,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
+from . import virustotal
 from .readers import ReadError, read
 from .view import example, result
 
@@ -89,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/example":
             self._send(200, result(example()))
+        elif self.path == "/api/virustotal":            # only whether there is a key, never the key
+            self._send(200, {"key": bool(self.server.virustotal_key)})
         else:
             self._send(404, {"error": "Not found."})
 
@@ -96,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True                    # anything unread is dropped, not mixed into the next request
         if not self._allowed():
             return
-        if self.path != "/api/scan" or self.headers.get("X-Sarab") != "1":
+        if self.path not in ("/api/scan", "/api/virustotal") or self.headers.get("X-Sarab") != "1":
             self._send(403, {"error": "Not allowed."})
             return
         try:
@@ -105,6 +109,9 @@ class Handler(BaseHTTPRequestHandler):
             size = -1
         if size < 0:
             self._send(411, {"error": "The file size is missing."})
+            return
+        if self.path == "/api/virustotal":
+            self._virustotal(size)
             return
         name = unquote(self.headers.get("X-File-Name", "log.txt"))
         if size > (MAX_EVTX if name.lower().endswith(".evtx") else MAX_UPLOAD):
@@ -125,6 +132,28 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             pass                                        # the browser went away
 
+    def _virustotal(self, size):
+        """Asks about one hash, when the person presses the button. The key stays in memory until Sarab stops."""
+        try:
+            asked = json.loads(self.rfile.read(size)) if size <= 4096 else None
+            value, key = str(asked["hash"]), str(asked.get("key") or self.server.virustotal_key)
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            self._send(400, {"error": "Not a question Sarab understands."})
+            return
+        try:
+            answer = virustotal.lookup(value, key)
+        except virustotal.BadKey as e:
+            self.server.virustotal_key = ""
+            self._send(400, {"error": str(e), "code": "key"})
+            return
+        except virustotal.VirusTotalError as e:
+            if isinstance(e, virustotal.LimitReached):
+                self.server.virustotal_key = key        # it was accepted
+            self._send(502, {"error": str(e), "code": "limit" if isinstance(e, virustotal.LimitReached) else "other"})
+            return
+        self.server.virustotal_key = key
+        self._send(200, answer)
+
     def _check(self, upload, name):
         if not upload.head.startswith(b"ElfFile\x00") and not name.lower().endswith(".evtx"):
             return result(read(upload, name))
@@ -137,7 +166,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(port=0):
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.virustotal_key = virustotal.key_from_environment()
+    return server
 
 
 def serve(port, open_browser=True):

@@ -16,7 +16,17 @@ def result(records):
                        for c in CHECKS if c.id in used}}
 
 
+# The hash of the EICAR test file: harmless, and every antivirus reports it on purpose. See https://www.eicar.org
+EICAR = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+
+
+SHOWN = ("CommandLine", "cs-user-agent", "c-uri", "ParentImage", "User")
+
+
 def example():
     for i, t in enumerate(TRICKS, 1):
-        yield f"line {i}", {k: v for k, v in t.tricked.items()
-                            if k in ("CommandLine", "cs-user-agent", "c-uri")}
+        fields = {k: v for k, v in t.tricked.items() if k in SHOWN}
+        if i == 1:                                      # as Sysmon writes it when a program starts
+            fields = {"UtcTime": "2026-12-29 08:14:37.201", "Computer": "LAB-PC7", "Image": t.tricked["Image"],
+                      **fields, "Hashes": f"SHA256={EICAR.upper()}"}
+        yield f"line {i}", fields
