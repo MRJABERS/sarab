@@ -40,7 +40,7 @@ def main():
         browser.quit()
         server.shutdown()
     print(f"{status} Sending to another site: {outside}.")
-    return 0 if status == "21 findings in 15 records." and outside == "blocked" else 1
+    return 0 if status == "22 findings in 15 records." and outside == "blocked" else 1
 
 
 if __name__ == "__main__":

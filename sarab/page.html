@@ -30,6 +30,8 @@ article h2{margin:0;font-size:18px}.sev{font-weight:600;font-size:14px}.high{col
 dl{display:grid;grid-template-columns:160px minmax(0,1fr);gap:6px 14px;margin:10px 0 0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
 code{font:16px/1.7 Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:isolate;display:block;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
 .ch{color:var(--accent);border:1px solid;border-radius:4px;padding:0 4px;font-size:12.5px;white-space:nowrap}
+.file+.file{margin-top:12px}.file code{display:inline;font-size:14px}.file p{margin:4px 0}.do{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}.do button,.file form button{padding:2px 11px;font-size:15px}.error{color:var(--high)}
+.file input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:3px 10px;margin-inline-end:8px;width:min(320px,100%)}.file input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 [hidden]{display:none!important}
 @media(max-width:600px){dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}}
 </style>
@@ -56,13 +58,23 @@ const T = {
   private:"The file stays on this computer. Sarab does not save it or send it anywhere.", example:"Try an example", paste:"Or paste log lines here", check:"Check the text", loading:"Starting Sarab…",
   working:"Checking the file…", slow:"Checking the file… Big files can take several minutes.", none:"Nothing suspicious found in {r} records. This does not prove the log is safe: Sarab only looks for misleading text.",
   some:"{n} findings in {r} records.", cut:" Showing the first {s}.", failed:"Sarab stopped responding. Check that it is still running.",
-  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", big:"The file is too big for this page. Use the command line for big files: sarab scan FILE"},
+  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", hash:"File hash", noowner:"The log does not say which file this hash belongs to.", notowner:"This is the hash of {f}, not of the disguised name.", copy:"Copy", copied:"Copied",
+  vtlink:"Open on VirusTotal", vtask:"Check on VirusTotal", vtwait:"Asking VirusTotal…", vtkey:"Your VirusTotal key", vtuse:"Use this key",
+  vtwhy:"Sarab sends only the hash, never your log. You need your own free key: sign in at virustotal.com, open your profile menu and choose API key. Sarab forgets it when you close it. Free keys are not for commercial use.",
+  vtbad:"{m} of {e} antivirus engines call it malicious.", vtclean:"None of {e} antivirus engines call it malicious. That is a good sign, not a proof.", vtsus:"{s} call it suspicious.", vtnew:"VirusTotal does not know this file. That does not mean it is safe: new malware is often unknown.",
+  vtthreat:"Threat: ", vtname:"Known as: ", vtsigned:"Signed by: ", vtdate:"Last checked: ", vterr_key:"VirusTotal did not accept this key.", vterr_limit:"Your key has reached its limit (free: 4 a minute, 500 a day). Try again in a minute.", vterr_other:"VirusTotal could not be reached. Try again later.",
+  big:"The file is too big for this page. Use the command line for big files: sarab scan FILE"},
  ar: {other:"English", intro:"يكشف النصوص المضلِّلة في السجلات الأمنية، مثل الرموز المخفية والأسماء المعكوسة والحروف المتشابهة.",
   drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 10 غيغابايت",
   private:"يبقى الملف على هذا الجهاز. لا يحفظه سراب ولا يرسله إلى أي مكان.", example:"جرّب مثالًا", paste:"أو ألصق أسطر السجل هنا", check:"افحص النص", loading:"جارٍ تشغيل سراب…",
   working:"جارٍ فحص الملف…", slow:"جارٍ فحص الملف… قد تستغرق الملفات الكبيرة عدة دقائق.", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}. هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
   some:"النتائج: {n}. السجلات المفحوصة: {r}.", cut:" المعروض أول {s}.", failed:"توقف سراب عن الاستجابة. تأكد من أنه ما زال يعمل.",
-  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", big:"الملف أكبر من أن تفحصه هذه الصفحة. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
+  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", hash:"بصمة الملف", noowner:"لا يذكر السجل لأي ملف تعود هذه البصمة.", notowner:"هذه بصمة الملف {f}، وليست بصمة الاسم المموَّه.", copy:"نسخ", copied:"تم النسخ",
+  vtlink:"افتحها في VirusTotal", vtask:"افحصها في VirusTotal", vtwait:"جارٍ سؤال VirusTotal…", vtkey:"مفتاحك في VirusTotal", vtuse:"استخدم هذا المفتاح",
+  vtwhy:"يرسل سراب البصمة فقط، ولا يرسل سجلّك أبدًا. تحتاج إلى مفتاح مجاني خاص بك: سجّل الدخول في virustotal.com وافتح قائمة حسابك واختر API key. ينسى سراب المفتاح عند إغلاقه. المفاتيح المجانية ليست للاستخدام التجاري.",
+  vtbad:"{m} من {e} محرك حماية يعدّه ضارًا.", vtclean:"لا يعدّه أي من {e} محرك حماية ضارًا. هذه علامة جيدة وليست دليلًا قاطعًا.", vtsus:"عدد المحركات التي تشتبه به: {s}.", vtnew:"لا يعرف VirusTotal هذا الملف. هذا لا يعني أنه آمن، فالبرامج الضارة الجديدة كثيرًا ما تكون غير معروفة.",
+  vtthreat:"التهديد: ", vtname:"معروف باسم: ", vtsigned:"موقّع من: ", vtdate:"آخر فحص: ", vterr_key:"لم يقبل VirusTotal هذا المفتاح.", vterr_limit:"بلغ مفتاحك حدّه (المجاني: 4 في الدقيقة و500 في اليوم). حاول بعد دقيقة.", vterr_other:"تعذّر الوصول إلى VirusTotal. حاول لاحقًا.",
+  big:"الملف أكبر من أن تفحصه هذه الصفحة. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
 };
 const site = window.SARAB;                          // set only on the page that runs without a server (site/)
 if (site) for (const l of ["en", "ar"]) Object.assign(T[l], site.text[l]);
@@ -105,9 +117,57 @@ function card(f) {
   if (f.characters.length) row(t("chars"), el("bdi", f.characters.join(", ")));
   const place = el("span"); place.append(el("bdi", f.where), " · ", el("bdi", f.field)); if (f.decoded) place.append(` (${t("coded")})`);
   row(t("where"), place);
+  if (f.files.length) row(t("hash"), hashes(f.files));
   row(t("todo"), el("bdi", ar ? c.todo_ar : c.todo));
   const link = el("a", c.technique); link.href = c.url; link.target = "_blank"; link.rel = "noopener noreferrer";
   row(t("attack"), link); a.append(d); return a;
+}
+
+// File hashes. Nothing is sent until the person presses the button, and then only the hash.
+const answers = {};
+let hasKey = false;
+function hashes(files) {
+  const box = el("div");
+  for (const f of files) {
+    const one = el("div", null, "file"), copy = el("button", t("copy")), link = el("a", t("vtlink")), out = el("div");
+    one.append(el("bdi", f.kind.toUpperCase()), " ", el("code", f.hash));
+    if (!f.flagged) {
+      const note = el("p", null, "soft"), [before, after] = t("notowner").split("{f}");
+      if (f.file) note.append(before, el("bdi", f.file), after); else note.textContent = t("noowner");
+      one.append(note);
+    }
+    copy.type = "button"; copy.onclick = async () => { try { await navigator.clipboard.writeText(f.hash); copy.textContent = t("copied"); } catch { getSelection().selectAllChildren(one.querySelector("code")); } };
+    link.href = f.link; link.target = "_blank"; link.rel = "noopener noreferrer";
+    const row = el("p", null, "do"); row.append(copy);
+    if (!site) { const b = el("button", t("vtask")); b.type = "button"; b.onclick = () => virustotal(f.hash, out); row.append(b); }
+    row.append(link); out.setAttribute("role", "status"); one.append(row, out); box.append(one);
+    if (answers[f.hash]) verdict(answers[f.hash], out);
+  }
+  return box;
+}
+function verdict(a, out) {
+  if (!a.known) { out.replaceChildren(el("p", t("vtnew"))); return; }
+  out.replaceChildren(el("p", fill(t(a.malicious ? "vtbad" : "vtclean"), {m: a.malicious, e: a.engines}) + (a.suspicious ? " " + fill(t("vtsus"), {s: a.suspicious}) : ""), a.malicious ? "error" : ""));
+  for (const [k, v] of [["vtthreat", a.threat], ["vtname", a.name], ["vtsigned", a.signed], ["vtdate", a.checked]])
+    if (v) { const p = el("p", t(k), "soft"); p.append(el("bdi", v)); out.append(p); }
+}
+function askKey(hash, out, problem) {
+  const form = el("form"), key = el("input"), b = el("button", t("vtuse"));
+  key.type = "password"; key.autocomplete = "off"; key.placeholder = t("vtkey"); key.setAttribute("aria-label", t("vtkey")); key.required = true;
+  form.onsubmit = e => { e.preventDefault(); virustotal(hash, out, key.value.trim()); };
+  if (problem) form.append(el("p", problem, "error"));
+  form.append(el("p", t("vtwhy"), "soft"), key, b); out.replaceChildren(form); key.focus();
+}
+async function virustotal(hash, out, key) {
+  try {
+    if (!key && !hasKey) hasKey = (await (await fetch("/api/virustotal")).json()).key;
+    if (!key && !hasKey) { askKey(hash, out); return; }
+    out.replaceChildren(el("p", t("vtwait"), "soft"));
+    const [ok, body] = await ask("/api/virustotal", {method: "POST", headers: {"X-Sarab": "1"}, body: JSON.stringify({hash, key})});
+    if (ok) { hasKey = true; answers[hash] = body; verdict(body, out); }
+    else if (body.code === "key") { hasKey = false; askKey(hash, out, t("vterr_key")); }
+    else out.replaceChildren(el("p", t("vterr_" + (body.code || "other")), "error"));
+  } catch { out.replaceChildren(el("p", t("failed"), "error")); }
 }
 
 async function ask(url, options) { const r = await fetch(url, options); return [r.ok, await r.json()]; }

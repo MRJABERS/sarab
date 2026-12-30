@@ -10,6 +10,8 @@ from . import __version__
 from .advice import ADVICE
 from .checks import BY_ID, CHECKS, SEVERITIES
 from .display import reveal
+from .hashes import shown, whose
+from .virustotal import describe as vt_line
 
 SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
 SCORE = {"high": "8.0", "medium": "5.0", "low": "2.0"}        # GitHub code scanning reads this as the severity
@@ -32,7 +34,7 @@ def json_lines(results):
                                    "title": BY_ID[f.check].title,
                                    "where": f.where, "field": f.field, "text": f.text, "real": reveal(f.text),
                                    "decoded": f.decoded, "technique": ADVICE[f.check].technique,
-                                   "todo": ADVICE[f.check].todo}))
+                                   "todo": ADVICE[f.check].todo, "files": shown(f.files)}))
     return "\n".join(out) + ("\n" if out else "")
 
 
@@ -40,11 +42,14 @@ def csv_text(results):
     buffer = io.StringIO()
     w = csv.writer(buffer, lineterminator="\n")
     w.writerow(["file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded",
-                "technique", "what to do"])
+                "technique", "what to do", "file hash", "hash belongs to", "VirusTotal"])
     for name, report in results:
         for f in report.findings:
             row = [name, f.where, f.field, f.severity, f.check, BY_ID[f.check].title, reveal(f.text),
                    "yes" if f.decoded else "no", ADVICE[f.check].technique, ADVICE[f.check].todo]
+            first = shown(f.files)[:1]                  # the disguised file, if the log has its hash
+            row += [first[0]["hash"], whose(first[0]), vt_line(first[0]["virustotal"])
+                    if "virustotal" in first[0] else first[0]["link"]] if first else ["", "", ""]
             # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
             w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
     return buffer.getvalue()
@@ -83,7 +88,7 @@ def sarif(results, checks=CHECKS):
             findings.append({"ruleId": f.check, "ruleIndex": index[f.check], "level": SARIF_LEVEL[f.severity],
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location],
-                             "properties": {"decoded": f.decoded}})
+                             "properties": {"decoded": f.decoded, **({"files": shown(f.files)} if f.files else {})}})
             if why is not None:                         # shown as dismissed, with the team's reason
                 findings[-1]["suppressions"] = [{"kind": "external", "justification": why}]
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
@@ -106,6 +111,12 @@ def html_report(results, title="Sarab scan", checked=None):
 
     from .report import CSS, true_order
 
+    def hashes(finding):
+        return "".join(
+            f'<p class="soft">{f["kind"].upper()} <span class="hash">{f["hash"]}</span><br>{escape(whose(f))}. '
+            + (escape(reveal(vt_line(f["virustotal"]))) + " " if "virustotal" in f else "")
+            + f'<a href="{f["link"]}" rel="noreferrer">See it on VirusTotal</a></p>' for f in shown(finding.files))
+
     totals = {s: sum(r.counts[s] for _, r in results) for s in SEVERITIES}
     allowed = sum(r.allowed_count for _, r in results)
     checked = checked if checked is not None else f"{sum(r.records for _, r in results)} records"
@@ -120,7 +131,7 @@ def html_report(results, title="Sarab scan", checked=None):
         rows = "".join(
             f'<span>{escape(reveal(name)) + ", " if len(results) > 1 else ""}{escape(reveal(f.where))}, '
             f'{escape(reveal(f.field))}</span>'
-            f'<code dir="ltr">{true_order(f.text)}</code>' for name, f in groups[check][:50])
+            f'<div><code dir="ltr">{true_order(f.text)}</code>{hashes(f)}</div>' for name, f in groups[check][:50])
         more = len(groups[check]) - 50
         parts.append(
             f'<section><span class="sev {c.severity}">{c.severity}</span> <span class="soft">{len(groups[check])} found'
@@ -135,6 +146,7 @@ def html_report(results, title="Sarab scan", checked=None):
     note = f" {allowed} more were allowed by your allow file." if allowed else ""
     extra = (".sev{font-weight:700;text-transform:uppercase;font-size:13px}.high{color:var(--bad)}"
              ".medium{color:var(--mark)}.low{color:var(--soft)}a{color:inherit}"
+             ".hash{font-family:Consolas,monospace;overflow-wrap:anywhere}"
              ".row{grid-template-columns:minmax(120px,260px) minmax(0,1fr)}.row>*{min-width:0;overflow-wrap:anywhere}")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

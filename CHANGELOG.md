@@ -1,5 +1,14 @@
 # Changes
 
+## 0.7.0 (not released yet)
+
+- **File hashes in findings.** When the log has the hash of a file, every output shows it with a link to the file's
+  VirusTotal page. Sarab says which file the hash belongs to: when `cmd.exe` starts a disguised program, the log
+  often has only the hash of `cmd.exe`.
+- **Ask VirusTotal**, with your own key: a button in the app, and `sarab scan --virustotal`. Only the hash is sent,
+  and only when you ask. The browser-only page has the link, but not the button.
+- CEF lines have `fileHash` for the disguised file, and CSV has three new columns at the end.
+
 ## 0.6.0 (29 December 2026)
 
 - **Windows app**: `sarab.exe` opens Sarab in its own window. No Python and no installation. `sarab-cli.exe` in the

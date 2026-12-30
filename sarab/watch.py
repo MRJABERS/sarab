@@ -18,6 +18,7 @@ from . import __version__
 from .advice import ADVICE
 from .checks import BY_ID
 from .display import reveal
+from .hashes import shown
 from .readers import ReadError, read
 from .scan import scan
 
@@ -40,6 +41,10 @@ def cef(name, finding):
     ext = {"msg": reveal(finding.text), "fname": reveal(name), "cs1Label": "field", "cs1": reveal(finding.field),
            "cs2Label": "where", "cs2": reveal(finding.where), "cs3Label": "technique", "cs3": a.technique,
            "cs4Label": "todo", "cs4": a.todo}
+    for f in shown(finding.files):                      # only the disguised file: fileHash has no room for a name
+        if f["flagged"]:
+            ext["fileHash"] = f["hash"]
+            break
     extension = " ".join(f"{k}={_value(v)}" for k, v in ext.items())
     return (f"CEF:0|MRJABERS|Sarab|{_header(__version__)}|{_header(c.id)}|{_header(c.title)}|"
             f"{CEF_SEVERITY[c.severity]}|{extension}")

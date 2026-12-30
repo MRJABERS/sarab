@@ -13,7 +13,8 @@ A file called `invoice[U+202E]fdp.exe` appears on screen as `invoiceexe.pdf`. A 
 tricks in your logs and shows what is really there. It is built with Arabic in mind, so normal Arabic text
 should not set it off.
 
-Everything runs on your own computer. Sarab does not send your logs anywhere.
+Everything runs on your own computer. Sarab does not send your logs anywhere. If you ask it to, it can look up a file's
+hash on VirusTotal.
 
 **What you get**
 
@@ -69,6 +70,7 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
 | `sarab scan FILE --allow sarab.toml` | leaves out findings you checked and allowed |
+| `sarab scan FILE --virustotal` | also asks VirusTotal about the disguised files, by hash |
 | `sarab watch FILE` | follows a growing log and reports findings as they happen |
 | `sarab code FOLDER` | checks source code for Trojan Source and other hidden characters |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
@@ -105,6 +107,27 @@ some-tool | sarab scan - --format json
   so a pipeline can stop. Exit code 2 means a file could not be read.
 - In every format, hidden and terminal characters are written as visible codes like `[U+202E]`, and CSV
   cells cannot start a spreadsheet formula.
+
+## File hashes and VirusTotal
+
+If the log has the hash of a file, Sarab shows it in the finding, with a link to the file's page on
+[VirusTotal](https://www.virustotal.com). Making the link sends nothing. Sysmon logs hashes when a program starts or a
+library loads; the Windows Security log does not.
+
+**A hash belongs to one file, and not always the disguised one.** When `cmd.exe` starts a disguised program, Sysmon
+gives the hash of `cmd.exe`. Sarab says so, because a clean result for `cmd.exe` says nothing about the other file.
+
+To get the result inside Sarab, use your own VirusTotal key:
+
+- **In the app or `sarab web`:** press **Check on VirusTotal** and paste the key. Sarab forgets it when it stops.
+- **With commands:** set the `VT_API_KEY` environment variable, then run `sarab scan FILE --virustotal`. It asks about
+  each disguised file, and about hashes the log gives without a file name.
+
+Sarab sends only the hash, never the log, the file or its name, and only when you ask. A free key allows 4 questions a
+minute and 500 a day, and VirusTotal
+[does not allow it](https://docs.virustotal.com/reference/public-vs-premium-api) in commercial products or business
+workflows: a company needs its own agreement with VirusTotal. "No engine calls it malicious" and "unknown file" do not
+prove that a file is safe.
 
 ## Check source code
 

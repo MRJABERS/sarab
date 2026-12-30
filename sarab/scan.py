@@ -4,9 +4,11 @@ from collections import Counter
 from dataclasses import dataclass, field
 from urllib.parse import unquote
 
+from . import virustotal
 from .advice import ADVICE
 from .checks import BY_ID, CHECKS, ENGLISH, PLAIN
 from .display import on_screen, pieces, reveal, specials
+from .hashes import files, shown, whose
 from .readers import ReadError
 
 CONTEXT = 120                   # characters shown on each side of a finding
@@ -26,10 +28,11 @@ class Finding:
     field: str
     text: str                   # the part of the stored text around the finding
     decoded: bool               # True if it was hidden behind URL, audit, \\u or \\x coding
+    files: list = field(default_factory=list)   # the hashed files of this record (see hashes.py)
 
     def as_dict(self):
-        return {**self.__dict__, "screen": on_screen(self.text), "pieces": pieces(self.text),
-                "characters": specials(self.text), "real": reveal(self.text)}
+        return {**self.__dict__, "files": shown(self.files), "screen": on_screen(self.text),
+                "pieces": pieces(self.text), "characters": specials(self.text), "real": reveal(self.text)}
 
 
 @dataclass
@@ -199,6 +202,7 @@ def scan(records, limit=2000, allow=None, file=""):
                     report.counts[c.severity] += 1
                     report.checks[c.id] += 1
                     if len(report.findings) < limit:
+                        finding.files = files(fields, value, check)
                         report.findings.append(finding)
     return report
 
@@ -209,4 +213,7 @@ def describe(finding):
     return (f"[{finding.severity.upper()}] {c.title}\n    where:  {reveal(finding.where)}, {reveal(finding.field)}"
             f"{' (was stored in coded form)' if finding.decoded else ''}\n    stored: {reveal(finding.text)}\n"
             f"    why:    {c.why}\n    do:     {ADVICE[c.id].todo}\n"
-            f"    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}")
+            f"    ATT&CK: {ADVICE[c.id].technique} {ADVICE[c.id].name}"
+            + "".join(f"\n    hash:   {f['kind'].upper()} {f['hash']} ({whose(f)})\n            "
+                      + (reveal(virustotal.describe(f["virustotal"])) + "\n            " if "virustotal" in f else "")
+                      + f["link"] for f in shown(finding.files)))

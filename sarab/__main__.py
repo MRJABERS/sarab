@@ -7,10 +7,11 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import __version__, allow, batch, code, config, output, packs
+from . import __version__, allow, batch, code, config, output, packs, virustotal
 from .checks import SEVERITIES
 from .display import reveal
 from .engine_check import check
+from .hashes import best
 from .matcher import load_rules
 from .measure import false_alarms, measure, scanner_alarms
 from .normal import NORMAL
@@ -21,8 +22,39 @@ from .tricks import TRICKS
 OUR_RULES = Path(__file__).with_name("rules")
 
 
+NO_KEY = f"""--virustotal needs your own VirusTotal key. Get a free one at https://www.virustotal.com, then set it:
+    Windows PowerShell:  $env:{virustotal.KEY} = "your key"
+    Linux and macOS:     export {virustotal.KEY}="your key"
+Without a key, every finding with a hash still has a link to its VirusTotal page."""
+
+
+def ask_virustotal(results, key):
+    """Adds VirusTotal's answer to each disguised file, and to hashes the log gives without a file name.
+    Hashes of other files in the record are left out, to save the person's questions. True if all went well."""
+    files = [f for _, r in results for finding in r.findings for f in finding.files if f["flagged"] or not f["file"]]
+    values = [best(f)[1] for f in files]
+    if not values:
+        print("No disguised file in these findings has a hash in the log, so VirusTotal was not asked.",
+              file=sys.stderr)
+        return True
+    problem = None
+    try:
+        done = virustotal.lookup_all(values, key, lambda message: print(message, file=sys.stderr))
+    except virustotal.VirusTotalError as e:
+        done, problem = e.done, e
+        print(f"{e} {len(done)} of {len(set(values))} files were checked.", file=sys.stderr)
+    for f, value in zip(files, values, strict=True):
+        if value in done:
+            f["virustotal"] = done[value]
+    return problem is None
+
+
 def cmd_scan(a):
     status, results, text = 0, [], []
+    key = virustotal.key_from_environment()
+    if a.virustotal and not key:
+        print(NO_KEY, file=sys.stderr)
+        return 2
     form = "json" if a.json else a.format
     rules = None
     if a.allow:
@@ -45,6 +77,10 @@ def cmd_scan(a):
             if report is None:
                 continue
         results.append((name, report))
+    if a.virustotal and not ask_virustotal(results, key):
+        status = 2
+    for name, report in results:
+        shown = reveal(name)
         if form == "text":
             text += [describe(f) + "\n" for f in report.findings]
             counts = (", ".join(f"{report.counts[s]} {s}" for s in SEVERITIES if report.counts[s])
@@ -272,6 +308,9 @@ def _main(argv):
                    help="exit with code 1 if anything this serious or worse is found (for pipelines)")
     s.add_argument("--allow", help="a TOML file of findings you checked and decided are safe")
     s.add_argument("--baseline", help="write an allow file with every finding of this scan, to start from")
+    s.add_argument("--virustotal", action="store_true",
+                   help="ask VirusTotal about the disguised files, when the log has their hash. Sends only the hash, "
+                        f"with your own key from the {virustotal.KEY} environment variable")
     s.add_argument("--limit", type=int, default=200, help="most findings to show per file (default 200)")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.add_argument("--config", help="a settings file with default options and your own checks")
