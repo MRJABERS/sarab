@@ -19,7 +19,8 @@ Everything runs on your own computer. Sarab does not send your logs anywhere.
 
 - **19 log checks** for Windows `.evtx`, JSON, CSV and plain text, including lookalike web addresses (`xn--`).
 - **A source code check** for Trojan Source (CVE-2021-42574), with a GitHub Action for pull requests.
-- **Rules for your SIEM**, ready to paste: Splunk, Elastic, Microsoft Defender and Sentinel, IBM QRadar.
+- **Packages for your SIEM**: [Microsoft Sentinel, Palo Alto Cortex and Fortinet FortiSIEM](integrations), and rules
+  for Splunk, Elastic, Defender and QRadar.
 - **Advice in every finding**: what to do next and the MITRE ATT&CK technique, in English and Arabic.
 - **Output for pipelines and people**: SARIF, JSON, CSV, an HTML report, exit codes, and allow files.
 - **Tested in real SIEMs**: Wazuh 5 and Elastic 9 labs you can run yourself.
@@ -32,17 +33,23 @@ The page also works in Arabic: [screenshot](docs/web-ar.png).
 
 ## Start
 
-**Windows, no commands:** install [Python](https://www.python.org/downloads/) 3.11 or newer, download this
-project (green **Code** button, then **Download ZIP**), unzip it, and double-click `start-windows.bat`.
+**Try it now, in your browser:** [mrjabers.github.io/sarab](https://mrjabers.github.io/sarab/#example). Sarab runs inside the
+page, and your log is not sent anywhere. It reads everything except `.evtx` files.
 
-**With commands:**
+**Windows app, nothing to install:** download `sarab-…-windows.zip` from the
+[latest release](https://github.com/MRJABERS/sarab/releases/latest), unzip it, and double-click `sarab.exe`. Windows may
+warn that the publisher is unknown, because the app is not signed with a paid certificate. You can compare the
+download with the SHA-256 next to it.
+
+**With commands**, on any system with [Python](https://www.python.org/downloads/) 3.11 or newer:
 
 ```
 pip install git+https://github.com/MRJABERS/sarab
 sarab web
 ```
 
-The page opens in your browser, in English or Arabic. Drop in a log file, or press **Try an example**.
+The page opens in your browser, in English or Arabic. Drop in a log file, paste a few lines, or press
+**Try an example**. `sarab web --window` opens it as an app window instead.
 
 Or with Docker, without installing Python:
 
@@ -218,11 +225,15 @@ Every change runs on GitHub before it is merged:
   code covered by tests;
 - `ruff` for mistakes and security problems in the code, CodeQL for deeper security analysis, and
   `pip-audit` for known vulnerabilities in the packages Sarab uses;
-- Sarab's own code check on its own code, the GitHub Action, and the Docker image.
+- Sarab's own code check on its own code, the GitHub Action, the Docker image, the Windows app, and the browser
+  page in a real browser.
 
 Dependabot proposes updates for the packages and actions every week.
 
 ## Use the rules in your SIEM
+
+For Microsoft Sentinel, Palo Alto Cortex and Fortinet FortiSIEM there are packages to import: see
+[integrations](integrations).
 
 Sarab's 14 Sigma rules come ready-made for the main SIEMs, so you do not need a converter:
 
@@ -240,11 +251,12 @@ sarab rules --to defender --out rules/   one file per rule
 | `defender` | Microsoft Defender XDR and Sentinel KQL (DeviceProcessEvents) | 12 of 14 |
 | `sentinel-web` | Microsoft Sentinel KQL on web logs (ASIM) | the 2 web rules |
 | `qradar` | IBM QRadar AQL | 13 of 14 |
+| `cortex` | Palo Alto Cortex XQL (process events) | 12 of 14 |
 
 Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. QRadar's converter
 refused the coded web address rule. Every pack is tested with Python's regex against Sarab's tricks and normal
 events, and the Elastic queries were also run in a real Elasticsearch (see the [Elastic lab](lab/elastic)).
-The Splunk, Microsoft and QRadar queries have not been run in those products yet: field names differ between
+The Splunk, Microsoft, Cortex and QRadar queries have not been run in those products yet: field names differ between
 setups, so check them on your own logs first. The packs are built with [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
 ## Do public detection rules catch these tricks?

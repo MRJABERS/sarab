@@ -1,0 +1,25 @@
+<Rules>
+<Rule group="PH_SYS_RULE_THREAT_HUNTING" natural_id="PH_Rule_Sarab_Finding" phIncidentCategory="Server" function="Security" subFunction="Defense Evasion" technique="T1036">
+  <Name>Sarab finding</Name>
+  <IncidentTitle>Sarab found misleading text in a log</IncidentTitle>
+  <active>true</active>
+  <Description>Sarab's scanner found text that does not mean what it shows, such as a disguised program name.</Description>
+  <CustomerScope groupByEachCustomer="true">
+    <Include all="true"/>
+    <Exclude/>
+  </CustomerScope>
+  <IncidentDef eventType="PH_RULE_Sarab_Finding" severity="7">
+    <ArgList>compEventType = Filter.eventType,fileName = Filter.fileName,hostName = Filter.hostName</ArgList>
+  </IncidentDef>
+  <PatternClause window="300">
+    <SubPattern displayName="Filter" name="Filter">
+      <SingleEvtConstr>eventType REGEXP ("Sarab-.*") AND eventSeverity &gt;= 6</SingleEvtConstr>
+      <GroupByAttr>eventType,fileName,hostName</GroupByAttr>
+      <GroupEvtConstr>COUNT(*) &gt;= 1</GroupEvtConstr>
+    </SubPattern>
+  </PatternClause>
+  <TriggerEventDisplay>
+    <AttrList>phRecvTime,hostName,eventType,fileName,msg,rawEventMsg</AttrList>
+  </TriggerEventDisplay>
+</Rule>
+</Rules>

@@ -1,6 +1,6 @@
 """
-The local web page. It listens only on this computer (127.0.0.1), keeps files in memory,
-never saves them, and never sends anything out.
+The local web page. It listens only on this computer (127.0.0.1), reads files as
+they arrive, never saves them, and never sends anything out.
 """
 import io
 import json
@@ -9,34 +9,56 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-from .advice import ADVICE
-from .checks import CHECKS
 from .readers import ReadError, read
-from .scan import scan
-from .tricks import TRICKS
+from .view import example, result
 
-MAX_UPLOAD = 100 * 1024 * 1024
+MAX_UPLOAD = 10 * 1024 ** 3     # checked piece by piece, so this is about time, not memory
+MAX_EVTX = 1024 ** 3            # the .evtx reader jumps around in the file, so it is kept in memory
+TOO_BIG = "The file is too big for this page. Use the command line for big files: sarab scan FILE"
 PAGE = Path(__file__).with_name("page.html")
 HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                                       "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
 
 
-def result(records):
-    report = scan(records, limit=500)
-    used = {f.check for f in report.findings}
-    return {"problem": report.problem, "records": report.records, "total": report.total, "counts": dict(report.counts),
-            "findings": [f.as_dict() for f in report.findings],
-            "checks": {c.id: {"title": c.title, "why": c.why, "title_ar": c.title_ar, "why_ar": c.why_ar,
-                           "todo": ADVICE[c.id].todo, "todo_ar": ADVICE[c.id].todo_ar,
-                           "technique": f"{ADVICE[c.id].technique} {ADVICE[c.id].name}", "url": ADVICE[c.id].url}
-                       for c in CHECKS if c.id in used}}
+class Upload(io.BufferedIOBase):
+    """The uploaded file, read from the connection as it is needed. Only its first bytes are kept, so it can
+    go back to the start while nothing after them has been read. That is all read() needs."""
 
+    def __init__(self, connection, size):
+        self.connection, self.size, self.pos, self.head = connection, size, 0, b""
+        self.head = self._take(65536)
 
-def example():
-    for i, t in enumerate(TRICKS, 1):
-        yield f"line {i}", {k: v for k, v in t.tricked.items()
-                            if k in ("CommandLine", "cs-user-agent", "c-uri")}
+    def _take(self, size):
+        size = min(size, self.size - max(self.pos, len(self.head)))
+        data = self.connection.read(size)
+        if len(data) < size:
+            raise ConnectionError("the browser stopped sending")
+        return data
+
+    def readable(self):
+        return True
+
+    def read1(self, size=-1):
+        size = self.size if size is None or size < 0 else size
+        data = self.head[self.pos:self.pos + size] if self.pos < len(self.head) else self._take(size)
+        self.pos += len(data)
+        return data
+
+    def read(self, size=-1):
+        data = self.read1(size)
+        return data + self.read1(size) if size is None or size < 0 else data
+
+    def seek(self, offset, whence=0):
+        if offset or whence or self.pos > len(self.head):
+            raise io.UnsupportedOperation("seek")
+        self.pos = 0
+        return 0
+
+    def drain(self):
+        """Reads the rest: a browser shows an answer only after it has sent the whole file."""
+        while self.read1(1024 * 1024):
+            pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -84,18 +106,31 @@ class Handler(BaseHTTPRequestHandler):
         if size < 0:
             self._send(411, {"error": "The file size is missing."})
             return
-        if size > MAX_UPLOAD:
-            self._send(413, {"error": "The file is over 100 MB. Use the command line for big files: sarab scan FILE"})
-            return
         name = unquote(self.headers.get("X-File-Name", "log.txt"))
+        if size > (MAX_EVTX if name.lower().endswith(".evtx") else MAX_UPLOAD):
+            self._send(413, {"error": TOO_BIG})
+            return
         try:
-            self._send(200, result(read(io.BytesIO(self.rfile.read(size)), name)))
+            upload = Upload(self.rfile, size)
+            answer = 200, self._check(upload, name)
         except ReadError as e:
-            self._send(400, {"error": str(e)})
+            answer = 400, {"error": str(e)}
+        except OSError:
+            return                                      # the browser went away
+        except Exception as e:                          # a bug in Sarab: answer instead of hanging
+            answer = 500, {"error": f"Sarab failed on this file, please report it: {type(e).__name__}"}
+        try:
+            upload.drain()
+            self._send(*answer)
         except OSError:
             pass                                        # the browser went away
-        except Exception as e:                          # a bug in Sarab: answer instead of hanging
-            self._send(500, {"error": f"Sarab failed on this file, please report it: {type(e).__name__}"})
+
+    def _check(self, upload, name):
+        if not upload.head.startswith(b"ElfFile\x00") and not name.lower().endswith(".evtx"):
+            return result(read(upload, name))
+        if upload.size > MAX_EVTX:                      # an .evtx file with another name
+            raise ReadError(TOO_BIG)
+        return result(read(io.BytesIO(upload.read()), name))
 
     def log_message(self, *args):
         pass

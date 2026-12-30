@@ -155,6 +155,9 @@ def cmd_code(a):
 
 
 def cmd_web(a):
+    if a.window:
+        from .app import run
+        return run()
     from .web import serve
     try:
         serve(a.port, not a.no_browser)
@@ -277,6 +280,7 @@ def _main(argv):
     s = sub.add_parser("web", help="open the web page on this computer")
     s.add_argument("--port", type=int, default=8642)
     s.add_argument("--no-browser", action="store_true")
+    s.add_argument("--window", action="store_true", help="open as an app window; closing it stops Sarab")
     s.set_defaults(run=cmd_web)
     s = sub.add_parser("test", help="test the tricks against public Sigma rules")
     s.add_argument("--sigma", required=True, help="folder with a copy of github.com/SigmaHQ/sigma")

@@ -1,0 +1,107 @@
+{
+ "target": "cortex",
+ "title": "Palo Alto Cortex XDR and XSIAM XQL",
+ "fields": "Process events of the Cortex agent (xdr_process).",
+ "built": "2026-12-29",
+ "converter": "pysigma-backend-cortexxdr 0.1.6, pySigma 1.5.1",
+ "rules": [
+  {
+   "file": "arabic_digit_inside_latin_word.yml",
+   "title": "Arabic Digit Inside A Latin Word",
+   "id": "7c1e9a64-52b4-4d0c-b5b1-2f6a4e8d3c33",
+   "level": "medium",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z][٠-٩۰-۹]+[A-Za-z0-9]|[0-9][٠-٩۰-۹]+[A-Za-z]\")"
+  },
+  {
+   "file": "arabic_digits_as_port.yml",
+   "title": "Port Number Written In Arabic Digits",
+   "id": "e2d4b8f7-90a3-4b61-8c47-6a9f0d5e7b44",
+   "level": "medium",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"(?i)\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\\x22']?[٠-٩۰-۹]{2,5}([\\x22'\\s]|$)\")"
+  },
+  {
+   "file": "arabic_mark_inside_latin_word.yml",
+   "title": "Arabic Mark Inside A Latin Word",
+   "id": "5e922379-dc4b-4e27-af81-2abf458f1ca9",
+   "level": "high",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z0-9][ـً-ٰٟ]+[A-Za-z0-9]\")"
+  },
+  {
+   "file": "blank_padding_before_file_ending.yml",
+   "title": "Blank Characters Before Program File Ending",
+   "id": "be66daa7-32f6-479b-a626-9ff1bd1ba6de",
+   "level": "high",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_path ~= \"[ㅤ⠀ﾠᅟᅠ]{2,}\\.[A-Za-z0-9]+$\")"
+  },
+  {
+   "file": "coded_direction_control_in_web_address.yml",
+   "title": "Coded Reversing Character In Web Address",
+   "id": "a31121ca-b3a1-4b0a-94a9-5335224e282b",
+   "level": "high",
+   "error": "SigmaTransformationError: Rule type not yet supported by the Cortex XDR Sigma backend"
+  },
+  {
+   "file": "direction_control_in_linux_script.yml",
+   "title": "Text Direction Character In Script Name",
+   "id": "21f0939b-f267-49c8-8490-21c3f8ff809f",
+   "level": "high",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_LINUX and action_process_image_command_line ~= \"[؜‎‏‪-‮⁦-⁩][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$)\")"
+  },
+  {
+   "file": "direction_control_in_program_name.yml",
+   "title": "Text Direction Character In Program Name",
+   "id": "5b8d6d0e-6c0f-4f6e-9a57-0c1f7d6b2a11",
+   "level": "high",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_path ~= \"[؜‎‏‪-‮⁦-⁩][^\\\\]*$\")"
+  },
+  {
+   "file": "hidden_character_in_user_agent.yml",
+   "title": "Hidden Character In User Agent",
+   "id": "6cc6abd1-d1a9-4dc7-bf79-162ba8e64630",
+   "level": "high",
+   "error": "SigmaTransformationError: Rule type not yet supported by the Cortex XDR Sigma backend"
+  },
+  {
+   "file": "hidden_character_inside_latin_word.yml",
+   "title": "Hidden Character Inside A Latin Word",
+   "id": "0b7a3f52-3b0c-4f0a-8a3e-5d0b8f1c9e22",
+   "level": "high",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z0-9][­​-‍⁠﻿]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\\x22-])[­​-‍⁠﻿]+[A-Za-z0-9]\")"
+  },
+  {
+   "file": "long_dash_in_powershell.yml",
+   "title": "Long Dash In PowerShell Command",
+   "id": "c3c5cf56-b983-4581-97e4-7c33f95def0b",
+   "level": "medium",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"(?i)(powershell|pwsh).*\\s[–-―][A-Za-z]\")"
+  },
+  {
+   "file": "lookalike_letter_inside_latin_word.yml",
+   "title": "Lookalike Letter Inside A Latin Word",
+   "id": "27402f17-516d-4cfa-a538-dee6fd758fa6",
+   "level": "medium",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[A-Za-z][ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ]|[ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ][A-Za-z]\")"
+  },
+  {
+   "file": "swapped_names_in_destructive_copy.yml",
+   "title": "Swapped Names In A Copy That Deletes",
+   "id": "beebf8e3-303e-400f-8ab4-56fa71e04ff8",
+   "level": "low",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\\x22?\\s+(\\x22[^\\x22A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\\x22A-Za-z]*\\x22|[^\\s\\x22A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\\s\\x22A-Za-z]*)\\s+\\x22?[^\\s\\x22A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$)\")"
+  },
+  {
+   "file": "terminal_codes_in_command.yml",
+   "title": "Terminal Erase Codes In Command",
+   "id": "733eae01-1165-4060-8ca3-e393122be698",
+   "level": "high",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_LINUX and action_process_image_command_line ~= \"\u001b\\[[0-9;]*[A-HJKSTfsu]|\u001b\\[([0-9;]*;)?8m\")"
+  },
+  {
+   "file": "wide_characters_in_web_address.yml",
+   "title": "Wide Characters In Web Address",
+   "id": "f4d2c616-4c11-4748-8650-bcd9d981b16d",
+   "level": "medium",
+   "query": "config case_sensitive = false | preset=xdr_process | filter (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START) and (agent_os_type = ENUM.AGENT_OS_WINDOWS and action_process_image_command_line ~= \"[hH][tT][tT][pP][sS]?://[^/\\s]*[！-～]\")"
+  }
+ ]
+}

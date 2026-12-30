@@ -19,6 +19,9 @@ button{font:inherit;color:var(--accent);background:none;border:1px solid var(--a
 button:focus-visible,label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 #drop{display:block;border:2px dashed var(--line);border-radius:12px;background:var(--card);padding:34px 20px;text-align:center;cursor:pointer;margin:18px 0 10px}
 #drop.over{border-color:var(--accent)}#drop b{display:block;font-size:19px}#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#try{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}#line{flex:1 1 100%;font:15px/1.6 Consolas,"Courier New",monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;resize:vertical}
+#line::placeholder{color:var(--soft);opacity:1;font-family:"Segoe UI",Tahoma,system-ui,sans-serif}#line:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px}
 #status{min-height:1.6em;margin:14px 0}#status.error{color:var(--high)}
 #filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 #filters button{color:var(--ink);border-color:var(--line)}#filters button[aria-pressed=true]{border-color:var(--accent);background:var(--card);font-weight:600}
@@ -37,27 +40,32 @@ code{font:16px/1.7 Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:i
 <p data-t="intro"></p>
 <label id="drop"><input id="file" type="file"><b data-t="drop"></b><span class="soft" data-t="types"></span></label>
 <p class="soft" data-t="private"></p>
-<button id="example" type="button" data-t="example"></button>
+<div id="try"><textarea id="line" rows="2" dir="ltr" spellcheck="false" data-label="paste"></textarea>
+<button id="check" type="button" data-t="check"></button><button id="example" type="button" data-t="example"></button></div>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="filters" hidden></div>
 <div id="list"></div>
+<!--FOOTER-->
 </main>
+<!--SITE-->
 <script>
 "use strict";
 const T = {
  en: {other:"العربية", intro:"Finds text in security logs that does not mean what it shows, such as hidden characters, reversed names and lookalike letters.",
-  drop:"Drop a log file here, or click to choose one", types:"Windows .evtx, JSON, CSV or plain text, up to 100 MB",
-  private:"The file stays on this computer. Sarab does not save it or send it anywhere.", example:"Try an example",
-  working:"Checking the file…", none:"Nothing suspicious found in {r} records. This does not prove the log is safe: Sarab only looks for misleading text.",
+  drop:"Drop a log file here, or click to choose one", types:"Windows .evtx, JSON, CSV or plain text, up to 10 GB",
+  private:"The file stays on this computer. Sarab does not save it or send it anywhere.", example:"Try an example", paste:"Or paste log lines here", check:"Check the text", loading:"Starting Sarab…",
+  working:"Checking the file…", slow:"Checking the file… Big files can take several minutes.", none:"Nothing suspicious found in {r} records. This does not prove the log is safe: Sarab only looks for misleading text.",
   some:"{n} findings in {r} records.", cut:" Showing the first {s}.", failed:"Sarab stopped responding. Check that it is still running.",
-  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", big:"The file is over 100 MB. Use the command line for big files: sarab scan FILE"},
+  all:"All", high:"High", medium:"Medium", low:"Low", see:"What you see", real:"What is really there", where:"Where", chars:"Special characters", why:"Why it matters", todo:"What to do", attack:"MITRE ATT&CK", coded:"stored in coded form", big:"The file is too big for this page. Use the command line for big files: sarab scan FILE"},
  ar: {other:"English", intro:"يكشف النصوص المضلِّلة في السجلات الأمنية، مثل الرموز المخفية والأسماء المعكوسة والحروف المتشابهة.",
-  drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 100 ميغابايت",
-  private:"يبقى الملف على هذا الجهاز. لا يحفظه سراب ولا يرسله إلى أي مكان.", example:"جرّب مثالًا",
-  working:"جارٍ فحص الملف…", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}. هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
+  drop:"أفلت ملف السجل هنا، أو اضغط لاختيار ملف", types:"ملفات ويندوز evtx أو JSON أو CSV أو نص عادي، حتى 10 غيغابايت",
+  private:"يبقى الملف على هذا الجهاز. لا يحفظه سراب ولا يرسله إلى أي مكان.", example:"جرّب مثالًا", paste:"أو ألصق أسطر السجل هنا", check:"افحص النص", loading:"جارٍ تشغيل سراب…",
+  working:"جارٍ فحص الملف…", slow:"جارٍ فحص الملف… قد تستغرق الملفات الكبيرة عدة دقائق.", none:"لم يُعثر على شيء مريب. عدد السجلات المفحوصة: {r}. هذا لا يثبت أن السجل آمن، فسراب يبحث عن النصوص المضلِّلة فقط.",
   some:"النتائج: {n}. السجلات المفحوصة: {r}.", cut:" المعروض أول {s}.", failed:"توقف سراب عن الاستجابة. تأكد من أنه ما زال يعمل.",
-  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", big:"حجم الملف أكبر من 100 ميغابايت. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
+  all:"الكل", high:"مرتفع", medium:"متوسط", low:"منخفض", see:"ما تراه", real:"ما هو موجود فعلًا", where:"المكان", chars:"الرموز الخاصة", why:"لماذا يهم", todo:"ماذا تفعل", attack:"MITRE ATT&CK", coded:"كان مخزّنًا بصيغة مرمّزة", big:"الملف أكبر من أن تفحصه هذه الصفحة. استخدم سطر الأوامر للملفات الكبيرة: sarab scan FILE"}
 };
+const site = window.SARAB;                          // set only on the page that runs without a server (site/)
+if (site) for (const l of ["en", "ar"]) Object.assign(T[l], site.text[l]);
 const $ = id => document.getElementById(id);
 let lang = (navigator.language || "").startsWith("ar") ? "ar" : "en", data = null, show = "all", message = null;
 const t = k => T[lang][k];
@@ -67,6 +75,7 @@ function el(tag, text, cls) { const e = document.createElement(tag); if (text !=
 function draw() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll("[data-label]").forEach(e => { e.placeholder = t(e.dataset.label); e.setAttribute("aria-label", t(e.dataset.label)); });
   $("lang").textContent = t("other"); $("lang").lang = lang === "ar" ? "en" : "ar";
   const status = $("status"); status.className = message && message.error ? "error" : "";
   status.textContent = message ? (message.key ? t(message.key) : message.error) : "";
@@ -101,24 +110,28 @@ function card(f) {
   row(t("attack"), link); a.append(d); return a;
 }
 
-async function load(url, options) {
-  data = null; show = "all"; message = {key: "working"}; draw();
-  try { const r = await fetch(url, options), body = await r.json(); if (r.ok) { data = body; message = null; } else message = {error: body.error}; }
+async function ask(url, options) { const r = await fetch(url, options); return [r.ok, await r.json()]; }
+async function load(answer, key = "working") {
+  data = null; show = "all"; message = {key}; draw();
+  try { const [ok, body] = await answer; if (ok) { data = body; message = null; } else message = {error: body.error}; }
   catch { message = {key: "failed", error: true}; }
   draw();
 }
-function send(file) {
+function send(file, name) {
   if (!file) return;
-  if (file.size > 100 * 1024 * 1024) { data = null; message = {key: "big", error: true}; draw(); return; }
-  load("/api/scan", {method: "POST", body: file, headers: {"X-Sarab": "1", "X-File-Name": encodeURIComponent(file.name)}});
+  const GB = 1024 ** 3, most = site ? site.most : /\.evtx$/i.test(name) ? GB : 10 * GB;
+  if (file.size > most) { data = null; message = {key: "big", error: true}; draw(); return; }
+  load(site ? site.scan(file, name) : ask("/api/scan", {method: "POST", body: file, headers: {"X-Sarab": "1", "X-File-Name": encodeURIComponent(name)}}), file.size > GB / 5 ? "slow" : "working");
 }
 $("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; draw(); };
-$("example").onclick = () => load("/api/example");
-$("file").onchange = e => { send(e.target.files[0]); e.target.value = ""; };
+$("example").onclick = () => load(site ? site.example() : ask("/api/example"));
+$("check").onclick = () => { const text = $("line").value; if (text.trim()) send(new Blob([text]), "pasted.txt"); else $("line").focus(); };
+$("file").onchange = e => { const f = e.target.files[0]; if (f) send(f, f.name); e.target.value = ""; };
 addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
 addEventListener("dragleave", () => $("drop").classList.remove("over"));
-addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); send(e.dataTransfer.files[0]); });
+addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) send(f, f.name); });
 draw();
+if (location.hash === "#example") $("example").click();
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ from pathlib import Path
 FOLDER = Path(__file__).with_name("packs")
 COMMENT = {"splunk": "```", "qradar": "--"}         # how each query language writes a comment line
 ENDING = {"splunk": ".spl", "elastic-eql": ".eql", "elastic-lucene": ".lucene", "defender": ".kql",
-          "sentinel-web": ".kql", "qradar": ".aql"}
+          "sentinel-web": ".kql", "qradar": ".aql", "cortex": ".xql"}
 
 
 def targets():

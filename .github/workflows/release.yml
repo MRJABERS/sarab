@@ -1,0 +1,29 @@
+# Adds the Windows app to a release when it is published.
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install . pyinstaller==6.22.3
+      - run: python tools/build_app.py
+      - name: The version is the one being released
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$(dist/sarab/sarab-cli.exe --version)" = "sarab ${TAG#v}"
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" dist/*.zip dist/*.sha256

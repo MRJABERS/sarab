@@ -8,12 +8,16 @@ The converters need different pySigma versions, so each runs in its own environm
     pip install pysigma-backend-kusto==1.0.1          (pySigma 1.x)
     python tools/build_rule_packs.py defender sentinel-web
 
+    pip install pysigma-backend-cortexxdr==0.1.6      (pySigma 1.x)
+    python tools/build_rule_packs.py cortex
+
     pip install pysigma-backend-qradar-aql==0.3.2     (pySigma 0.11)
     python tools/build_rule_packs.py qradar
 
 Each pack is written to sarab/packs/<target>.json. `sarab rules --to <target>` prints it.
 """
 import json
+import re
 import sys
 from datetime import date
 from importlib.metadata import version
@@ -79,6 +83,17 @@ def qradar():
     return QRadarAQLBackend(QRadarAQL_fields_pipeline()), "pySigma-backend-QRadar-AQL"
 
 
+def cortex():
+    from sigma.backends.cortexxdr import CortexXDRBackend
+
+    class Backend(CortexXDRBackend):
+        def convert(self, collection):
+            """The converter leaves " inside a pattern as it is, which would end the text early."""
+            head, pattern, tail = re.fullmatch(r'(.*? ~= ")(.*)("\))', super().convert(collection)[0], re.S).groups()
+            return [head + pattern.replace('"', r"\x22") + tail]
+    return Backend(), "pysigma-backend-cortexxdr"
+
+
 TARGETS = {
     "splunk": (splunk, "Splunk SPL", "Windows rules use Sysmon field names; web rules use CIM (http_user_agent, url)."),
     "elastic-eql": (lambda: elastic("EqlBackend"), "Elastic EQL",
@@ -88,6 +103,7 @@ TARGETS = {
                  "Advanced hunting tables (DeviceProcessEvents). "
                  "Sentinel has them through the Defender XDR connector."),
     "sentinel-web": (sentinel_web, "Microsoft Sentinel KQL, web logs (ASIM)", "ASIM imWebSession. Only the web rules."),
+    "cortex": (cortex, "Palo Alto Cortex XDR and XSIAM XQL", "Process events of the Cortex agent (xdr_process)."),
     "qradar": (qradar, "IBM QRadar AQL", "QRadar's default field names and log source types."),
 }
 SKIP = {"sentinel-web": lambda rule: rule["logsource"].get("category") not in ("webserver", "proxy")}

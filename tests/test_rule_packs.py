@@ -16,6 +16,7 @@ RULES = sorted(p.name for p in (Path(packs.__file__).with_name("rules")).glob("*
 # Query field -> Sarab's field. "Process Name" is the file name of Image.
 FIELD = {"CommandLine": "CommandLine", "ProcessCommandLine": "CommandLine", "Command": "CommandLine",
          "process.command_line": "CommandLine", "Image": "Image", "FolderPath": "Image", "Process Path": "Image",
+         "action_process_image_command_line": "CommandLine", "action_process_image_path": "Image",
          "process.executable": "Image", "Process Name": "Image:name",
          "http_user_agent": "agent", "HttpUserAgent": "agent", "User Agent": "agent", "user_agent.original": "agent",
          "cs-user-agent": "agent", "url": "uri", "Url": "uri", "url.original": "uri"}
@@ -34,6 +35,9 @@ def parts(target, query):
     if target in ("defender", "sentinel-web"):
         m = re.search(r'where (\S+) matches regex ' + QUOTED.pattern + r'$', query)
         return [(m[1], unquote(m[2]), False)]
+    if target == "cortex":
+        m = re.search(r'(\w+) ~= "([^"]*)"\)$', query, re.S)               # taken as it is: XQL has no escapes here
+        return [(m[1], m[2], False)]
     if target == "qradar":
         return [(f.strip('"'), p.replace("''", "'"), False)
                 for f, p in re.findall(r"(\"[^\"]+\"|\w+) MATCHES '((?:[^']|'')*)'", query)]
@@ -69,7 +73,7 @@ def fires(target, event):
 class PackTests(unittest.TestCase):
     def test_every_pack_has_every_rule(self):
         self.assertEqual(packs.targets(),
-                         ["defender", "elastic-eql", "elastic-lucene", "qradar", "sentinel-web", "splunk"])
+                         ["cortex", "defender", "elastic-eql", "elastic-lucene", "qradar", "sentinel-web", "splunk"])
         for target in packs.targets():
             files = [r["file"] for r in packs.load(target)["rules"]]
             web = ["coded_direction_control_in_web_address.yml", "hidden_character_in_user_agent.yml"]
@@ -78,8 +82,8 @@ class PackTests(unittest.TestCase):
 
     def test_known_gaps_only(self):
         missing = {t: [r["file"] for r in packs.load(t)["rules"] if "query" not in r] for t in packs.targets()}
-        self.assertEqual(missing, {"defender": ["coded_direction_control_in_web_address.yml",
-                                                "hidden_character_in_user_agent.yml"],
+        web = ["coded_direction_control_in_web_address.yml", "hidden_character_in_user_agent.yml"]
+        self.assertEqual(missing, {"cortex": web, "defender": web,
                                    "elastic-eql": [], "elastic-lucene": [], "sentinel-web": [], "splunk": [],
                                    "qradar": ["coded_direction_control_in_web_address.yml"]})
 
