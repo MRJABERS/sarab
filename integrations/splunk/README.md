@@ -1,7 +1,7 @@
 # Sarab for Splunk
 
-[sarab_rules](sarab_rules) is a small Splunk app: 14 saved searches, one for each rule, all switched off.
-Not run in a real Splunk yet. The patterns were run in PCRE, the kind of regex engine that Splunk uses.
+[sarab_rules](sarab_rules) is a Splunk app with 14 saved searches, one for each rule, all disabled by default.
+The patterns are validated in PCRE, the regex engine Splunk uses. The app has not been run in Splunk itself.
 
 **You need:**
 
@@ -15,7 +15,7 @@ Not run in a real Splunk yet. The patterns were run in PCRE, the kind of regex e
 1. Copy the folder `sarab_rules` to `$SPLUNK_HOME/etc/apps/` on the search head, and restart Splunk. In Splunk Cloud,
    make a `.tar.gz` of the folder and upload it as a private app.
 2. Set your own index under Settings > Advanced search > Search macros: `sarab_process_index` and `sarab_web_index`.
-   They say `index=*`, which works, but reads too much.
+   The default, `index=*`, works but searches every index.
 3. Check it with the [test events](../../docs/siem-validation.md#splunk).
 4. Settings > Searches, reports, and alerts > **Enable** each search. They run every 10 minutes, and fill
    Activity > Triggered Alerts. Add an email or another action if you want one.

@@ -38,4 +38,4 @@ have not been run in those products yet**, because that needs a licence or an ac
 - FortiSIEM: the parser's pattern against real `sarab watch` output, using Fortinet's published format.
 
 Try them in a test workspace first. If something does not import,
-[tell me](https://github.com/MRJABERS/sarab/issues) what the product said.
+[open an issue](https://github.com/MRJABERS/sarab/issues) with the exact message.

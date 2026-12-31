@@ -116,11 +116,11 @@ WantedBy=multi-user.target
 `adm` is the group that may read the logs on Debian and Ubuntu; use your own. `--state` makes Sarab go on from its place,
 also when the log was rotated while it was down. So keep the last rotated files in the same folder.
 
-**Know when it stops.** A quiet log and a broken Sarab look the same in a SIEM. Set `heartbeat = 300` under `[watch]`, and
+**Detect an outage.** In a SIEM, a quiet log and a stopped Sarab look the same. Set `heartbeat = 300` under `[watch]`, and
 make one rule in your SIEM: an alarm when no CEF event with the id `heartbeat` came from this machine for 15 minutes. If you
 already have a rule that makes an incident of every message from Sarab, leave out this id first (its severity is 0).
 
-**Check it in one go**, after installing, after an update and before you ask for help:
+**Check the installation** after installing, after an update and before reporting a problem:
 
 ```
 sarab doctor --config sarab.toml             works offline and sends nothing
@@ -131,7 +131,7 @@ Each line says OK, WARN or FAIL: the installed packages, the rules and packs, a 
 files with their end dates, and the state file. It stops with code 1 if something failed. It shows no key and no webhook
 address, but it does show file names. Run it as the user that runs Sarab, so it sees the same rights.
 
-What to look at from time to time:
+Messages to monitor:
 
 | Message | Meaning |
 |---|---|

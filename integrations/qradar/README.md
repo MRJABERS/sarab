@@ -1,7 +1,7 @@
 # Sarab for IBM QRadar
 
-`sarab rules --to qradar` prints 14 AQL searches. Not run in a real QRadar yet: the patterns were run in Java's regex
-engine, the kind that QRadar uses.
+`sarab rules --to qradar` prints 14 AQL searches. The patterns are validated in Java's regex engine, which
+QRadar uses. The searches have not been run in QRadar itself.
 
 **You need these properties.** Without one of them, AQL refuses the search:
 
@@ -18,7 +18,7 @@ SELECT DISTINCT devicetype, LOGSOURCETYPENAME(devicetype) FROM events LAST 24 HO
 
 **Install:**
 
-1. Check it with the [test events](../../docs/siem-validation.md#qradar). It takes one paste.
+1. Check it with the [test events](../../docs/siem-validation.md#qradar).
 2. Log Activity > Advanced Search: paste a search from `sarab rules --to qradar`, with `LAST 24 HOURS` at the end.
    Without a time, AQL reads only the last 5 minutes.
 3. Save Criteria, with a name that starts with `Sarab`.

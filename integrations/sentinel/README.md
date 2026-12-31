@@ -27,4 +27,4 @@ sarab watch app.jsonl --syslog YOUR-CEF-FORWARDER:514 --allow-private
 **Undo:** Analytics > Active rules, search for `Sarab:`, then disable or delete the rules. Deleting the deployment in
 Azure does not remove them.
 
-Not run in a real Sentinel workspace yet: see [what has been tested](../README.md#what-has-been-tested).
+Not yet confirmed in a live Sentinel workspace: see [what has been tested](../README.md#what-has-been-tested).

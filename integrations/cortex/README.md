@@ -30,4 +30,4 @@ you import the second file, because a rule cannot use a dataset that does not ex
 **Undo:** Detection Rules > Correlations, filter the name by `Sarab:`, select the rules, then disable or delete them.
 
 The two web rules are not included, because the converter does not support web logs for Cortex.
-Not run in a real Cortex tenant yet: see [what has been tested](../README.md#what-has-been-tested).
+Not yet confirmed in a live Cortex tenant: see [what has been tested](../README.md#what-has-been-tested).

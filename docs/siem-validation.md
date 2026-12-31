@@ -1,7 +1,7 @@
 # Check Sarab's rules in your SIEM
 
-About 5 minutes. You make 20 harmless test events, paste one search, and each line says **PASS** or **FAIL**.
-Use a test computer and a test workspace first, and tell your team: the events are meant to look like an attack.
+This procedure takes about five minutes: create 20 harmless test events, paste one search, and read **PASS** or **FAIL** on
+each line. Use a test computer and a test workspace first, and inform your team, because the events resemble an attack.
 
 Everything is in [integrations/validation](../integrations/validation). It is made from the same rules that you import.
 
@@ -38,8 +38,8 @@ deceptive names in a new temporary folder, run once, and are deleted. Your antiv
 | `SARAB-TEST-01` to `14` | one for each rule, in the order of the rules' file names | exactly that rule |
 | `SARAB-TEST-91` to `96` | ordinary Arabic, Persian and French text, and an ordinary copy | nothing |
 
-No computer to spare? [events.jsonl](../integrations/validation/events.jsonl) has the same 20 events with Sysmon's field
-names, to load by hand. `SarabExpect` is the rule that must find it.
+Without a test computer, use [events.jsonl](../integrations/validation/events.jsonl). It has
+the same 20 events with Sysmon's field names, ready to load. `SarabExpect` is the rule that must find it.
 
 ## 3. Paste one search
 
@@ -86,17 +86,17 @@ sarab watch integrations/validation/events.jsonl --from-start --syslog YOUR-COLL
 
 Stop it with Ctrl+C. Pass: a finding for each of 01 to 14 arrives as CEF, and none for 91 to 96.
 
-## 4. When it is not PASS
+## 4. Troubleshooting
 
-| You see | Why | What to do |
+| Result | Cause | Action |
 |---|---|---|
 | `NOT ARRIVED`, or a number is missing in search 1 | The log source is not connected, records no command lines, or has other field names | Search for `SARAB-TEST` alone. If the text is there, map its field to the name in the rule |
 | `FAIL`, and `Got` says `none` | The event is there, but the text changed on the way: `?` or empty squares in place of the character | Look at the raw event. Set the log's way to UTF-8, or run the scanner on the machine itself |
-| `FAIL` for 91 to 96 | A false alarm | Do not switch that rule on, and [tell me](https://github.com/MRJABERS/sarab/issues) |
+| `FAIL` for 91 to 96 | A false alarm | Keep the rule disabled and [report it](https://github.com/MRJABERS/sarab/issues) |
 | Only 05 or 08 fails | The web server or the SIEM changed the line. Apache writes `\xe2\x80\x8c`, which the rules know | See [what each product keeps](siem.md#what-the-rules-miss) |
-| The product refuses the search | A field or property does not exist, or I made a mistake | Check the needs in [integrations](../integrations), then send me the exact message |
+| The product refuses the search | A field or property does not exist, or the search has an error | Check the needs in [integrations](../integrations), then report the exact message |
 
-## 5. Write down the result
+## 5. Record the result
 
 | Check | Result |
 |---|---|
@@ -107,14 +107,14 @@ Stop it with Ctrl+C. Pass: a finding for each of 01 to 14 arrives as CEF, and no
 | Scanner findings arrived | |
 | Undo tried: rules off, then gone | |
 
-If you share it, share this table and the numbers, not your own logs.
+When reporting results, share only this table and never your own logs.
 
-## What has been run so far
+## Test status
 
 | Product | Result |
 |---|---|
-| Elastic 9.6.0 | PASS in the real product: the search, and the imported rules with their alerts (`lab/elastic/validation.py --rules`) |
+| Elastic 9.6.0 | PASS in the product: the search, and the imported rules with their alerts (`lab/elastic/validation.py --rules`) |
 | Defender, Sentinel | Not run in the product. All 5 queries are accepted by Microsoft's own Kusto parser |
 | Splunk, QRadar, Cortex, FortiSIEM | Not run in the product |
 
-For all of them, the patterns find exactly the right events in the tests on GitHub.
+For every product, CI confirms that the patterns match exactly the expected events.

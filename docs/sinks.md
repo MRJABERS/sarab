@@ -2,7 +2,7 @@
 
 `sarab watch` can send each finding to one syslog server and one chat webhook. Nothing is sent unless you name an address.
 
-## Which one
+## Choosing a destination
 
 | You have | Use |
 |---|---|
@@ -26,16 +26,16 @@ It knows Microsoft's addresses. For another address, such as your own proxy, add
 A workflow can say "accepted" and fail afterwards. So look at the channel after the first test, and at the workflow's run
 history if nothing is there.
 
-## Try it on this computer first
+## Test locally
 
 ```
 python tools/check_sinks.py
 ```
 
-Half a minute. It starts servers on this computer, runs the real `sarab watch` against them, and says PASS or FAIL for
-UDP, TCP, TLS, Slack, Teams, errors, forbidden addresses, hidden passwords and a restart. Needs Sarab's repository.
+This takes about 30 seconds. It starts local servers, runs `sarab watch` against them, and reports PASS or FAIL for
+UDP, TCP, TLS, Slack, Teams, errors, forbidden addresses, hidden passwords and a restart. It requires a copy of the repository.
 
-## Then your real server
+## Test your own server
 
 ```
 sarab watch integrations/validation/events.jsonl --from-start --syslog tls://siem.example.com:6514 --heartbeat 60
@@ -49,7 +49,7 @@ Stop each one with Ctrl+C. Check:
 3. The characters are right: `[U+202E]` is written out, and Arabic is not `????`.
 4. Stop your server for a minute while Sarab runs with `--state FILE`, start it, and see that the waiting findings come.
 
-## What Sarab does
+## Behaviour
 
 | Part | Rule |
 |---|---|
@@ -58,17 +58,17 @@ Stop each one with Ctrl+C. Check:
 | `--allow-private` | Allows addresses inside your network, and unencrypted sending to them. Cloud metadata and link-local addresses stay refused |
 | Redirects | Never followed |
 | The server does not answer, or says 408, 425, 429 or 5xx | Sarab tries again after 1, 2, 4... seconds, at most 5 minutes, or as long as `Retry-After` says. It keeps reading the log |
-| Another error, such as 404, or a wrong certificate | No second try: the finding is counted as lost, and said |
+| Another error, such as 404, or a wrong certificate | No retry. The finding is counted and reported as lost |
 | Waiting findings | At most 1,000 for syslog and 100 for a chat. More, and the oldest are lost and counted. With `--state` they survive a restart |
 | Too many findings | At most 20 chat messages a minute. The next message says how many were not posted. Syslog has no limit |
 | Long text | One value in syslog: 4,000 characters. The log text in a chat: 300. `[cut: 700 more characters]` says that something is missing |
 | Passwords and keys | Replaced with `[hidden]` in a chat, for the usual ways to write them. **Syslog gets the whole text** |
-| Links | `https://` becomes `https[:]//` in a chat, so nobody opens an attacker's page by accident, and the chat does not fetch it |
+| Links | `https://` becomes `https[:]//` in a chat, which prevents accidental clicks and link previews |
 | Which finding is it | A chat message ends with the finding's id. The CEF event has the same one in `externalId` |
 
-A log can hold secrets that no rule knows. So post only to a channel whose members may read the log.
+Masking cannot recognise every secret. Post only to channels whose members are allowed to read the log.
 
-## Not tested yet
+## Test status
 
-A real Slack, a real Teams, a real SIEM over TLS, and a company proxy. The servers in the check above are small programs
-written for the test.
+All channels are tested against local servers. Live Slack and Teams channels, a production SIEM over TLS and a corporate
+proxy are unconfirmed. See [support.md](support.md).

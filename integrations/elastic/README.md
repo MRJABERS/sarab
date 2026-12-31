@@ -1,7 +1,7 @@
 # Sarab for Elastic Security
 
 [sarab-rules.ndjson](sarab-rules.ndjson) has all 14 rules as detection rules for Kibana, with ATT&CK and severity.
-Run in the real Kibana 9.6.0: all 14 were imported, each one made its alert, and none on the harmless events.
+Verified in Kibana 9.6.0: all 14 rules were imported, each raised its alert, and the harmless events raised none.
 
 **You need** events with ECS fields, as Elastic Defend, Elastic Agent and Winlogbeat write them:
 

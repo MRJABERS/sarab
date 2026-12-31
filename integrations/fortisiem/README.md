@@ -44,4 +44,4 @@ This line tests the parser:
 Parsers: clear **Enabled** for `SarabParser` or delete it, then press **Apply**.
 
 FortiGate and FortiAnalyzer are not covered: they do not take rules for other machines' logs in this way.
-Not run in a real FortiSIEM yet: see [what has been tested](../README.md#what-has-been-tested).
+Not yet confirmed in a live FortiSIEM: see [what has been tested](../README.md#what-has-been-tested).
