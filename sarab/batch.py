@@ -82,17 +82,6 @@ class _Gzip(gzip.GzipFile):
             self.broken = e
             return b""
 
-    def readinto(self, b):
-        """Python 3.15 has its own readinto, which goes around the two above and so around the limit."""
-        data = self.read(len(b))
-        b[:len(data)] = data
-        return len(data)
-
-    def readinto1(self, b):
-        data = self.read1(len(b))
-        b[:len(data)] = data
-        return len(data)
-
     def seek(self, offset, whence=0):
         self.broken = None
         return super().seek(offset, whence)

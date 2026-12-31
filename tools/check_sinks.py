@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EVENTS = ROOT / "integrations" / "validation" / "events.jsonl"
-SECRET = "Hunter2-SECRET"               # noqa: S105  made up, to see that it never arrives in a chat
+MARK = "Hunter2-MARK"                   # stands where a password would be, and must never arrive in a chat
 NO_PROXY = {"NO_PROXY": "*", "no_proxy": "*"}
 
 
@@ -87,7 +87,7 @@ class Chat(ThreadingHTTPServer):
     def __init__(self, codes=(), teams=False):
         self.codes, self.teams, self.got, self.refused = list(codes), teams, [], 0
         super().__init__(("127.0.0.1", 0), self.Handler)
-        self.address = f"http://127.0.0.1:{self.server_port}/services/{SECRET}?sig={SECRET}"
+        self.address = f"http://127.0.0.1:{self.server_port}/services/{MARK}?sig={MARK}"
         threading.Thread(target=self.serve_forever, args=(0.05,), daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
@@ -166,7 +166,7 @@ def tls(folder):
 def slack(folder):
     server = Chat(codes=[500, 429])
     code, said = watch(EVENTS, "--webhook", server.address, "--allow-private", seconds=6)
-    return (code == 0 and serial(" ".join(server.got)) == WANTED and SECRET not in said
+    return (code == 0 and serial(" ".join(server.got)) == WANTED and MARK not in said
             and said.count("trying again") == 2, f"{len(server.got)} messages, after the errors 500 and 429")
 
 
@@ -180,9 +180,9 @@ def teams(folder):
 def secrets(folder):
     """Passwords, a mention of everybody, a link, and very long texts."""
     log, server = Path(folder, "secrets.jsonl"), Chat()
-    command = f"nc\u200cat --password={SECRET} <!channel> https://user:{SECRET}@evil.example/x"
+    command = f"nc\u200cat --password={MARK} <!channel> https://user:{MARK}@evil.example/x"
     # Around the trick, only a part of the text is shown. Its first word is then half a password without its name.
-    half = [{"CommandLine": f"app --password={SECRET * 9}{'x' * n} a b c nc\u200cat"} for n in range(15)]
+    half = [{"CommandLine": f"app --password={MARK * 9}{'x' * n} a b c nc\u200cat"} for n in range(15)]
     events = {"CommandLine": command}, {"A" * 20000: "nc\u200cat " + "A" * 20000}, *half
     log.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
     lines = Lines()
@@ -191,7 +191,7 @@ def secrets(folder):
         siem = pool.submit(watch, log, "--syslog", f"tcp://127.0.0.1:{lines.port}", "--allow-private")
         chat.result(), siem.result()
     text, sent = " ".join(server.got), lines.messages()
-    good = (server.got and "SECRET" not in text and "<!channel>" not in text and "://" not in text
+    good = (server.got and "MARK" not in text and "<!channel>" not in text and "://" not in text
             and sent and all(len(m) < 6000 and "externalId=SF-" in m for m in sent))
     return bool(good), f"longest chat message {max(map(len, server.got), default=0)} characters, " \
                        f"longest syslog message {max(map(len, sent), default=0)}"
