@@ -57,6 +57,15 @@ Wait until the events are there: often 5 to 15 minutes.
 
 [splunk-live.spl](../integrations/validation/splunk-live.spl). Change `index=*` to your index.
 
+If you load `events.jsonl` instead of making the events, 05 and 08 fail until Splunk knows the two web fields by their CIM
+names. Add this to `props.conf` for the source type you use, here `_json`, restart Splunk, and remove it after the test:
+
+```
+[_json]
+FIELDALIAS-sarab_url = "c-uri" AS url
+FIELDALIAS-sarab_agent = "cs-user-agent" AS http_user_agent
+```
+
 ### Elastic
 
 [elastic-live.eql](../integrations/validation/elastic-live.eql), in Security > Timelines > Correlation, or as a new EQL
@@ -114,7 +123,8 @@ When reporting results, share only this table and never your own logs.
 | Product | Result |
 |---|---|
 | Elastic 9.6.0 | PASS in the product: the search, and the imported rules with their alerts (`lab/elastic/validation.py --rules`) |
+| Splunk Enterprise 10.9.0 | PASS in the product, 31 December 2026: 20 of 20 in the offline search, 20 of 20 in the live search with the two field aliases above, and an alert from each of the 14 searches in the app |
 | Defender, Sentinel | Not run in the product. All 5 queries are accepted by Microsoft's own Kusto parser |
-| Splunk, QRadar, Cortex, FortiSIEM | Not run in the product |
+| QRadar, Cortex, FortiSIEM | Not run in the product |
 
 For every product, CI confirms that the patterns match exactly the expected events.

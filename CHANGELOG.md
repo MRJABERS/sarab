@@ -40,7 +40,7 @@
 **SIEM integrations** ([integrations](integrations))
 
 - [Validation guide](docs/siem-validation.md) with 20 harmless test events and a pass or fail query for each product. Verified
-  in Elastic; the other products are awaiting confirmation.
+  in Elastic and Splunk; the other products are awaiting confirmation.
 - New: Elastic detection rules for import, a Splunk app, and a combined query for Defender custom detections. All are
   disabled by default. Each guide covers prerequisites, installation and rollback.
 - Splunk searches write hidden characters as escape codes, so copying cannot remove them.

@@ -13,7 +13,7 @@ Sarab gives your SIEM two things. The **rules** (`sarab rules --to splunk`) run 
 | `sentinel-web` | the 2 web rules | the patterns in RE2 | the real product |
 | `cortex` | 12 of 14 | the patterns in RE2 | the real product |
 | `qradar` | 14 of 14 | the patterns in Java's regex engine | the real product |
-| `splunk` | 14 of 14 | the patterns in PCRE | the real product |
+| `splunk` | 14 of 14 | the real Splunk Enterprise 10.9.0 with the 20 validation events; all variants in PCRE | other log sources than the test events |
 
 Each pack must find the 15 tricks and all their variants (4,550 events; 3,864 for `defender` and `cortex`, and 686 for
 `sentinel-web`, which have fewer rules). It must also stay quiet on 3,828 harmless events. All of them do, apart from

@@ -1,7 +1,8 @@
 # Sarab for Splunk
 
 [sarab_rules](sarab_rules) is a Splunk app with 14 saved searches, one for each rule, all disabled by default.
-The patterns are validated in PCRE, the regex engine Splunk uses. The app has not been run in Splunk itself.
+Tested in Splunk Enterprise 10.9.0 with the 14 test events: each search found its own event and raised an alert. Production
+log sources and Splunk Cloud are unconfirmed.
 
 **You need:**
 

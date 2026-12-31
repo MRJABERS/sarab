@@ -454,7 +454,7 @@ Smaller checks from earlier versions:
 
 | | Verified in the product | Not yet confirmed |
 |---|---|---|
-| Rules | Elastic 9.6.0, Wazuh 5.0.0 | Splunk, QRadar, Defender, Sentinel, Cortex, FortiSIEM |
+| Rules | Elastic 9.6.0, Wazuh 5.0.0, Splunk 10.9.0 | QRadar, Defender, Sentinel, Cortex, FortiSIEM |
 | Integrations | VirusTotal | syslog, Slack and Teams (tested with local servers only) |
 | Logs | public attack datasets, mostly English | Arabic logs from a production environment |
 | Platforms | Windows, Linux, Docker, Chrome, Edge | macOS, Firefox, Safari |

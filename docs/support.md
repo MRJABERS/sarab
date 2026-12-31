@@ -30,7 +30,7 @@ This page lists how each part of Sarab was tested, and what has not been confirm
 | Wazuh 5.0.0 | 14 of 14 | Verified on 29 December 2026 | Production log sources |
 | Microsoft Defender XDR | 12 of 14 | Validated: Kusto parser, RE2 | Run in the product |
 | Microsoft Sentinel | 12, 10 or 2, by log source | Validated: Kusto parser, RE2 | Run in the product, deploy the ARM template |
-| Splunk | 14 of 14 | Validated: PCRE | Run in the product |
+| Splunk Enterprise 10.9.0 | 14 of 14 | Verified on 31 December 2026: offline batch, live search, app and alerts | Production log sources |
 | IBM QRadar | 14 of 14 | Validated: Java regex | Run in the product, confirm custom properties |
 | Palo Alto Cortex | 12 of 14 | Validated: RE2, API field names | Run in the product |
 | Fortinet FortiSIEM | 10 of 14 | Validated: parser pattern only | Run in the product |
@@ -55,7 +55,7 @@ These checks need a person, an account or permission to use real data:
 
 - Save a report as PDF through the Windows print dialog.
 - Post test findings to a live Slack or Teams channel, as described in [sinks.md](sinks.md).
-- Run the [validation test](siem-validation.md) in Splunk or another product that is listed as Validated.
+- Run the [validation test](siem-validation.md) in a product that is listed as Validated.
 - Scan Arabic logs from a production environment, with the owner's approval.
 - Decide on code signing: see [signing.md](signing.md).
 

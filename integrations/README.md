@@ -28,12 +28,13 @@ This sends CEF over UDP, which is not encrypted, so use it inside your own netwo
 
 ## What has been tested
 
-The Wazuh and Elastic labs run the real products. **The Sentinel, Defender, Cortex, FortiSIEM, Splunk and QRadar files
-have not been run in those products yet**, because that needs a licence or an account. What was checked instead:
+The Wazuh and Elastic labs run the real products, and the Splunk app was tested in Splunk Enterprise 10.9.0. **The Sentinel,
+Defender, Cortex, FortiSIEM and QRadar files have not been run in those products yet**, because that needs a licence or an
+account. What was checked instead:
 
 - Sentinel and Defender: every query with Microsoft's own Kusto parser, and every pattern in RE2, their kind of regex
   engine.
-- Splunk: every pattern in PCRE. QRadar: every pattern in Java's regex engine.
+- QRadar: every pattern in Java's regex engine.
 - Cortex: every field against Palo Alto's API reference, and every pattern in RE2.
 - FortiSIEM: the parser's pattern against real `sarab watch` output, using Fortinet's published format.
 
