@@ -1,5 +1,60 @@
 # Changes
 
+## 1.0.0 (31 December 2026)
+
+**Detection**
+
+- `swapped-names` now covers only copies that delete files: `robocopy /MIR`, `/PURGE`, `/MOV` and `/MOVE`, `rsync --delete`
+  and `--remove-source-files`, `rclone sync` and `move`. The 191 false alarms on 20,000 harmless events are gone.
+  **Ordinary copies, moves and renames of two Arabic names are no longer reported.**
+- Text, CSV and JSON lines are read 1.4 to 1.7 times as fast as in 0.8.0. 0.9.0 was slower than 0.8.0.
+
+**Findings** ([docs/output.md](docs/output.md), schema 1.1)
+
+- Each finding has a stable id, and an incident id shared by all findings in one record.
+- Findings explain their severity, compare the stored text with the displayed text, and include containment and verification
+  steps in English and Arabic.
+- Hunting queries in KQL, EQL and SPL. Text from the log is encoded, so it cannot change a query.
+- Fixed: the page, the PDF and the HTML report could draw the parts of an Arabic path or file name in the wrong order, such as
+  the ending before the name. They now follow the stored order.
+- CSV: a formula after a space or a full-width sign is now neutralised as well.
+
+**Monitoring** ([docs/teams.md](docs/teams.md))
+
+- `sarab watch` reports its status every hour and at exit: lines checked and skipped, findings, backlog, rotations and
+  delivery per server. `--heartbeat SECONDS` changes the interval and sends a CEF `heartbeat` event to `--syslog`.
+- Unreadable logs, failed lines, incomplete last lines and chat messages over the limit are now reported and counted.
+- Fixed: after a rotation, `sarab watch` could mistake an older file with the same beginning for the current one and report
+  its findings again.
+- `sarab doctor` checks dependencies, rules, settings, allow files and the state file. It works offline; `--online` also
+  tests the configured servers.
+
+**Sending findings** ([docs/sinks.md](docs/sinks.md))
+
+- Microsoft Teams receives an adaptive card, the format its workflows expect. `--webhook-format teams` selects it for
+  addresses Sarab does not recognise.
+- Chat messages mask passwords and keys, contain no active links, and end with the finding id.
+- Truncated text states how much was removed. Values in syslog messages are limited to 4,000 characters.
+- `python tools/check_sinks.py` tests every channel end to end on the local computer.
+
+**SIEM integrations** ([integrations](integrations))
+
+- [Validation guide](docs/siem-validation.md) with 20 harmless test events and a pass or fail query for each product. Verified
+  in Elastic and Splunk; the other products are awaiting confirmation.
+- New: Elastic detection rules for import, a Splunk app, and a combined query for Defender custom detections. All are
+  disabled by default. Each guide covers prerequisites, installation and rollback.
+- Splunk searches write hidden characters as escape codes, so copying cannot remove them.
+
+**Windows app**
+
+- Builds are reproducible: the same source gives an identical zip, which CI checks on every change.
+- [Signing guide](docs/signing.md). The app is not signed yet.
+
+**Support**
+
+- [Production readiness and support](docs/support.md) lists what was tested, and where.
+- The test suite now also runs on Python 3.15.
+
 ## 0.9.0 (30 December 2026)
 
 **Know before you update**

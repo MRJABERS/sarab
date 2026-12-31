@@ -45,14 +45,14 @@ OPTIONS = {
              "jobs": int, "hide-allowed": bool},
     "code": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "exclude": list, "since": str,
              "hide-allowed": bool},
-    "watch": {"format": str, "syslog": str, "webhook": str, "encoding": str, "state": str,
-              "allow-private": bool},
+    "watch": {"format": str, "syslog": str, "webhook": str, "webhook-format": str, "encoding": str, "state": str,
+              "allow-private": bool, "heartbeat": int},
 }
 ADDED = ("allow", "exclude")                    # a team's values are added to the company's, not put in their place
 KINDS = {str: "text in quotes", int: "a whole number", bool: "true or false", list: "a list of texts",
          (str, list): "text in quotes, or a list of texts"}
 DEEPEST = 10                                    # files that extend each other
-LEAST = {"limit": 1, "jobs": 0}
+LEAST = {"limit": 1, "jobs": 0, "heartbeat": 0}
 CHECK_KEYS = {"id", "severity", "title", "why", "title-ar", "why-ar", "pattern", "unless", "needs",
               "ignore-case", "todo", "todo-ar", "technique", "technique-name", "url"}
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")

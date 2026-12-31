@@ -1498,7 +1498,7 @@
         "description": "Sarab's scanner found text that does not mean what it shows. Send its findings with: sarab watch FILE --syslog YOUR-CEF-FORWARDER:514\n\nhttps://github.com/MRJABERS/sarab",
         "severity": "Medium",
         "enabled": true,
-        "query": "CommonSecurityLog\n| where DeviceVendor == \"MRJABERS\" and DeviceProduct == \"Sarab\"\n| extend SarabSeverity = case(LogSeverity == \"8\", \"High\", LogSeverity == \"5\", \"Medium\", \"Low\"),\n         Technique = DeviceCustomString3, WhatToDo = DeviceCustomString4, LogFile = FileName",
+        "query": "CommonSecurityLog\n| where DeviceVendor == \"MRJABERS\" and DeviceProduct == \"Sarab\" and DeviceEventClassID != \"heartbeat\"\n| extend SarabSeverity = case(LogSeverity == \"8\", \"High\", LogSeverity == \"5\", \"Medium\", \"Low\"),\n         Technique = DeviceCustomString3, WhatToDo = DeviceCustomString4, LogFile = FileName",
         "queryFrequency": "PT1H",
         "queryPeriod": "PT1H",
         "triggerOperator": "GreaterThan",

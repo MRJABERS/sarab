@@ -16,13 +16,17 @@ from .display import reveal
 from .hashes import shown, whose
 from .scan import steps
 from .score import SIGNALS, line
+from .triage import evidence, hunt, ids, reason, triage
+from .triage import steps as next_steps
 from .virustotal import describe as vt_line
 
 # The names and the order of what json_lines(), csv_text() and sarif() write, described in docs/output.md. A new field
 # at the end makes it 1.1. A field that is removed, renamed, moved or gets another type makes it 2.0.
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 COLUMNS = ("file", "where", "field", "severity", "check", "title", "stored text, revealed", "was coded", "technique",
-           "what to do", "file hash", "hash belongs to", "VirusTotal", "score", "schema_version")
+           "what to do", "file hash", "hash belongs to", "VirusTotal", "score", "schema_version",
+           "id", "incident", "why this severity", "on screen", "special characters", "contain", "verify", "KQL", "EQL",
+           "SPL", "what to do (Arabic)", "contain (Arabic)", "verify (Arabic)", "why this severity (Arabic)")
 SARIF_LEVEL = {"high": "error", "medium": "warning", "low": "note"}
 SCORE = {"high": "8.0", "medium": "5.0", "low": "2.0"}        # GitHub code scanning reads this as the severity
 _LINE = re.compile(r"^(?:line|row) (\d+)$")
@@ -47,7 +51,8 @@ def json_lines(results):
                                    "todo": ADVICE[f.check].todo, "files": shown(f.files), "event": f.event,
                                    "layers": [{"step": s["step"], "text": s["text"]} for s in steps(f)],
                                    "score": f.score, "signals": [SIGNALS[s][1] for s in f.signals],
-                                   "schema_version": SCHEMA_VERSION}))
+                                   "schema_version": SCHEMA_VERSION, "todo_ar": ADVICE[f.check].todo_ar,
+                                   **triage(f)}))
     return "\n".join(out) + ("\n" if out else "")
 
 
@@ -63,9 +68,32 @@ def csv_text(results):
             row += [first[0]["hash"], whose(first[0]), vt_line(first[0]["virustotal"])
                     if "virustotal" in first[0] else first[0]["link"]] if first else ["", "", ""]
             row += [str(f.score), SCHEMA_VERSION]
-            # A leading = + - or @ would start a spreadsheet formula, so it gets a quote first.
-            w.writerow(["'" + v if v[:1] in ("=", "+", "-", "@") else v for v in map(reveal, row)])
+            t = triage(f)
+            proof, search = t["evidence"], t["hunt"]
+            # What a person sees and the Arabic text stay as they are: triage.py took out what can control a screen.
+            row = [*map(reveal, row), t["id"], t["incident"], t["severity_reason"], proof["seen"],
+                   ", ".join(proof["characters"]), t["contain"], t["verify"],
+                   *(search.get(k, "") for k in ("kql", "eql", "spl")),
+                   ADVICE[f.check].todo_ar, t["contain_ar"], t["verify_ar"], t["severity_reason_ar"]]
+            w.writerow(map(_no_formula, row))
     return buffer.getvalue()
+
+
+def _no_formula(value):
+    """A spreadsheet starts a formula at = + - or @, also after spaces, and also when they are the wide ones."""
+    first = value.lstrip()[:1]
+    return "'" + value if first and first in "=+-@\uff1d\uff0b\uff0d\uff20" else value
+
+
+def _help(check):
+    """What a rule says in GitHub: (plain text, Markdown)."""
+    a, (contain, verify, contain_ar, verify_ar) = ADVICE[check.id], next_steps(check.id)
+    parts = (("What to do", a.todo), ("Contain", contain), ("Verify", verify),
+             ("ماذا تفعل", a.todo_ar), ("الاحتواء", contain_ar), ("التحقق", verify_ar))
+    return ("\n\n".join([check.why, *(f"{name}: {text}" for name, text in parts),
+                         f"{a.technique} {a.name}: {a.url}"]),
+            "\n\n".join([_md(check.why), *(f"**{name}:** {_md(text)}" for name, text in parts),
+                         f"[{_md(a.technique)} {_md(a.name)}]({quote(a.url, safe=':/.#?=&%')})"]))
 
 
 def _md(text):
@@ -107,16 +135,20 @@ def _suppression(why):
             "justification": reveal(why)}
 
 
+def _facts(finding):
+    """What is different for each finding. How to contain and verify is in the rule, once, because GitHub limits the
+    size of the file."""
+    (fid, incident), (why, why_ar), search = ids(finding), reason(finding), hunt(finding)
+    return {"id": fid, "incident": incident, "severity_reason": why, "severity_reason_ar": why_ar,
+            "evidence": evidence(finding), **({"hunt": search} if search else {})}
+
+
 def sarif(results, checks=CHECKS, hide_allowed=False):
     """hide_allowed: leave allowed findings out. GitHub's page on SARIF does not name suppressions, so it may show
     them as open."""
     rules = [{"id": c.id, "name": c.title.title().replace(" ", ""), "shortDescription": {"text": c.title},
               "fullDescription": {"text": c.why},
-              "help": {"text": f"{c.why}\n\nWhat to do: {ADVICE[c.id].todo}\n\n"
-                               f"{ADVICE[c.id].technique} {ADVICE[c.id].name}: {ADVICE[c.id].url}",
-                       "markdown": f"{_md(c.why)}\n\n**What to do:** {_md(ADVICE[c.id].todo)}\n\n"
-                                   f"[{_md(ADVICE[c.id].technique)} {_md(ADVICE[c.id].name)}]"
-                                   f"({quote(ADVICE[c.id].url, safe=':/.#?=&%')})"},
+              "help": dict(zip(("text", "markdown"), _help(c), strict=True)),
               "helpUri": ADVICE[c.id].url,
               "defaultConfiguration": {"level": SARIF_LEVEL[c.severity]},
               "properties": {"security-severity": SCORE[c.severity],
@@ -142,7 +174,8 @@ def sarif(results, checks=CHECKS, hide_allowed=False):
                              "message": {"text": f"{BY_ID[f.check].title}: {reveal(f.text)}"},
                              "locations": [location], "rank": float(f.score),
                              "partialFingerprints": {"sarabFinding/v1": _fingerprint(seen, artifact(name), f)},
-                             "properties": {"decoded": f.decoded, **({"files": shown(f.files)} if f.files else {})}})
+                             "properties": {"decoded": f.decoded, **({"files": shown(f.files)} if f.files else {}),
+                                            **_facts(f)}})
             if why is not None:                         # shown as dismissed, with the team's reason
                 findings[-1]["suppressions"] = [_suppression(why)]
     doc = {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
@@ -173,6 +206,23 @@ def html_report(results, title="Sarab scan", checked=None):
         return "".join(f'<p class="soft">{escape(s["step"])}: <code dir="ltr">{escape(s["text"])}</code></p>'
                        for s in steps(finding)[:-1])
 
+    def after(finding):
+        """The id, why it has its severity, and the searches. Closed until someone opens it."""
+        fid, incident = ids(finding)
+        searches = "".join(f'<p class="soft">{name}</p><code dir="ltr">{escape(text)}</code>' for name, text in zip(
+            ("KQL (Microsoft)", "EQL (Elastic)", "SPL (Splunk)"), hunt(finding).values(), strict=False))
+        return (f'<details><summary>Id, reason and searches</summary><p class="soft">Finding {fid}, incident {incident}'
+                f'</p><p>{escape(reason(finding)[0])}</p>'
+                f'<p dir="rtl" lang="ar">{escape(reason(finding)[1])}</p>{searches}</details>')
+
+    def more_steps(check):
+        a, (contain, verify, contain_ar, verify_ar) = ADVICE[check], next_steps(check)
+        return ('<details><summary>Contain and verify, also in Arabic</summary>'
+                f'<p><b>Contain:</b> {escape(contain)}</p>'
+                f'<p><b>Verify:</b> {escape(verify)}</p><div dir="rtl" lang="ar">'
+                f'<p><b>ماذا تفعل:</b> {escape(a.todo_ar)}</p><p><b>الاحتواء:</b> {escape(contain_ar)}</p>'
+                f'<p><b>التحقق:</b> {escape(verify_ar)}</p></div></details>')
+
     def hashes(finding):
         return "".join(
             f'<p class="soft">{f["kind"].upper()} <span class="hash">{f["hash"]}</span><br>{escape(whose(f))}. '
@@ -195,14 +245,15 @@ def html_report(results, title="Sarab scan", checked=None):
             f'<span>{escape(reveal(name)) + ", " if len(results) > 1 else ""}{escape(reveal(f.where))}, '
             f'{escape(reveal(f.field))}</span>'
             f'<div><code dir="ltr">{true_order(f.text)}</code>{way(f)}'
+            f'<p class="soft">On screen: <bdo dir="ltr">{escape(evidence(f)["seen"])}</bdo></p>'
             f'<p class="soft">{escape(line(f))}</p>'
-            f'{compare(f.text)}{hashes(f)}</div>' for name, f in groups[check][:50])
+            f'{compare(f.text)}{after(f)}{hashes(f)}</div>' for name, f in groups[check][:50])
         more = len(groups[check]) - 50
         parts.append(
             f'<section><span class="sev {worst[check]}">{worst[check]}</span> '
             f'<span class="soft">{len(groups[check])} found'
             f'</span><h2>{escape(c.title)}</h2><p>{escape(c.why)}</p>'
-            f'<p><b>What to do:</b> {escape(a.todo)}</p>'
+            f'<p><b>What to do:</b> {escape(a.todo)}</p>{more_steps(check)}'
             f'<p class="soft"><a href="{escape(a.url)}">{escape(a.technique)} {escape(a.name)}</a></p>'
             f'<div class="row">{rows}</div>'
             + (f'<p class="soft">and {more} more, see the JSON or CSV output for all of them</p>' if more > 0 else "")

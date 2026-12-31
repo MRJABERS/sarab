@@ -27,7 +27,7 @@ Severity: **high** means the text is very likely a trick; **medium** means it is
 | [Unusual space in a command](#unusual-space-in-a-command) | `odd-space` | medium | T1027.010 |
 | [Direction character with no Arabic text](#direction-character-with-no-arabic-text) | `direction-without-arabic` | medium | T1036.002 |
 | [Line that overwrites itself](#line-that-overwrites-itself) | `overwritten-line` | medium | T1564 |
-| [Names may appear swapped](#names-may-appear-swapped) | `swapped-names` | low | T1036 |
+| [Names may appear swapped in a copy that deletes](#names-may-appear-swapped-in-a-copy-that-deletes) | `swapped-names` | low | T1036 |
 | [Web address that imitates another one](#web-address-that-imitates-another-one) | `fake-domain` | medium | T1583.001 |
 
 ### Direction character in a program name
@@ -302,17 +302,17 @@ A carriage return in the middle makes a terminal draw the end of the line over t
 
 </div>
 
-### Names may appear swapped
+### Names may appear swapped in a copy that deletes
 
 `swapped-names`, **low**, [T1036 Masquerading](https://attack.mitre.org/techniques/T1036/)
 
-Two Arabic names side by side are drawn right to left, so source and destination can look swapped. This is often normal: check the real order.
+Two Arabic names side by side are drawn right to left, so source and destination can look swapped. This command also deletes files in one of them, so mixing them up can wipe a folder.
 
 **What to do:** Check the real order of source and destination in the stored text before acting on it.
 
 <div dir="rtl" lang="ar">
 
-**قد تظهر الأسماء معكوسة**: اسمان عربيان متجاوران يُعرضان من اليمين إلى اليسار، فقد يبدو المصدر والوجهة معكوسين. هذا طبيعي غالبًا: تحقّق من الترتيب الحقيقي.
+**قد تظهر الأسماء معكوسة في نسخ يحذف الملفات**: اسمان عربيان متجاوران يُعرضان من اليمين إلى اليسار، فقد يبدو المصدر والوجهة معكوسين. وهذا الأمر يحذف ملفات من أحدهما، فقد يؤدي الخلط بينهما إلى مسح مجلد كامل.
 
 **ماذا تفعل:** تحقّق من الترتيب الحقيقي للمصدر والوجهة في النص المخزّن قبل أي إجراء.
 

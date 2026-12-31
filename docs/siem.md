@@ -7,13 +7,13 @@ Sarab gives your SIEM two things. The **rules** (`sarab rules --to splunk`) run 
 
 | Pack | Rules | Tested in | Not tested |
 |---|---|---|---|
-| `elastic-eql`, `elastic-lucene` | 14 of 14 | the real Elasticsearch 9.6.0 | inside Kibana's own pages, and as alert rules |
+| `elastic-eql`, `elastic-lucene` | 14 of 14 | the real Elasticsearch 9.6.0; the EQL rules also in Kibana, with their alerts | other log sources than the test events |
 | Wazuh (`lab/wazuh`) | 14 of 14 | the real Wazuh 5.0.0, on 29 December 2026 | other log sources than Sysmon, auditd and Apache |
 | `defender` | 12 of 14 | the patterns in RE2, Microsoft's kind of regex engine | the real product |
 | `sentinel-web` | the 2 web rules | the patterns in RE2 | the real product |
 | `cortex` | 12 of 14 | the patterns in RE2 | the real product |
 | `qradar` | 14 of 14 | the patterns in Java's regex engine | the real product |
-| `splunk` | 14 of 14 | the patterns in PCRE | the real product |
+| `splunk` | 14 of 14 | the real Splunk Enterprise 10.9.0 with the 20 validation events; all variants in PCRE | other log sources than the test events |
 
 Each pack must find the 15 tricks and all their variants (4,550 events; 3,864 for `defender` and `cortex`, and 686 for
 `sentinel-web`, which have fewer rules). It must also stay quiet on 3,828 harmless events. All of them do, apart from
@@ -26,8 +26,8 @@ On every change GitHub:
 - runs every pack on the tricks and the harmless events, in the engine named above
 - starts the real Elasticsearch and runs both Elastic packs in it
 
-**Before you use a pack, check the field names on your own logs.** They differ between setups, and no test here can see
-that. In QRadar, add `LAST 24 HOURS` or another time: without one, a search reads only the last 5 minutes.
+**Before you use a pack, check it on your own logs**: [one paste, and each line says PASS or FAIL](siem-validation.md).
+Field names differ between setups, and no test here can see that. In QRadar, add `LAST 24 HOURS` or another time: without one, a search reads only the last 5 minutes.
 
 Two things the vendors' pages do not say, so check them first in the real product:
 

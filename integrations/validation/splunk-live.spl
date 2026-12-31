@@ -1,0 +1,27 @@
+index=* earliest=-24h "SARAB-TEST"
+| rex "SARAB-TEST-(?<Id>[0-9][0-9])"
+| where isnotnull(Id)
+| eval Seen=1
+| fields Id Seen CommandLine Image url http_user_agent
+| fields - _raw _time
+| appendpipe [ | regex CommandLine="[A-Za-z][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z0-9]|[0-9][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z]" | eval Rule="arabic_digit_inside_latin_word" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="(?i)\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\"']?[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]{2,5}([\"'\\s]|$)" | eval Rule="arabic_digits_as_port" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="[A-Za-z0-9][\\x{0640}\\x{064B}-\\x{065F}\\x{0670}]+[A-Za-z0-9]" | eval Rule="arabic_mark_inside_latin_word" | fields Id Rule ]
+| appendpipe [ | regex Image="[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$" | eval Rule="blank_padding_before_file_ending" | fields Id Rule ]
+| appendpipe [ | regex url="[\\x{202D}\\x{202E}]|%[eE]2%80%[aA][dDeE]|\\\\x[eE]2\\\\x80\\\\x[aA][dDeE]" | eval Rule="coded_direction_control_in_web_address" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$)" | eval Rule="direction_control_in_linux_script" | fields Id Rule ]
+| appendpipe [ | regex Image="[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$" | eval Rule="direction_control_in_program_name" | fields Id Rule ]
+| appendpipe [ | regex http_user_agent="[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]|\\\\x([eE]2\\\\x80\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\x81\\\\x[aA][06-9]|[cC]2\\\\x[aA][dD]|[dD]8\\\\x9[cC]|[eE][fF]\\\\x[bB][bB]\\\\x[bB][fF])" | eval Rule="hidden_character_in_user_agent" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="[A-Za-z0-9][\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\"-])[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9]" | eval Rule="hidden_character_inside_latin_word" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="(?i)(powershell|pwsh).*\\s[\\x{2013}-\\x{2015}][A-Za-z]" | eval Rule="long_dash_in_powershell" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="[A-Za-z][\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}]|[\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}][A-Za-z]" | eval Rule="lookalike_letter_inside_latin_word" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\"?\\s+(\"[^\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\"A-Za-z]*\"|[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\\s\"A-Za-z]*)\\s+\"?[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$)" | eval Rule="swapped_names_in_destructive_copy" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="\\x{001B}\\[[0-9;]*[A-HJKSTfsu]|\\x{001B}\\[([0-9;]*;)?8m" | eval Rule="terminal_codes_in_command" | fields Id Rule ]
+| appendpipe [ | regex CommandLine="[hH][tT][tT][pP][sS]?://[^/\\s]*[\\x{FF01}-\\x{FF5E}]" | eval Rule="wide_characters_in_web_address" | fields Id Rule ]
+| append [ | makeresults | eval raw="01;arabic_digit_inside_latin_word|02;arabic_digits_as_port|03;arabic_mark_inside_latin_word|04;blank_padding_before_file_ending|05;coded_direction_control_in_web_address|06;direction_control_in_linux_script|07;direction_control_in_program_name|08;hidden_character_in_user_agent|09;hidden_character_inside_latin_word|10;long_dash_in_powershell|11;lookalike_letter_inside_latin_word|12;swapped_names_in_destructive_copy|13;terminal_codes_in_command|14;wide_characters_in_web_address|91;none|92;none|93;none|94;none|95;none|96;none" | makemv delim="|" raw | mvexpand raw
+    | eval Id=mvindex(split(raw, ";"), 0), Expect=mvindex(split(raw, ";"), 1) | fields Id Expect ]
+| stats values(Expect) as Expect, values(Rule) as Got, max(Seen) as Seen by Id
+| eval Got=coalesce(mvjoin(Got, ", "), "none")
+| eval Result=case(isnull(Seen), "NOT ARRIVED", Got==Expect, "PASS", true(), "FAIL")
+| table Result Id Expect Got
+| sort Result Id

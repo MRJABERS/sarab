@@ -22,6 +22,7 @@ from .display import BLANK, HIDDEN, rare
 from .readers import NOT_LOGS
 from .scan import Finding, Report
 from .score import BASE, SIGNALS
+from .triage import record_key
 
 # --- Invisible characters
 
@@ -445,7 +446,8 @@ class _Results:
         self.critical = CRITICAL.search(Path(name).as_posix()) is not None
 
     def add(self, check, where, field, text, layers=(), others=0):
-        f = Finding(check.id, check.severity, where, field, text, bool(layers), layers=list(layers))
+        f = Finding(check.id, check.severity, where, field, text, bool(layers), layers=list(layers),
+                    record=record_key(Path(self.name).as_posix()))
         if self.critical and f.severity == "medium":
             f.severity, f.raised = "high", True
         f.signals = ["another"] * bool(others) + ["critical"] * self.critical

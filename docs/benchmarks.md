@@ -66,8 +66,11 @@ name them, installers, dates, web and mail logs, copy commands, and messages of 
 | 0.9.0 after the fixes | 191, the same check |
 | 0.9.0, three other seeds with 25,000 events each | 264, 272 and 267, the same check |
 
-The other 18 checks gave none. The ones that are left are copy commands with two Arabic names side by side, which is what
-that check is for: they really are hard to read.
+| 1.0.0 | **0** |
+| 1.0.0, five other seeds with 25,000 events each, two of them never used before | 0 |
+
+The 191 were ordinary copies and renames of two Arabic names. They are hard to read, but nothing in them is disguised. The
+trick that this check is for wipes a folder, so 1.0.0 only looks at commands that delete files. No exam score fell.
 
 **What changed for right-to-left marks.** An Arabic name with a mark before `.exe` was always reported. Now Sarab
 draws the name with and without the mark, in both reading directions. If nothing moves, the mark is ordinary. If

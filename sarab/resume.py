@@ -30,10 +30,10 @@ def fingerprint(data):
 
 def place(pos, number, before, head, since=0):
     """A place in a log: how many bytes were read, the line number, the bytes before it, and the first bytes of the
-    file. since: files written after this time are new, which counts only while nothing was read from this one. It is
-    taken from the dates of the files, because the clock of the computer that writes them can be another one."""
+    file. since: this file and the ones after it were written after this time. It is taken from the dates of the files,
+    because the clock of the computer that writes them can be another one."""
     return {"position": pos, "line": number, "before": fingerprint(before), "start": fingerprint(head[:pos]),
-            "since": 0 if pos else since}
+            "since": since}
 
 
 def is_there(file, spot):
@@ -84,16 +84,29 @@ def find(path, spot):
     """(the open file that holds the place, the files after it) among the rotated files, or (None, [])."""
     if not spot["position"]:                            # nothing was read, so every file written since then is new
         return None, older(path, spot["since"])
-    files = older(path)
-    for n, name in enumerate(files):
+    # Many logs start with the same words every day, so after only a few bytes several files fit. The dates decide then:
+    # the first one written since that time. If a program changed the dates, the newest one, so nothing is read again.
+    files = _rotated(path)
+    old = sum(written <= spot["since"] for written, _ in files)
+    for n in (*range(old, len(files)), *range(old - 1, -1, -1)):
         try:
-            file = open_old(name)
+            file = open_old(files[n][1])
         except OSError:
             continue
         if is_there(file, spot):
-            return file, files[n + 1:]
+            return file, [name for _, name in files[n + 1:]]
         file.close()
     return None, []
+
+
+def read(path):
+    """Raises StateError if this is not a state file that Sarab can use."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            log = json.load(f)["log"]
+        State(path, str(log))
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+        raise StateError(f"it cannot be used ({type(e).__name__}). Delete it to start again") from e
 
 
 class State:

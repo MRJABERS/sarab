@@ -37,9 +37,8 @@ class CheckTests(unittest.TestCase):
                 # the plain version of the padding trick uses 24 real spaces, which is suspicious too
                 self.assertEqual(noticed(t.plain), ["padded-extension"] if t.id == "blank-padding" else [])
 
-    def test_normal_text_is_quiet_except_one_known_case(self):
-        self.assertEqual(sorted(n for _, names in scanner_alarms() for n in names),
-                         ["Names may appear swapped"])
+    def test_normal_text_is_quiet(self):
+        self.assertEqual(list(scanner_alarms()), [])
 
     def test_checks_the_tricks_do_not_cover(self):
         self.assertEqual(ids("hello" + "".join(chr(0xE0000 + ord(c)) for c in "ignore")), ["invisible-tags"])
@@ -85,6 +84,12 @@ class DisplayTests(unittest.TestCase):
 
     def test_erased_line_shows_only_the_end(self):
         self.assertEqual(on_screen("secret #\x1b[2K\rls"), "ls")
+
+    def test_pieces_keep_the_ending_after_an_arabic_name(self):
+        name = "\u062a\u0642\u0631\u064a\u0631"
+        self.assertEqual(pieces(f"D:\\{name}.exe {name}-2026(1).pdf"),
+                         [["D:", False], ["\\", False], [name, False], [".exe", False], [" ", False],
+                          [name, False], ["-2026(1).pdf", False]])
 
     def test_pieces_keep_everything_in_order(self):
         text = "copy الفارغ الرواتب \u202ex"

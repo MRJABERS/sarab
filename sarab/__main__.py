@@ -131,7 +131,7 @@ def cmd_watch(a):
     from . import watch
     try:
         syslog = watch.Syslog(a.syslog, a.allow_private) if a.syslog else None
-        hook = watch.Webhook(a.webhook, private=a.allow_private) if a.webhook else None
+        hook = watch.Webhook(a.webhook, private=a.allow_private, kind=a.webhook_format) if a.webhook else None
     except (ValueError, OSError) as e:
         print(e, file=sys.stderr)
         return 2
@@ -152,7 +152,7 @@ def cmd_watch(a):
         else:
             print(describe(finding) + "\n", flush=True)
         if syslog:
-            syslog.send(watch.cef(a.file, finding), finding.severity)
+            syslog.send(watch.cef(a.file, finding, watch.LONGEST_VALUE), finding.severity)
         if hook:
             hook.send(a.file, finding)
 
@@ -168,8 +168,17 @@ def cmd_watch(a):
         if state and (problem := state.save(place, waiting | {s.name: s.waiting() for s in senders})):
             print(problem, file=sys.stderr)
 
+    if a.heartbeat is not None and not (a.heartbeat == 0 or 1 <= a.heartbeat <= 7 * 86400):
+        print("--heartbeat takes 0, or 1 to 604800 seconds.", file=sys.stderr)
+        return 2
     deadline = time.monotonic() + a.stop_after if a.stop_after else None
     where = f" from line {spot['line'] + 1}" if spot else ""
+
+    def tell(text):
+        if syslog and a.heartbeat is not None:          # only if asked: a SIEM may make an alarm of every message
+            syslog.send(watch.heartbeat(a.file, text), "info")
+
+    health = watch.Health(a.file, 3600 if a.heartbeat is None else a.heartbeat, senders, tell)
 
     def ready():
         print(f"Watching {a.file}{where}. Press Ctrl+C to stop.", file=sys.stderr, flush=True)
@@ -177,7 +186,8 @@ def cmd_watch(a):
         with stop_signals() as asked:
             watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
                          stop=lambda: bool(asked) or deadline is not None and time.monotonic() > deadline,
-                         idle=lambda: [s.flush() for s in senders], place=spot, save=save, ready=ready)
+                         idle=lambda: [s.flush() for s in senders], place=spot, save=save, ready=ready,
+                         health=health)
     except KeyboardInterrupt:
         pass
     except (OSError, LookupError) as e:
@@ -186,6 +196,8 @@ def cmd_watch(a):
     finally:
         for s in senders:
             s.close(kept=state is not None and not state.problem)
+        if health.follower:
+            health.end()
         if spot:
             save(spot)                                  # what was sent just now does not wait any more
     return 0
@@ -303,6 +315,18 @@ def cmd_config(a):
     return 1 if allow.ended(everything) else 0
 
 
+def cmd_doctor(a):
+    """Checks this computer, Sarab itself and the settings. Works without a network."""
+    from . import doctor
+
+    def choices(settings):
+        for command in config.OPTIONS:
+            check_choices(a.subs[command], settings, command)
+    lines = doctor.look(a.settings_file, a.allow or [], a.online, choices)
+    print(doctor.render(lines))
+    return 1 if any(level == doctor.FAIL for level, _, _ in lines) else 0
+
+
 def check_choices(parser, settings, command):
     """Stops if an option has a value that its command does not know, such as format = "pdf"."""
     options = settings.options.get(command, {})
@@ -413,11 +437,15 @@ def _main(argv):
     s.add_argument("--syslog", help="also send each finding as CEF to this syslog server: HOST:PORT for UDP, "
                                       "tcp://HOST:PORT, or tls://HOST:PORT for encrypted")
     s.add_argument("--webhook", help="also post each finding to this chat webhook (Slack, Teams), at most 20 a minute")
+    s.add_argument("--webhook-format", choices=["auto", "text", "teams"], default="auto",
+                   help="text: Slack and most chats. teams: a card for a Teams workflow. auto: by the address")
     s.add_argument("--allow-private", action="store_true",
                    help="the syslog server or webhook may be inside your own network")
     s.add_argument("--from-start", action="store_true", help="check what is already in the file first")
     s.add_argument("--state", metavar="FILE", help="remember the place in this file, so a restart goes on from there. "
                                                    "One state file for each log")
+    s.add_argument("--heartbeat", type=float, metavar="SECONDS", help="how often to write that Sarab still works, with "
+                   "numbers (default: every hour; 0: only at the end). If you set it, --syslog gets it too")
     s.add_argument("--encoding", help="for older logs, for example cp1256 for Arabic Windows")
     s.add_argument("--config", help="a settings file with your own checks")
     s.add_argument("--interval", type=float, default=1.0, help=argparse.SUPPRESS)
@@ -483,6 +511,12 @@ def _main(argv):
     s = sub.add_parser("config", help="check a settings file, and show what the settings are in the end")
     s.add_argument("file", help="the settings file, such as sarab.toml")
     s.set_defaults(run=cmd_config, subs=subs)
+    s = sub.add_parser("doctor", help="check that Sarab, its rules, your settings and your allow files are ready")
+    s.add_argument("--config", dest="settings_file", help="also check this settings file and what it names")
+    s.add_argument("--allow", action="append", metavar="FILE", help="also check this allow file")
+    s.add_argument("--online", action="store_true",
+                   help="also connect to the syslog server and webhook of the settings. Sends no data")
+    s.set_defaults(run=cmd_doctor, subs=subs)
     a = ap.parse_args(argv)
     a.settings = None
     if getattr(a, "config", None):

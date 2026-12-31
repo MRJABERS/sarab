@@ -146,7 +146,8 @@ class ResourceTests(unittest.TestCase):
     def test_a_gzip_bomb_is_stopped_and_reported(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(batch, "GROWN", 1_000_000):
             bomb, normal = Path(folder, "bomb.log.gz"), Path(folder, "app.log.gz")
-            bomb.write_bytes(gzip.compress((BAD + "\n").encode() + (b" " * 999 + b"\n") * 12_000))
+            # level 9: at level 6, the default since Python 3.15, this grows only 362 times and is no bomb
+            bomb.write_bytes(gzip.compress((BAD + "\n").encode() + (b" " * 999 + b"\n") * 12_000, 9))
             normal.write_bytes(gzip.compress("".join(f"{n} user{n * 7919 % 9973} signed in\n" for n in range(60_000)).encode()))
             name, report, error = batch.scan_file(str(bomb))
             self.assertIn("500 times", error)

@@ -23,7 +23,7 @@ SHA256 = "ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37"
 URL = f"https://github.com/pyodide/pyodide/releases/download/{PYODIDE}/pyodide-core-{PYODIDE}.tar.bz2"
 NEEDED = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
 MODULES = ("__init__", "advice", "checks", "decode", "disguise", "display", "domains", "event", "hashes",
-           "readers", "scan", "score", "tricks", "view", "virustotal")
+           "readers", "scan", "score", "triage", "tricks", "view", "virustotal")
 POLICY = ("default-src 'none'; style-src {style}; script-src 'self' blob: {script} 'wasm-unsafe-eval'; "
           "worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'")
 FOOTER = """<footer class="soft"><p><a href="https://github.com/MRJABERS/sarab">github.com/MRJABERS/sarab</a> ·

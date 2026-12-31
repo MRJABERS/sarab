@@ -35,8 +35,13 @@ sarab watch app.jsonl --syslog YOUR-COLLECTOR:514 --allow-private
 This line tests the parser:
 
 ```
-<10>1 2026-12-29T10:00:00.000Z web01 sarab - - - CEF:0|MRJABERS|Sarab|0.6.0|imitates-program|Word disguised as a known program|8|msg=svch0st.exe fname=app.jsonl cs1Label=field cs1=CommandLine cs2Label=where cs2=line 4 cs3Label=technique cs3=T1036.005 cs4Label=todo cs4=Check the file
+<10>1 2026-12-29T10:00:00.000Z web01 sarab - - - CEF:0|MRJABERS|Sarab|1.0.0|imitates-program|Word disguised as a known program|8|msg=svch0st.exe fname=app.jsonl cs1Label=field cs1=CommandLine cs2Label=where cs2=line 4 cs3Label=technique cs3=T1036.005 cs4Label=todo cs4=Check the file
 ```
 
+**Check it** with the [test events](../../docs/siem-validation.md#fortisiem).
+
+**Undo:** Resources > Rules: clear **Active** for the rules you imported, or delete them. Admin > Device Support >
+Parsers: clear **Enabled** for `SarabParser` or delete it, then press **Apply**.
+
 FortiGate and FortiAnalyzer are not covered: they do not take rules for other machines' logs in this way.
-Not run in a real FortiSIEM yet: see [what has been tested](../README.md#what-has-been-tested).
+Not yet confirmed in a live FortiSIEM: see [what has been tested](../README.md#what-has-been-tested).

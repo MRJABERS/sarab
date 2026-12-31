@@ -78,12 +78,14 @@ The packs exist for Splunk, Elastic, Microsoft Defender and Sentinel, IBM QRadar
 Cortex and Fortinet FortiSIEM there are also [packages to import](../integrations). Test each rule on your own data
 before you turn it on: field names differ between companies. Elastic and Wazuh were tested in labs (see `lab/`). The
 others were checked against Sarab's own events in the same kind of regex engine, not run in the product.
+[Check them with test events](siem-validation.md): one paste, and each line says PASS or FAIL.
 [What each SIEM loses before its rules run](siem.md).
 
 ## 4. Watch live logs and check code
 
 - On log servers: `sarab watch /var/log/app.jsonl --config sarab.toml` sends each finding to the SIEM as
   CEF over syslog.
+  [Chats, encryption, and how to test your server](sinks.md).
 - In repositories: the GitHub Action or the pre-commit hook stops Trojan Source before it is merged.
 
 To keep watching after a restart, run it as a service. An example for Linux with systemd, one service for each log:
@@ -114,10 +116,28 @@ WantedBy=multi-user.target
 `adm` is the group that may read the logs on Debian and Ubuntu; use your own. `--state` makes Sarab go on from its place,
 also when the log was rotated while it was down. So keep the last rotated files in the same folder.
 
-What to look at from time to time:
+**Detect an outage.** In a SIEM, a quiet log and a stopped Sarab look the same. Set `heartbeat = 300` under `[watch]`, and
+make one rule in your SIEM: an alarm when no CEF event with the id `heartbeat` came from this machine for 15 minutes. If you
+already have a rule that makes an incident of every message from Sarab, leave out this id first (its severity is 0).
+
+**Check the installation** after installing, after an update and before reporting a problem:
+
+```
+sarab doctor --config sarab.toml             works offline and sends nothing
+sarab doctor --config sarab.toml --online    also connects to the syslog server and the webhook, without sending
+```
+
+Each line says OK, WARN or FAIL: the installed packages, the rules and packs, a test of the scanner, the settings, the allow
+files with their end dates, and the state file. It stops with code 1 if something failed. It shows no key and no webhook
+address, but it does show file names. Run it as the user that runs Sarab, so it sees the same rights.
+
+Messages to monitor:
 
 | Message | Meaning |
 |---|---|
+| `still watching`, `stopped` | The numbers so far. `lines not checked` and `possible gaps` should be 0, and `bytes behind` small |
+| `could not be checked` | One line broke a check. Look at it by hand, and please report it without private data |
+| `the log cannot be opened` | It is gone, or Sarab may not read it. Nothing is checked until `the log is back` |
 | `trying again in ... seconds` | The SIEM or chat does not answer. Up to 1,000 findings for the SIEM and 100 for the chat wait; then the oldest are dropped |
 | `findings did not reach` | That many were lost. Scan the log again with `sarab scan` |
 | `some lines may not have been checked` | The log was rotated and the old file is gone. Keep more rotated files |
@@ -133,6 +153,12 @@ What to look at from time to time:
 | 0.8.0 | The GitHub Action leaves allowed findings out of its SARIF file | Nothing. For the old way, run `sarab code` without `--hide-allowed` |
 | 0.8.0 | New checks and more deceptive file names in `sarab code` | Run it once with `--fail-on never`, and allow what is honest |
 | 0.8.0 | The web address rule and all QRadar searches changed | Import the packs again |
+| 0.9.0 | An ordinary copy or rename of two Arabic names is no longer reported, only copies that delete | Remove allow entries for `swapped-names` that you no longer need |
+| 0.9.0 | Output is schema 1.1: new fields, and new CSV columns at the end | Nothing, if your program reads fields by name |
+| 0.9.0 | `sarab watch` writes its numbers every hour on standard error | Nothing. `--heartbeat 0` writes them only at the end |
+| 0.9.0 | Chat messages hide passwords, their links do not work, and Teams gets a card | For Teams, use the address of a workflow: [sinks.md](sinks.md) |
+| 0.9.0 | A value in a syslog message has at most 4,000 characters | Nothing. A cut value says so |
+| 0.9.0 | The Splunk searches are written with codes | Import the pack again |
 
 ## Reading a finding
 

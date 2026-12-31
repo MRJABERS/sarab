@@ -58,7 +58,8 @@ def _fake(label, coded):
 
 def find(text):
     """The first fake-looking host name in the text, as a Span, or None."""
-    if "xn--" not in text.lower() and text.isascii():
+    # Without xn-- a name only counts after :// or as the whole field, and a name holds no space.
+    if "xn--" not in text.lower() and (text.isascii() or "://" not in text and " " in text.strip()):
         return None
     for m in _HOST.finditer(text):
         host = m.group()

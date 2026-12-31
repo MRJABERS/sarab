@@ -111,5 +111,15 @@ class RealWritingTests(unittest.TestCase):
                     self.assertEqual([c.id for c, _, _ in check_text(form)], [])
 
 
+class QuickLookTests(unittest.TestCase):
+    def test_the_quick_look_misses_nothing(self):
+        """Ordinary Arabic text skips most of the work. These have only Arabic or Chinese signs, and no letter next
+        to one."""
+        for text in ("rundll3\u0665.exe", "\u064b-mimikatz", "mimikatz_\u064b", "rundll3\u6f22.exe", "run \u064b_lsass.exe",
+                     "\u0627\u0644\u0645\u0644\u0641 rundll3\u0665.exe"):
+            with self.subTest(ascii(text)):
+                self.assertIn("imitates-program", {c.id for c, _, _ in check_text(text)})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "One line of: sarab scan --format json (schema_version 1.0)",
+  "title": "One line of: sarab scan --format json (schema_version 1.1)",
   "type": "object",
   "required": [
     "file",
@@ -19,7 +19,18 @@
     "layers",
     "score",
     "signals",
-    "schema_version"
+    "schema_version",
+    "todo_ar",
+    "id",
+    "incident",
+    "severity_reason",
+    "severity_reason_ar",
+    "evidence",
+    "hunt",
+    "contain",
+    "contain_ar",
+    "verify",
+    "verify_ar"
   ],
   "properties": {
     "file": {
@@ -191,7 +202,91 @@
     },
     "schema_version": {
       "type": "string",
-      "description": "The version of this list. 1.1 only adds fields; 2.0 changes some"
+      "description": "The version of this list. 1.1 only added fields; 2.0 changes some"
+    },
+    "todo_ar": {
+      "type": "string",
+      "description": "What to do next, in Arabic"
+    },
+    "id": {
+      "type": "string",
+      "description": "The same for the same finding in every scan: SF- and 16 letters and digits"
+    },
+    "incident": {
+      "type": "string",
+      "description": "The same for everything found in one log record: SI- and 16 letters and digits"
+    },
+    "severity_reason": {
+      "type": "string",
+      "description": "Why the finding has this severity and score"
+    },
+    "severity_reason_ar": {
+      "type": "string",
+      "description": "The same in Arabic"
+    },
+    "evidence": {
+      "type": "object",
+      "description": "What is stored, next to what a person sees",
+      "required": [
+        "stored",
+        "seen",
+        "characters"
+      ],
+      "properties": {
+        "stored": {
+          "type": "string",
+          "description": "The stored text, with hidden characters as codes"
+        },
+        "seen": {
+          "type": "string",
+          "description": "What a screen draws, from left to right, without the characters that control a screen"
+        },
+        "characters": {
+          "type": "array",
+          "description": "The special characters, with their Unicode names",
+          "items": {
+            "type": "string"
+          }
+        },
+        "coded": {
+          "type": "string",
+          "description": "The text in the log before Sarab undid the codes, if there were any"
+        }
+      }
+    },
+    "hunt": {
+      "type": "object",
+      "description": "Searches for the same text in the last 30 days. Empty for sarab code",
+      "properties": {
+        "kql": {
+          "type": "string",
+          "description": "Microsoft Defender XDR (process and file fields) or Sentinel (web fields)"
+        },
+        "eql": {
+          "type": "string",
+          "description": "Elastic"
+        },
+        "spl": {
+          "type": "string",
+          "description": "Splunk"
+        }
+      }
+    },
+    "contain": {
+      "type": "string",
+      "description": "How to stop the damage"
+    },
+    "contain_ar": {
+      "type": "string",
+      "description": "The same in Arabic"
+    },
+    "verify": {
+      "type": "string",
+      "description": "How to make sure"
+    },
+    "verify_ar": {
+      "type": "string",
+      "description": "The same in Arabic"
     }
   }
 }

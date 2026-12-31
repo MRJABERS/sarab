@@ -1,1 +1,3 @@
+# The same line endings on every computer, so the Windows app is the same byte for byte wherever it is built.
+* text=auto eol=lf
 *.bat text eol=crlf

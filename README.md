@@ -41,7 +41,7 @@ page, and your log is not sent anywhere. It reads everything except `.evtx` file
 
 **Windows app, nothing to install:** download `sarab-…-windows.zip` from the
 [latest release](https://github.com/MRJABERS/sarab/releases/latest), unzip it, and double-click `sarab.exe`. Windows may
-warn that the publisher is unknown, because the app is not signed with a paid certificate. You can compare the
+warn that the publisher is unknown, because the app is [not signed yet](docs/signing.md). You can compare the
 download with the SHA-256 next to it. From 0.9.0 on, each release also has a list of everything inside the app
 (`.cdx.json`, an SBOM in the CycloneDX format), made from locked versions.
 
@@ -80,6 +80,7 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
 | `sarab config FILE` | checks a settings file and its allow files, and shows where each setting comes from |
+| `sarab doctor` | checks that Sarab, its rules, your settings and your allow files are ready. Works offline |
 
 Sarab has 19 log checks. They do not only look for tricks somebody listed. Sarab works out what each unusual
 word *looks like*, using Unicode's own list of lookalike characters and the characters Windows turns into normal
@@ -178,7 +179,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0         # needed for base
-      - uses: MRJABERS/sarab@v0.9.0
+      - uses: MRJABERS/sarab@v1.0.0
         with:
           base: origin/${{ github.base_ref }}      # only what the pull request adds; leave it out to check everything
           fail-on: high                            # or medium, low, never
@@ -197,7 +198,7 @@ Or before every commit, with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/MRJABERS/sarab
-    rev: v0.9.0
+    rev: v1.0.0
     hooks:
       - id: sarab-code
 ```
@@ -251,10 +252,15 @@ ArcSight, QRadar and most SIEMs); `--webhook` posts a short message to Slack, Te
 
 - **Where it may send:** addresses inside your own network need `--allow-private`, so a wrong setting cannot reach
   internal machines. Cloud metadata and link-local addresses are always refused, and redirects are not followed.
+- **In a chat**, passwords and keys are hidden, links do not work, and Teams gets a card. [All rules, and how to test
+  your own server](docs/sinks.md).
 - **Encryption:** nothing goes over the internet without TLS, and the certificate is always checked.
 - **If the other side is down:** Sarab waits 1, 2, 4... seconds and tries again, and says at the end what did not arrive.
   Error messages never show the webhook address, because it is a secret. Plain syslog (UDP) gives no sign that a message
   arrived, and with TCP the last message can be lost when the server crashes.
+- **Is it still working?** Every hour, and at the end, Sarab writes its numbers: lines checked, lines not checked, bytes
+  behind, what was sent, what waits and what was lost. A log that cannot be opened for a minute is named too.
+  `--heartbeat 300` makes it every 5 minutes and also sends it to `--syslog`, so your SIEM can warn you when it stops.
 - **After a restart:** with `--state FILE` no line is skipped, also when the log was rotated in between (`app.log.1`,
   `app.log.2.gz`, `app.log-20261230`), as long as the old file is still in the same folder. If it is gone, Sarab says so.
   Give each log its own state file. It holds a place and two fingerprints, and the findings that wait for your SIEM. If
@@ -319,8 +325,8 @@ Every action and package it uses is pinned to an exact version or commit, and De
 
 ## Use the rules in your SIEM
 
-For Microsoft Sentinel, Palo Alto Cortex and Fortinet FortiSIEM there are packages to import: see
-[integrations](integrations).
+[integrations](integrations) has a page for each SIEM: what you need, how to install the rules, and how to undo it.
+[Check your SIEM with test events](docs/siem-validation.md): one paste, and each line says PASS or FAIL.
 
 Sarab's 14 Sigma rules come ready-made for the main SIEMs, so you do not need a converter:
 
@@ -429,8 +435,8 @@ nobody chose:
 | False alarms on 77,503 real words and dates from 889 language settings of Windows | not measured | 1 |
 
 Two later exams used tricks of other kinds. First scores, before anything was fixed: 332 of 440 and 304 of 480. Now: 437
-and 449. On 2,016 harmless Arabic, Persian and Urdu events there is no false alarm, and on 20,000 more there are 191, all
-"low" and all from one check. These events are made up: [all results](docs/benchmarks.md).
+and 449. On 2,016 harmless Arabic, Persian and Urdu events there is no false alarm, and none on 20,000 more (0.9.0 had 191).
+These events are made up: [all results](docs/benchmarks.md).
 
 You can repeat it: `python tools/variants.py`, `python tools/holdout.py`, `python tools/holdout2.py`,
 `python tools/benign.py`, `python tools/corpus.py`, `python tools/harmless_words.py` (Windows), and
@@ -444,6 +450,17 @@ Smaller checks from earlier versions:
   1 false alarm each.
 - The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
+### Production readiness
+
+| | Verified in the product | Not yet confirmed |
+|---|---|---|
+| Rules | Elastic 9.6.0, Wazuh 5.0.0, Splunk 10.9.0 | QRadar, Defender, Sentinel, Cortex, FortiSIEM |
+| Integrations | VirusTotal | syslog, Slack and Teams (tested with local servers only) |
+| Logs | public attack datasets, mostly English | Arabic logs from a production environment |
+| Platforms | Windows, Linux, Docker, Chrome, Edge | macOS, Firefox, Safari |
+
+See [production readiness and support](docs/support.md) for the full matrix.
+
 ## Limits
 
 - "Nothing suspicious found" does not mean a log is safe. Sarab only looks for misleading text.
@@ -456,8 +473,9 @@ Smaller checks from earlier versions:
 - The rules for SIEMs know fewer characters than the scanner, because a SIEM rule cannot work out what a word looks
   like. For full coverage, run `sarab scan` or `sarab watch` and send the findings to your SIEM.
 - The real logs above are mostly in English, so they say little about false alarms on real Arabic logs.
-- The swapped folders rule only looks at `robocopy` with an option that deletes. An ordinary copy between two
-  Arabic folders looks the same on screen but is normal, so only the scanner mentions it, as low.
+- Swapped folder names only count in a command that deletes files: `robocopy /MIR`, `rsync --delete`, `rclone sync` and
+  similar (in the rules, only `robocopy`). An ordinary copy, move or rename between two Arabic names looks the same on
+  screen but is normal, so Sarab says nothing about it.
 - It has been tested in Wazuh 5.0.0 and Elastic 9.6.0 only, with made-up events sent through Wazuh's
   rule tester and loaded straight into Elasticsearch, not through real agents. Other SIEMs may clean or
   draw text differently.

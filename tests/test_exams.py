@@ -39,24 +39,37 @@ class ExamTests(unittest.TestCase):
 class CorpusTests(unittest.TestCase):
     """tools/corpus.py: events put together from parts, with the odd characters that real programs write."""
 
-    def test_only_the_lowest_check_ever_speaks(self):
+    def test_every_check_stays_quiet(self):
         alarms, examples = tool("corpus").measure(5000)
-        self.assertEqual({check for check, _ in alarms}, {"swapped-names"})
-        self.assertEqual({severity for _, severity in alarms}, {"low"})
-        self.assertEqual({kind for kind, _ in examples["swapped-names"]}, {"copied"})
-        self.assertLess(alarms.total(), 80)
+        self.assertEqual(alarms.total(), 0, examples)
 
     def test_names_after_the_command_are_not_part_of_it(self):
-        copy = 'copy "تقرير.docx" "D:\\Archive\\"'
+        copy = 'robocopy "تقرير" "D:\\Archive" /MIR'
         quoted = copy.replace("\\", "\\\\").replace('"', '\\"')
         for text in (f'CommandLine="{copy}" User="سلمى رضا"', f'{{"CommandLine": "{quoted}", "User": "سلمى رضا"}}',
                      'TargetFilename="فاتورة - Copy & كشف.pdf"'):
             with self.subTest(ascii(text)):
                 self.assertEqual(ids(text), [])
-        for text in ('copy "تقرير" "فاتورة" /y', 'CommandLine="copy "تقرير" "فاتورة"" User="x"',
-                     '{"CommandLine": "copy \\"تقرير\\" \\"فاتورة\\"", "User": "x"}'):
+        for text in ('robocopy "تقرير" "فاتورة" /MIR', 'CommandLine="robocopy "تقرير" "فاتورة" /mir" User="x"',
+                     '{"CommandLine": "robocopy \\"تقرير\\" \\"فاتورة\\" /PURGE", "User": "x"}'):
             with self.subTest(ascii(text)):
                 self.assertEqual(ids(text), ["swapped-names"])
+
+    def test_only_a_copy_that_deletes_counts(self):
+        long = "أرشيف " * 60
+        for text in ("robocopy الفارغ الرواتب /MIR", "robocopy.exe الفارغ الرواتب /E /R:1 /purge", "robocopy הריק השכר -mir",
+                     'C:\\Windows\\System32\\Robocopy.exe" "الفارغ" "الرواتب" *.* /MOVE', "robocopy الفارغ الرواتب /mov",
+                     "rsync -a --delete الفارغ/ الرواتب/", "rsync -a الفارغ/ الرواتب/ --delete-after",
+                     "rsync --remove-source-files -a خالی حقوق", "rsync -a --del الفارغ الرواتب",
+                     "rclone sync الفارغ الرواتب", "rclone move الفارغ الرواتب -v",
+                     f'robocopy "{long}" "{long}" /MIR'):                       # the option stands far behind
+            with self.subTest(ascii(text[:80])):
+                self.assertEqual(ids(text), ["swapped-names"])
+        for text in ("copy تقرير فاتورة", "move تقرير فاتورة", "mv تقرير فاتورة", "cp -a تقرير فاتورة", "ren تقرير فاتورة",
+                     "xcopy تقرير فاتورة /s", "robocopy الصور الأرشيف /E", "rsync -a الصور الأرشيف", "scp تقرير فاتورة",
+                     "rclone copy الصور الأرشيف", "robocopy الصور الأرشيف /E /log:mir", "robocopy الصور الأرشيف /MIRROR"):
+            with self.subTest(ascii(text)):
+                self.assertEqual(ids(text), [])
 
 
 class SecondExamTests(unittest.TestCase):

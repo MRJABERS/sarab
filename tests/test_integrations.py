@@ -1,5 +1,6 @@
 """The SIEM packages in integrations/: up to date, well formed, and their patterns find Sarab's tricks.
 The patterns run in RE2, the engine that Sentinel and Cortex use."""
+import configparser
 import json
 import re
 import sys
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_integrations as build  # noqa: E402
 
+from sarab import packs  # noqa: E402
 from sarab.normal import NORMAL  # noqa: E402
 from sarab.scan import scan  # noqa: E402
 from sarab.tricks import TRICKS  # noqa: E402
@@ -189,9 +191,53 @@ class FortiSiemTests(unittest.TestCase):
 
 class BuildTests(unittest.TestCase):
     def test_packages_match_the_rules(self):
-        for path, data in build.files().items():
-            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), data,
+        for path, text in build.files().items():
+            self.assertEqual(path.read_text(encoding="utf-8"), text,
                              f"{path.name} is old. Run: python tools/build_integrations.py")
+
+
+class ElasticTests(unittest.TestCase):
+    def test_every_rule_can_be_imported(self):
+        rules = [json.loads(line) for line in (HERE / "elastic/sarab-rules.ndjson").read_text("utf-8").splitlines()]
+        self.assertEqual([r["query"] for r in rules], [r["query"] for r in packs.load("elastic-eql")["rules"]])
+        self.assertEqual(len({r["rule_id"] for r in rules}), 14)
+        for r in rules:
+            self.assertFalse(r["enabled"])                      # a new rule waits until someone switches it on
+            self.assertIn(r["severity"], ("low", "medium", "high"))
+            self.assertTrue(r["threat"])
+            for part in (t for tactic in r["threat"] for t in tactic["technique"]):
+                self.assertRegex(part["id"], r"^T\d{4}$")
+
+
+class SplunkTests(unittest.TestCase):
+    def setUp(self):
+        self.conf = configparser.RawConfigParser(delimiters=("=",), comment_prefixes=("#",), strict=True)
+        self.conf.optionxform = str
+        self.conf.read(HERE / "splunk/sarab_rules/default/savedsearches.conf", encoding="utf-8")
+
+    def test_every_rule_is_there_and_off(self):
+        wanted = [r["query"].replace("\n", " ") for r in packs.load("splunk")["rules"]]
+        found = [self.conf[s]["search"] for s in self.conf.sections()]
+        self.assertEqual([f.split("` ", 1)[1] for f in found], wanted)
+        for section in self.conf.sections():
+            self.assertEqual(self.conf[section]["disabled"], "1")
+            web = re.search(r"` (url|http_user_agent)=", self.conf[section]["search"])
+            self.assertTrue(self.conf[section]["search"].startswith(f"`sarab_{'web' if web else 'process'}_index` "))
+
+    def test_no_line_goes_on_by_mistake(self):
+        """In a .conf file a \\ at the end of a line joins it with the next one."""
+        for path in (HERE / "splunk").rglob("*.conf"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                self.assertFalse(line.endswith("\\"), f"{path.name}: {line[:60]}")
+
+
+class DefenderTests(unittest.TestCase):
+    def test_one_query_has_every_rule(self):
+        text = (HERE / "defender/all-rules.kql").read_text(encoding="utf-8")
+        for r in packs.load("defender")["rules"]:
+            if "query" in r:
+                self.assertIn(f'{r["query"].split("| where ")[1]}, "{r["file"][:-4]}",', text)
+        self.assertEqual(text.count(" matches regex "), 12)
 
 
 if __name__ == "__main__":
