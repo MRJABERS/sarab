@@ -58,7 +58,8 @@ class DoctorTests(unittest.TestCase):
         self.file("soon.toml", entry.format(soon))
         ended = self.file("ended.toml", entry.format(gone))
         settings = self.file("sarab.toml", '[scan]\nallow = "soon.toml"\n[watch]\nsyslog = "tls://siem.example.com:6514"\n'
-                                           'webhook = "https://hooks.example.com/services/SECRETPART"\nstate = "x.state"\n')
+                                           'webhook = "https://hooks.example.com/services/SECRETPART"\n'
+                                          f"state = {json.dumps(str(Path(ended).with_name('x.state')))}\n")
         with mock.patch("socket.getaddrinfo", no_network), mock.patch("socket.socket", no_network):
             code, out = self.run_it("--config", settings)
             self.assertEqual(code, 0, out)

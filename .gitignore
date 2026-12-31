@@ -9,6 +9,7 @@ build/
 dist/
 *.evtx
 *.jsonl
+!integrations/validation/events.jsonl
 lab/wazuh/files/
 lab/elastic/files/
 .coverage
