@@ -105,11 +105,17 @@ def specials(text):
     return [f"U+{ord(ch):04X} {unicodedata.name(ch, 'CONTROL CHARACTER')}" for ch in seen]
 
 
+# Letters written from right to left. The page has the same list in inOrder().
+_RIGHT_TO_LEFT = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\U00010800-\U00010fff\U0001e800-\U0001efff"
+_PARTS = re.compile(rf"([ \\/]+|[{_RIGHT_TO_LEFT}]+)")
+
+
 def pieces(text):
     """The stored text cut into [text, special?] pieces, in its real order. Drawing each piece
-    separately keeps Arabic readable, but it can no longer move its neighbours around."""
+    separately keeps Arabic readable, but it can no longer move its neighbours around: the
+    ending of an Arabic file name stays after the name."""
     out = []
-    for part in re.split(r"([ \\/]+)", text):
+    for part in _PARTS.split(text):
         run = ""
         for ch in part:
             if is_special(ch):

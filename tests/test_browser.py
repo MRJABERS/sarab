@@ -162,6 +162,24 @@ class PageTests(unittest.TestCase):
                 self.b.run("document.querySelector('#lang').click()")
             self.quiet()
 
+    def test_details_keep_the_stored_order(self):
+        """An Arabic path is drawn part by part in its stored order, in the details as in the box above them."""
+        folder, report = "\u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631", "\u062a\u0642\u0631\u064a\u0631"
+        for language in ("en", "ar"):
+            self.scan()
+            if language == "ar":
+                self.b.run("document.querySelector('#lang').click()")
+            drawn = self.b.run("""(() => { const all = [...document.querySelectorAll('article')].find(a =>
+                a.textContent.includes('%s')); const walk = document.createTreeWalker([...all.querySelectorAll('dd')].find(d =>
+                d.textContent.startsWith('C:')), NodeFilter.SHOW_TEXT), out = [];
+                while (walk.nextNode()) { const r = document.createRange(); r.selectNodeContents(walk.currentNode);
+                    const b = r.getClientRects()[0]; out.push([walk.currentNode.data, Math.round(b.top), b.left]); }
+                return out; })()""" % folder)
+            self.assertEqual("".join(d[0] for d in drawn), f"C:\\{folder}\\{report}[U+202E]fdp.exe")
+            self.assertEqual([d[0] for d in drawn], ["C:\\", folder, "\\", report, "[U+202E]fdp.exe"])
+            for a, b in zip(drawn, drawn[1:], strict=False):
+                self.assertTrue(b[1] > a[1] + 5 or b[2] > a[2], (language, a, b))       # to the right, or on the next line
+
     def test_arabic_keeps_names_and_codes_left_to_right(self):
         self.scan()
         self.b.run("document.querySelector('#lang').click()")

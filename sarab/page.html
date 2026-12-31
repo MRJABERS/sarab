@@ -175,7 +175,8 @@ function el(tag, text, cls) { const e = document.createElement(tag); if (text !=
 function button(text, click, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = click; return b; }
 function away(text, href) { const a = el("a", text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
 // Each word on its own, left to right, so that two Arabic names keep the order the log has them in.
-function inOrder(text) { const line = el("bdi"); line.dir = "ltr"; for (const part of text.split(/(\s+)/)) line.append(el("bdi", part)); return line; }
+// Each run of right-to-left letters on its own, so the parts of a path or a command stay in their stored order.
+function inOrder(text) { const line = el("bdi"); line.dir = "ltr"; for (const part of text.split(/([\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]+)/u)) if (part) line.append(el("bdi", part)); return line; }
 function facts(rows) { const d = el("dl"); for (const [name, value] of rows) if (value) { const v = el("dd"); v.append(typeof value === "string" ? el("bdi", value) : value); d.append(el("dt", name), v); } return d; }
 
 function draw() {

@@ -31,7 +31,6 @@ _CUT = re.compile(r"^\u2026(?:(?!\[U\+)[ -~])*?(?:\s(?:(?!\[U\+)[!-~])+|\s*$)(?=
 
 def redact(text):
     """The text, with everything that looks like a password or key replaced."""
-
     if len(text) > LONGEST:
         text = text[:LONGEST] + " [and more]"
     for pattern, put in _RULES:

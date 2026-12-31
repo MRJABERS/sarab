@@ -15,6 +15,8 @@
 - Findings explain their severity, compare the stored text with the displayed text, and include containment and verification
   steps in English and Arabic.
 - Hunting queries in KQL, EQL and SPL. Text from the log is encoded, so it cannot change a query.
+- Fixed: the page, the PDF and the HTML report could draw the parts of an Arabic path or file name in the wrong order, such as
+  the ending before the name. They now follow the stored order.
 - CSV: a formula after a space or a full-width sign is now neutralised as well.
 
 **Monitoring** ([docs/teams.md](docs/teams.md))

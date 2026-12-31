@@ -85,6 +85,12 @@ class DisplayTests(unittest.TestCase):
     def test_erased_line_shows_only_the_end(self):
         self.assertEqual(on_screen("secret #\x1b[2K\rls"), "ls")
 
+    def test_pieces_keep_the_ending_after_an_arabic_name(self):
+        name = "\u062a\u0642\u0631\u064a\u0631"
+        self.assertEqual(pieces(f"D:\\{name}.exe {name}-2026(1).pdf"),
+                         [["D:", False], ["\\", False], [name, False], [".exe", False], [" ", False],
+                          [name, False], ["-2026(1).pdf", False]])
+
     def test_pieces_keep_everything_in_order(self):
         text = "copy الفارغ الرواتب \u202ex"
         self.assertEqual("".join("\u202e" if special else t for t, special in pieces(text)), text)

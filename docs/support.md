@@ -17,7 +17,7 @@ This page lists how each part of Sarab was tested, and what has not been confirm
 | macOS | Unconfirmed | Packages for all dependencies are available |
 | Web page | Verified | Chrome and Edge. Firefox and Safari are unconfirmed |
 | Windows app | Verified | Built and started in CI. Not signed: see [signing.md](signing.md) |
-| PDF export | Validated | Chrome's PDF engine. The Windows print dialog is unconfirmed |
+| PDF export | Verified | Chrome's PDF engine, English and Arabic, every page inspected on 31 December 2026. The Windows print dialog is unconfirmed |
 | Docker image | Verified | Read-only, no network, unprivileged user |
 | `.evtx`, JSON, CSV and text input | Verified | 2,103,546 records from public datasets, mostly in English |
 | Arabic logs from a production environment | Unconfirmed | All Arabic test events are synthetic |
@@ -43,11 +43,21 @@ This page lists how each part of Sarab was tested, and what has not been confirm
 | Integration | Status |
 |---|---|
 | Syslog over UDP, TCP and TLS | Simulated |
-| Slack and Microsoft Teams | Simulated |
+| Slack and Microsoft Teams | Simulated: message format, retries, and 13 kinds of password and key hidden in both |
 | Production SIEM over TLS, live chat channel, corporate proxy | Unconfirmed |
 | VirusTotal | Verified with a free API key on 30 December 2026 |
 
 [sinks.md](sinks.md) describes how to test your own server.
+
+## Open before 1.0.0
+
+These checks need a person, an account or permission to use real data:
+
+- Save a report as PDF through the Windows print dialog.
+- Post test findings to a live Slack or Teams channel, as described in [sinks.md](sinks.md).
+- Run the [validation test](siem-validation.md) in Splunk or another product that is listed as Validated.
+- Scan Arabic logs from a production environment, with the owner's approval.
+- Decide on code signing: see [signing.md](signing.md).
 
 ## Compatibility
 

@@ -85,16 +85,17 @@ class Chat(ThreadingHTTPServer):
     """A webhook. codes: what it answers first, before it says 200. teams: refuses everything but a card."""
 
     def __init__(self, codes=(), teams=False):
-        self.codes, self.teams, self.got, self.refused = list(codes), teams, [], 0
+        self.codes, self.teams, self.got, self.raw, self.refused = list(codes), teams, [], b"", 0
         super().__init__(("127.0.0.1", 0), self.Handler)
         self.address = f"http://127.0.0.1:{self.server_port}/services/{MARK}?sig={MARK}"
         threading.Thread(target=self.serve_forever, args=(0.05,), daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            self.server.raw += raw
             code = self.server.codes.pop(0) if self.server.codes else 200
-            text = chat_text(body, self.server.teams)
+            text = chat_text(json.loads(raw), self.server.teams)
             if code == 200 and text is None:
                 code, self.server.refused = 400, self.server.refused + 1
             if code == 200:
@@ -110,14 +111,20 @@ class Chat(ThreadingHTTPServer):
 
 
 def chat_text(body, teams):
-    """The text people would see, or None if the chat would refuse the message."""
+    """The text people would see, or None if the message is not exactly what the chat needs to show it as plain text."""
     try:
         if not teams:
-            return body["text"]
+            plain = {"mrkdwn": False, "unfurl_links": False, "unfurl_media": False}
+            return body["text"] if body == {"text": body["text"], **plain} else None
         card = body["attachments"][0]
-        if body["type"] != "message" or card["contentType"] != "application/vnd.microsoft.card.adaptive":
+        content = card["content"]
+        blocks = content["body"]
+        if (body["type"] != "message" or card["contentType"] != "application/vnd.microsoft.card.adaptive"
+                or (content["type"], content["version"]) != ("AdaptiveCard", "1.2")
+                or {b["type"] for b in blocks} != {"RichTextBlock"}
+                or {run["type"] for b in blocks for run in b["inlines"]} != {"TextRun"}):
             return None
-        return "".join(run["text"] for block in card["content"]["body"] for run in block["inlines"])
+        return "".join(run["text"] for block in blocks for run in block["inlines"])
     except (KeyError, IndexError, TypeError):
         return None
 
@@ -197,6 +204,28 @@ def secrets(folder):
                        f"longest syslog message {max(map(len, sent), default=0)}"
 
 
+WORD = "HUNTER2MARK"                    # the same, for keys that have only capital letters and digits
+KINDS = (                               # joined from parts, so that no scanner takes them for real keys
+    f"--password={MARK}", f"/password {MARK}", f"api_key: '{MARK}'", f"Authorization: Basic {MARK}",
+    f"Bearer {MARK}", f"curl -u huda:{MARK}", f"net user huda {MARK} /add", f"https://huda:{MARK}@files.example/",
+    "AKI" + f"A{WORD}00000", "gh" + f"p_{WORD}{WORD}", "xox" + f"b-{WORD}", "ey" + f"J{WORD}.{WORD}.{WORD}",
+    "-----BEGIN PRIVATE" + f" KEY----- {WORD}")
+
+
+def every_secret(folder):
+    """Each way to write a secret that Sarab knows, through both formats. Looks at the bytes that were sent."""
+    log, chats = Path(folder, "kinds.jsonl"), (Chat(), Chat(teams=True))
+    log.write_text("".join(json.dumps({"CommandLine": f"nc\u200cat KIND-{n:02} {secret}"}) + "\n"
+                           for n, secret in enumerate(KINDS)), encoding="utf-8")
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda c: watch(log, "--webhook", c.address, "--allow-private", "--webhook-format",
+                                      "teams" if c.teams else "text"), chats))
+    arrived = [{t for text in c.got for t in re.findall(r"KIND-\d\d", text) if "[hidden]" in text} for c in chats]
+    leaked = sum(c.raw.count(b"MARK") for c in chats)
+    return (all(len(a) == len(KINDS) for a in arrived) and not leaked and not any(c.refused for c in chats),
+            f"{len(KINDS)} kinds: {len(arrived[0])} hidden in Slack, {len(arrived[1])} in Teams, {leaked} leaked")
+
+
 def private(folder):
     server = Chat()
     tried = [watch(EVENTS, *options)[0] for options in (
@@ -233,7 +262,8 @@ def certificate(folder):
 
 CHECKS = {"syslog over UDP, with heartbeat": udp, "syslog over TCP": tcp, "syslog over TLS": tls,
           "Slack: retry after errors": slack, "Teams: cards": teams, "secrets, mentions, links, long text": secrets,
-          "forbidden addresses": private, "server down, then a restart": restart}
+          "every kind of secret, both chats": every_secret, "forbidden addresses": private,
+          "server down, then a restart": restart}
 
 
 def run(check):

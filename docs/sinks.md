@@ -35,6 +35,10 @@ python tools/check_sinks.py
 This takes about 30 seconds. It starts local servers, runs `sarab watch` against them, and reports PASS or FAIL for
 UDP, TCP, TLS, Slack, Teams, errors, forbidden addresses, hidden passwords and a restart. It requires a copy of the repository.
 
+The test sends 13 kinds of password and key to both chat formats and searches the transmitted bytes for them: options such as
+`--password=` and `/password`, `api_key:`, `Authorization:` and `Bearer` headers, `curl -u`, `net user`, passwords in a web
+address, AWS, GitHub and Slack keys, JSON web tokens and private keys.
+
 ## Test your own server
 
 ```
