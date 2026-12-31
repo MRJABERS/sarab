@@ -1,8 +1,8 @@
 # Signing the Windows app
 
-**Today the app is not signed.** Windows shows "Windows protected your PC", because it does not know who made it. This page
-says how to check an unsigned app, and what to do to sign it. The signing steps have **not been run**: they need an account
-that only the owner of the project can open.
+The Windows app is not signed yet, so Windows shows "Windows protected your PC" on the first start. This page explains how to
+verify an unsigned build and how signing will be set up. The signing steps have not been run, because they require an
+account in the maintainer's name.
 
 ## Check the app you downloaded
 
@@ -12,11 +12,11 @@ Every release has the zip, its SHA-256, `SHA256SUMS`, and a list of everything i
 (Get-FileHash .\sarab-1.0.0-windows.zip -Algorithm SHA256).Hash
 ```
 
-It must be the same as in the `.sha256` file. That finds a damaged or swapped download. It does not help if somebody took
-over the GitHub account, because then both would be changed.
+The value must match the `.sha256` file. This detects a damaged or replaced download, but not a compromised GitHub account,
+where both files could be changed.
 
-**Stronger: build it yourself and compare.** The same source, on Windows with the same version of Python 3.12, gives the
-same zip, byte for byte:
+For stronger assurance, build the app and compare. The same source, on Windows with the same version of Python 3.12, gives
+an identical zip:
 
 ```
 git checkout v1.0.0
@@ -28,7 +28,7 @@ python tools/build_app.py
 Use a new virtual environment. GitHub builds the app twice on every change, and stops if the two are different. The exact
 version of Python is in the `.cdx.json` file.
 
-## Which way to sign
+## Signing options
 
 | Way | Cost | Who can use it | Good to know |
 |---|---|---|---|
@@ -36,21 +36,21 @@ version of Python is in the `.cdx.json` file.
 | [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/overview) (was Trusted Signing) | a paid subscription each month | organizations in the US, Canada, the EU, the UK and a few other countries; single persons only in the US and Canada | No key to look after |
 | A certificate from a certificate company (OV) | paid each year | most countries, after a check of who you are | The key is on a USB token or in the company's cloud, so GitHub needs that company's own tool |
 
-**The plan for Sarab: SignPath Foundation.** It is free, and its terms name no country. It chooses which projects it takes, so
-it can say no. For a single person outside the US and Canada, Azure is not open.
+Sarab plans to use SignPath Foundation. It is free for open source, although acceptance is at its discretion. Azure Artifact
+Signing is not available to individuals outside the US and Canada.
 
-**A signature does not end the warning at once.** Microsoft says so for every kind of certificate, also the expensive EV
-ones. The name of the publisher is shown from the first day, and the warning goes away when enough people have used the
-app. So sign every release, always with the same name.
+Signing does not remove the warning immediately. According to Microsoft, this applies to every type of certificate,
+including EV. The publisher's name is shown from the first signed release, and the warning disappears once the app has built
+up a reputation. Every release should therefore be signed with the same identity.
 
-## The steps
+## Setup
 
-Do these once, by hand:
+One-time steps, done by the maintainer:
 
 1. Turn on two-factor login on GitHub.
 2. Apply at SignPath Foundation. Put the section "Code signing policy" with the text it asks for in the README.
 3. In GitHub: Settings > Environments > New environment `signing`. Add yourself under **Required reviewers**, and allow only
-   tags `v*`. So nobody, and no pull request, can sign without your click.
+   tags `v*`. No release or pull request can then be signed without your approval.
 4. Put the secrets in that environment, not in the repository.
 
 | Way | Secrets of the environment `signing` | Settings (variables) |
@@ -59,7 +59,7 @@ Do these once, by hand:
 | Azure | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. No password: GitHub logs in with OIDC (`id-token: write`) | endpoint, account, certificate profile |
 | A certificate on your own computer | none: sign there | - |
 
-Then the release goes in this order. The order matters: a checksum made before signing would be wrong.
+Release order. Checksums must be calculated after signing:
 
 1. `python tools/build_app.py`: the unsigned app. Keep its SHA-256 for people who build it themselves.
 2. Sign `dist/sarab/sarab.exe` and `dist/sarab/sarab-cli.exe`, with a time stamp. Without one, the signature ends together

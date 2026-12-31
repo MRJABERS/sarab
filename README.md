@@ -450,16 +450,16 @@ Smaller checks from earlier versions:
   1 false alarm each.
 - The rule matcher gave the right answer on all 296 of Sigma's sample events that could be opened.
 
-### Ready for production?
+### Production readiness
 
-| | Run in the real product | Checked, but never run there |
+| | Verified in the product | Not yet confirmed |
 |---|---|---|
 | Rules | Elastic 9.6.0, Wazuh 5.0.0 | Splunk, QRadar, Defender, Sentinel, Cortex, FortiSIEM |
-| Findings | VirusTotal | syslog, Slack and Teams, with test servers only |
-| Logs | public attack collections, mostly English | **real Arabic logs from a company** |
-| App | Windows, Linux, Docker, Chrome or Edge | macOS, Firefox, Safari |
+| Integrations | VirusTotal | syslog, Slack and Teams (tested with local servers only) |
+| Logs | public attack datasets, mostly English | Arabic logs from a production environment |
+| Platforms | Windows, Linux, Docker, Chrome, Edge | macOS, Firefox, Safari |
 
-[The whole table, and how long things stay supported](docs/support.md).
+See [production readiness and support](docs/support.md) for the full matrix.
 
 ## Limits
 

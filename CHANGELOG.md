@@ -2,56 +2,56 @@
 
 ## 1.0.0 (not released yet)
 
-**Fewer false alarms, and faster**
+**Detection**
 
-- "Names may appear swapped" only looks at copies that delete files: `robocopy /MIR`, `/PURGE`, `/MOV` and `/MOVE`, `rsync
-  --delete` and `--remove-source-files`, `rclone sync` and `move`. The 191 false alarms on 20,000 harmless events are
-  gone. **An ordinary copy, move or rename of two Arabic names is no longer reported.**
-- Ordinary Arabic text skips every check that cannot match it. Reading text, CSV and JSON lines is about 1.4 to 1.7 times as
-  fast as 0.8.0 (0.9.0 was slower than 0.8.0).
+- `swapped-names` now covers only copies that delete files: `robocopy /MIR`, `/PURGE`, `/MOV` and `/MOVE`, `rsync --delete`
+  and `--remove-source-files`, `rclone sync` and `move`. The 191 false alarms on 20,000 harmless events are gone.
+  **Ordinary copies, moves and renames of two Arabic names are no longer reported.**
+- Text, CSV and JSON lines are read 1.4 to 1.7 times as fast as in 0.8.0. 0.9.0 was slower than 0.8.0.
 
-**`sarab watch` says how it is doing** ([docs/teams.md](docs/teams.md))
+**Findings** ([docs/output.md](docs/output.md), schema 1.1)
 
-- Every hour and at the end: lines checked and not checked, findings, bytes behind, rotations, and what each server took.
-  `--heartbeat SECONDS` changes how often, and then also sends a CEF event `heartbeat` to `--syslog`.
-- A log that cannot be opened, a line that breaks a check, half a line at the end, and chat messages over the limit are all
-  named and counted. Before, the first two were silent or ended the watching.
-- Fixed: when Sarab had read only a few bytes of a log before it was rotated, it could take an older file that starts the
-  same for that log, and report several days again.
+- Each finding has a stable id, and an incident id shared by all findings in one record.
+- Findings explain their severity, compare the stored text with the displayed text, and include containment and verification
+  steps in English and Arabic.
+- Hunting queries in KQL, EQL and SPL. Text from the log is encoded, so it cannot change a query.
+- CSV: a formula after a space or a full-width sign is now neutralised as well.
 
-**`sarab doctor`** checks in one go that everything is ready: the packages, the rules and packs, the scanner, your settings,
-allow files that end soon, and the state file. Offline, unless you add `--online`.
+**Monitoring** ([docs/teams.md](docs/teams.md))
+
+- `sarab watch` reports its status every hour and at exit: lines checked and skipped, findings, backlog, rotations and
+  delivery per server. `--heartbeat SECONDS` changes the interval and sends a CEF `heartbeat` event to `--syslog`.
+- Unreadable logs, failed lines, incomplete last lines and chat messages over the limit are now reported and counted.
+- Fixed: after a rotation, `sarab watch` could mistake an older file with the same beginning for the current one and report
+  its findings again.
+- `sarab doctor` checks dependencies, rules, settings, allow files and the state file. It works offline; `--online` also
+  tests the configured servers.
 
 **Sending findings** ([docs/sinks.md](docs/sinks.md))
 
-- Microsoft Teams gets a card, the format for its workflows. Microsoft ended the older connectors in May 2026. Sarab knows
-  Microsoft's addresses; `--webhook-format teams` is for others.
-- Chat messages hide passwords and keys, and links in them do not work. They end with the finding's id.
-- A text that was cut says how much is missing, and one value in a syslog message has at most 4,000 characters.
-- `python tools/check_sinks.py` tries everything from end to end on your own computer.
+- Microsoft Teams receives an adaptive card, the format its workflows expect. `--webhook-format teams` selects it for
+  addresses Sarab does not recognise.
+- Chat messages mask passwords and keys, contain no active links, and end with the finding id.
+- Truncated text states how much was removed. Values in syslog messages are limited to 4,000 characters.
+- `python tools/check_sinks.py` tests every channel end to end on the local computer.
 
+**SIEM integrations** ([integrations](integrations))
 
-**For your SIEM** ([integrations](integrations))
+- [Validation guide](docs/siem-validation.md) with 20 harmless test events and a pass or fail query for each product. Verified
+  in Elastic; the other products are awaiting confirmation.
+- New: Elastic detection rules for import, a Splunk app, and a combined query for Defender custom detections. All are
+  disabled by default. Each guide covers prerequisites, installation and rollback.
+- Splunk searches write hidden characters as escape codes, so copying cannot remove them.
 
-- [A check with test events](docs/siem-validation.md): 20 harmless events, and one search for each product that says PASS or
-  FAIL. Run in the real Elastic; the others still wait for someone with the product.
-- New: Elastic detection rules to import, a small Splunk app, and one query for a Defender custom detection. All start
-  switched off. Each page says what you need, how to install it and how to undo it.
-- The Splunk pack writes hidden characters as codes, so they cannot get lost when you copy a search.
+**Windows app**
 
-**The Windows app**
+- Builds are reproducible: the same source gives an identical zip, which CI checks on every change.
+- [Signing guide](docs/signing.md). The app is not signed yet.
 
-- The same source gives the same zip, byte for byte, so anyone can [build it and compare](docs/signing.md). GitHub checks
-  that on every change. The app is still not signed; that page has the steps.
+**Support**
 
-[What was tested where](docs/support.md), and what still waits for a real SIEM. All tests now also run on Python 3.15.
-
-**For the analyst** ([docs/output.md](docs/output.md), schema 1.1)
-
-- Every finding has an id that is the same in every scan, and an incident id for everything found in one record.
-- Why it has its severity, what is stored next to what a person sees, how to contain and verify, all in English and Arabic.
-- Ready searches for the same text in KQL, EQL and SPL. Text from the log cannot change them.
-- CSV: text after a space or a wide sign can no longer start a spreadsheet formula.
+- [Production readiness and support](docs/support.md) lists what was tested, and where.
+- The test suite now also runs on Python 3.15.
 
 ## 0.9.0 (30 December 2026)
 
