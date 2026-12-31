@@ -155,6 +155,20 @@ class ResourceTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(main(["scan", str(bomb)]), 2)
 
+    def test_no_way_of_reading_goes_around_the_limit(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(batch, "GROWN", 1_000_000):
+            bomb = Path(folder, "bomb.log.gz")
+            bomb.write_bytes(gzip.compress(b" " * 12_000_000))
+            ways = {"read": lambda f: f.read(65536), "read1": lambda f: f.read1(65536),
+                    "readinto": lambda f: f.readinto(bytearray(65536)), "readinto1": lambda f: f.readinto1(bytearray(65536))}
+            for name, way in ways.items():
+                self.assertIn(name, vars(batch._Gzip))      # the newest Python has its own version of each of them
+                with self.subTest(name), batch._Gzip(str(bomb)) as f:
+                    while way(f):
+                        pass
+                    self.assertIn("500 times", str(f.broken))
+                    self.assertLess(f.tell(), bomb.stat().st_size * batch.GROWTH + 2 * 65536)
+
     def test_standard_input_is_read_as_it_arrives(self):
         source = mock.Mock()
         source.buffer = io.BytesIO(("ok\n" * 100_000 + BAD + "\n").encode())

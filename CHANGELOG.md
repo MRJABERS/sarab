@@ -30,6 +30,11 @@ allow files that end soon, and the state file. Offline, unless you add `--online
 - A text that was cut says how much is missing, and one value in a syslog message has at most 4,000 characters.
 - `python tools/check_sinks.py` tries everything from end to end on your own computer.
 
+**Fixed on Python 3.15**
+
+- The limit for gzip bombs did not work there: a tiny `.gz` file could keep Sarab busy for a very long time. The Docker
+  image and the Windows app use Python 3.12 and were not affected. All tests now also run on 3.15.
+
 **For your SIEM** ([integrations](integrations))
 
 - [A check with test events](docs/siem-validation.md): 20 harmless events, and one search for each product that says PASS or

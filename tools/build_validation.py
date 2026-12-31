@@ -209,8 +209,10 @@ def elastic_live():
     parts = [re.sub(r"^any where (\S+)", r"?\1", q) for _, q in queries("elastic-eql")]
     names = ("process.command_line", "process.executable", "url.original", "user_agent.original")
     ours = " or ".join(f'?{n} : "*SARAB-TEST*"' for n in names)
+    # hidden characters as codes, so none gets lost when somebody copies the search
+    rules = re.sub(r"[^\n\x20-\x7e]", lambda m: f"\\u{{{ord(m[0]):04X}}}", "\n  or ".join(parts))
     return (f"// PASS: exactly {numbers('windows', 'linux', 'web')}. FAIL: one is missing, or a 9x is there.\n"
-            f"any where ({ours}) and (\n  " + "\n  or ".join(parts) + "\n)\n")
+            f"any where ({ours}) and (\n  {rules}\n)\n")
 
 
 # --- the events

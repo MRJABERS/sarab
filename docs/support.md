@@ -66,9 +66,11 @@ Four levels, from strong to weak:
 **The plan for 3.15 in Docker** ([pull request 9](https://github.com/MRJABERS/sarab/pull/9), made by Dependabot). It is not a
 part of 1.0.0:
 
-- What speaks for it: every locked package has a file for 3.15, and the pull request's own checks passed, also the one that
-  builds and runs the image.
-- Why it waits: the locked packages are chosen for Python 3.12 (`PYTHON` in `tools/lock.py`). The image, the app and the
+- What speaks for it: every locked package works on 3.15, and the pull request's own checks passed.
+- What those checks did not see: they never ran Sarab's tests on 3.15. When 1.0.0 began to, one failed. Python 3.15 reads
+  `.gz` files in a new way that went around Sarab's limit for gzip bombs. That is fixed in 1.0.0, so **do not merge pull
+  request 9 into an older version**.
+- Why it still waits: the locked packages are chosen for Python 3.12 (`PYTHON` in `tools/lock.py`). The image, the app and the
   Action should all change together, or a bug could show in only one of them.
 - Next, in one change after 1.0.0: set `PYTHON` to 3.15, run `python tools/lock.py`, change the version in the Dockerfile,
   `action.yml` and the workflows, build the Windows app twice and compare, run `tools/benchmark.py` against 1.0.0, then
