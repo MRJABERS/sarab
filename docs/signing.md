@@ -36,8 +36,8 @@ version of Python is in the `.cdx.json` file.
 | [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/overview) (was Trusted Signing) | a paid subscription each month | organizations in the US, Canada, the EU, the UK and a few other countries; single persons only in the US and Canada | No key to look after |
 | A certificate from a certificate company (OV) | paid each year | most countries, after a check of who you are | The key is on a USB token or in the company's cloud, so GitHub needs that company's own tool |
 
-**The plan for Sarab: SignPath Foundation.** It is free and does not ask where you live. For a single person outside the US
-and Canada, Azure is not open.
+**The plan for Sarab: SignPath Foundation.** It is free, and its terms name no country. It chooses which projects it takes, so
+it can say no. For a single person outside the US and Canada, Azure is not open.
 
 **A signature does not end the warning at once.** Microsoft says so for every kind of certificate, also the expensive EV
 ones. The name of the publisher is shown from the first day, and the warning goes away when enough people have used the
