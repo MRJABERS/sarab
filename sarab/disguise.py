@@ -41,6 +41,8 @@ _WORDS = re.compile(r"[^ \t\r\n\"'<>|,;()\[\]{}=\\/.:@&*?!#%^~`+$]{3,80}(?:\.exe
 _ADMIN = "reg|schtasks|certutil|wmic|sc|net1?|bitsadmin|mshta|rundll32|regsvr32|vssadmin|wevtutil|nltest|whoami|ssh|nc"
 _COMMAND = re.compile(rf"(?i)\b(?:powershell|pwsh|cmd|{_ADMIN})\b|\.(?:exe|com|bat|cmd|ps1|dll|sh|py)(?![A-Za-z0-9])")
 _ONLY_OTHER = re.compile("[\u0590-\u08ff\u0900-\u0dff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")   # no lookalikes here
+# a disguised name has the two side by side
+_MIXED = re.compile("[A-Za-z0-9_-][^\x00-\x7f]|[^\x00-\x7f][A-Za-z0-9_-]")
 _TOUCHES = re.compile("[A-Za-z][^\x00-\x7f]")
 _EDGES = re.compile(r"^[-_]+|[-_]+$")
 _INVISIBLE = frozenset(HIDDEN + BLANK + DIRECTION)
@@ -228,7 +230,7 @@ def imitates(text):
     """A word that looks like a known program but is stored differently."""
     if m := _folder(text):
         return m
-    if not text.isascii():
+    if not text.isascii() and (_MIXED.search(text) or not _ONLY_OTHER.fullmatch("".join(rare(text)))):
         for m in _WORDS.finditer(text):
             word = m.group()
             if word.isascii() or _ONLY_OTHER.fullmatch(word):
@@ -257,17 +259,23 @@ def _swapped_digit(text):
     end = -1
     lower = text.lower()
     while (end := lower.find(".exe", end + 1)) > 0:
-        start = end
-        while start and end - start < 14 and (lower[start - 1].isalnum() or lower[start - 1] in "_-."):
-            start -= 1
-        name = lower[start:end]
-        looks = name.translate(_KEYS)
-        real = _LOOKS_SYSTEM.get(looks) or _LOOKS_SYSTEM.get(looks.replace("rn", "m").replace("vv", "w"))
-        if name in _REAL or not name.isascii() or len(text) != len(lower):
-            real = None
-        if real and name != real and not lower[end + 4:end + 5].isalnum():
-            return _Found(start, end + 4, f" (looks like {real})")
+        name = _NAME_END.search(lower, max(0, end - 14), end).group()
+        real = _system_name(name)
+        if real and len(text) == len(lower) and not lower[end + 4:end + 5].isalnum():
+            return _Found(end - len(name), end + 4, f" (looks like {real})")
     return None
+
+
+_NAME_END = re.compile(r"[\w.-]*\Z")
+
+
+@lru_cache(maxsize=4096)
+def _system_name(name):
+    """The Windows program that a name of at most 14 characters imitates, or None. The same names come back a lot."""
+    if name in _REAL or not name.isascii():
+        return None
+    looks = name.translate(_KEYS)
+    return _LOOKS_SYSTEM.get(looks) or _LOOKS_SYSTEM.get(looks.replace("rn", "m").replace("vv", "w"))
 
 
 @lru_cache(maxsize=1)

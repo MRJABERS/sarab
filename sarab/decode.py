@@ -129,6 +129,14 @@ class Step:
 
 _B64 = r"[A-Za-z0-9+/]{16,100000}={0,2}"
 _HEX = "[0-9a-fA-F]"
+
+
+def _row(one, most="*"):
+    """A row of codes. Its first code stands in front of the repeat, so the search can jump from one sign to the next.
+    That is about ten times as fast as (?:code)+ in a line without any."""
+    return f"{one}(?:{one}){most}"
+
+
 STEPS = (
     Step("doubled percent", "علامة % مكررة", "%%", re.compile(rf"%%(?={_HEX}{{2}})"), lambda m: "%"),     # batch files
     Step("two byte codes", "ترميزان معًا", "%", re.compile(
@@ -142,16 +150,17 @@ STEPS = (
         rf"|(?i:FromBase64String\(\s?[\"'])({_B64})[\"']"
         rf"|(?<![A-Za-z0-9+/])({_B64})[\"']?\s{{0,3}}\|\s{{0,3}}(?:openssl\s)?base64\s"),
         _base64, alone=True, others=(" -e", " -E", " /e", " /E", " \u2013", " \u2014", " \u2015")),
-    Step("URL code", "ترميز الروابط", "%", re.compile(r"(?:%[0-9A-Fa-f]{2})+"), _url),
-    Step("\\x code", "ترميز \\x", "\\x", re.compile(r"(?:\\x[0-9a-fA-F]{2})+"), _bytes),
-    Step("\\u code", "ترميز \\u", "u", re.compile(r"(?:\\u{1,3}[0-9a-fA-F]{4})+|(?:%u[0-9a-fA-F]{4})+"), _units),
+    Step("URL code", "ترميز الروابط", "%", re.compile(_row(r"%[0-9A-Fa-f]{2}")), _url),
+    Step("\\x code", "ترميز \\x", "\\x", re.compile(_row(r"\\x[0-9a-fA-F]{2}")), _bytes),
+    Step("\\u code", "ترميز \\u", "\\u", re.compile(_row(r"\\u{1,3}[0-9a-fA-F]{4}") + "|" + _row("%u[0-9a-fA-F]{4}")),
+         _units, others=("%u",)),
     Step("long \\U code", "ترميز \\U الطويل", "\\", re.compile(
         r"\\U([0-9a-fA-F]{8})|\\[ux]\{([0-9a-fA-F]{1,6})\}|\\N\{U\+([0-9a-fA-F]{4,6})\}"
         # C# and CSS need no braces. Only codes that cannot be a space and a number, or a folder with a year
         r"|\\x(200[b-f]|202[a-e]|206[a-f]|feff|(?<=[A-Za-z]\\x)206[0-9](?=[A-Za-z]))"
         r"|\\(200[b-f]|202[a-e]|206[a-f]|feff)(?![0-9a-fA-F]) ?"), _long),
-    Step("octal code", "ترميز ثماني", "\\", re.compile(r"(?:\\[23][0-7]{2}){2,}"), _octal),
-    Step("mail bytes", "بايتات البريد", "=", re.compile(r"(?:=[89A-F][0-9A-F]){2,}"), _quoted),
+    Step("octal code", "ترميز ثماني", "\\", re.compile(_row(r"\\[23][0-7]{2}", "+")), _octal),
+    Step("mail bytes", "بايتات البريد", "=", re.compile(_row("=[89A-F][0-9A-F]", "+")), _quoted),
     Step("<U+> code", "ترميز <U+>", "<U+", re.compile(r"<U\+([0-9A-Fa-f]{4,6})>"),
          lambda m: _char(int(m[1], 16)) or m[0]),
     Step("HTML code", "ترميز HTML", "&", re.compile(
@@ -273,6 +282,17 @@ def _back(spans, place, end):
             return before_end if end else before
         shift = before_end - stop
     return place + shift
+
+
+def stored_place(text, way, start, end):
+    """Where the finding at start:end of the decoded text is in the stored text."""
+    maps = []
+    for step in way:
+        text, spans = _redo(text, *step)
+        maps.append(spans)
+    for spans in reversed(maps):
+        start, end = _back(spans, start, False), _back(spans, end, True)
+    return start, end
 
 
 def history(text, way, start, end):

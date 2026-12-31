@@ -54,10 +54,10 @@ class Check:
     plain: bool = False         # also run on plain English text (most checks look for special characters)
 
     def find(self, text):
+        if self.only_with and self.only_with.isdisjoint(rare(text)):
+            return self.also(text) if self.also else None
         if self.finder:
             return self.finder(text)
-        if self.only_with and self.only_with.isdisjoint(rare(text)):
-            return None
         m = _compiled(self.pattern, self.flags).search(text)
         for _ in range(FINE_LIMIT):                     # after that many, a match counts whatever it is
             if not (m and self.fine and self.fine(text, m)):
@@ -131,7 +131,7 @@ CHECKS = [
           "A Latin word contains a letter from another alphabet, or a fancy version of a letter, that looks the same.",
           "حروف متشابهة من أبجدية أخرى",
           "كلمة لاتينية تحتوي على حرف من أبجدية أخرى، أو على شكل مزخرف من الحرف، يبدو مثله.",
-          rf"[A-Za-z][{LOOKALIKE}]|[{LOOKALIKE}][A-Za-z]", also=disguise.letters),
+          rf"[A-Za-z][{LOOKALIKE}]|[{LOOKALIKE}][A-Za-z]", only_with=frozenset(LOOKALIKE), also=disguise.letters),
     Check("digit-in-word", "medium", "Arabic digit inside a Latin word",
           "Some Arabic digits look like letters, for example \u0665 and o.",
           "رقم عربي داخل كلمة لاتينية",
@@ -141,7 +141,8 @@ CHECKS = [
           "Tatweel, a vowel mark or a similar sign splits a Latin word, so searches and rules for the word miss it.",
           "علامة من كتابة أخرى داخل كلمة لاتينية",
           "تطويل أو حركة أو علامة مشابهة تقسم كلمة لاتينية، فلا يتعرّف عليها البحث ولا القواعد.",
-          "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]", also=disguise.marks),
+          "[A-Za-z0-9][\u0640\u064b-\u065f\u0670]+[A-Za-z0-9]", also=disguise.marks,
+          only_with=frozenset("\u0640\u0670") | {chr(c) for c in range(0x64B, 0x660)}),
     Check("arabic-port", "medium", "Port or address in Arabic or other digits",
           "Some programs read these digits as normal numbers, but a search for the normal number misses them.",
           "منفذ أو عنوان بأرقام عربية أو غيرها",
@@ -156,12 +157,13 @@ CHECKS = [
           "Some Windows programs quietly turn wide characters into normal ones. Rules see them as different.",
           "حروف عريضة داخل أمر أو عنوان",
           "بعض برامج ويندوز تحوّل الحروف العريضة إلى عادية دون تنبيه، بينما تراها القواعد مختلفة.",
-          "[\uff01-\uff5e]", unless="[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]"),
+          "[\uff01-\uff5e]", unless="[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]",
+          only_with=frozenset(map(chr, range(0xFF01, 0xFF5F)))),
     Check("odd-dash", "medium", "Unusual dash in a PowerShell command",
           "PowerShell accepts long dashes as a normal dash. A rule that searches for the normal one can miss it.",
           "شرطة غير معتادة في أمر PowerShell",
           "يقبل PowerShell الشرطات الطويلة كأنها عادية، وقد لا تكتشفها القواعد التي تبحث عن الشرطة العادية.",
-          "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh"),
+          "\\s[\u2013\u2014\u2015][A-Za-z]", needs="powershell|pwsh", only_with=frozenset("\u2013\u2014\u2015")),
     Check("imitates-program", "high", "Name disguised as a known program or folder",
           "The word looks like the name of a program that attackers use or imitate, or of a Windows folder, but it is "
           "stored with different characters. Searches and rules for the real name miss it.",
@@ -187,24 +189,28 @@ CHECKS = [
           "so it has no clear reason to be there.",
           "رمز اتجاه دون نص عربي",
           "رموز الاتجاه طبيعية مع العربية أو العبرية، لكن لا يوجد هنا نص منهما، فلا سبب واضح لوجودها.",
-          "", finder=lambda text: _direction(text)),
+          "", finder=lambda text: _direction(text), only_with=frozenset(DIRECTION)),
     Check("overwritten-line", "medium", "Line that overwrites itself",
           "A carriage return in the middle makes a terminal draw the end of the line over the beginning.",
           "سطر يكتب فوق نفسه",
           "رمز الرجوع في منتصف السطر يجعل الطرفية تعرض نهايته فوق بدايته.",
           # not when only a quote, or a \n written as text, follows: scripts and recorded keys look like that
           r"[^\r\n]\r(?!\\n|[\"']?(?:[\r\n]|$))[^\r\n]", only_with=frozenset("\r")),
-    Check("swapped-names", "low", "Names may appear swapped",
-          "Two Arabic names side by side are drawn right to left, so source and destination can look swapped. "
-          "This is often normal: check the real order.",
-          "قد تظهر الأسماء معكوسة",
+    Check("swapped-names", "low", "Names may appear swapped in a copy that deletes",
+          "Two Arabic names side by side are drawn right to left, so source and destination can look swapped. This "
+          "command also deletes files in one of them, so mixing them up can wipe a folder.",
+          "قد تظهر الأسماء معكوسة في نسخ يحذف الملفات",
           "اسمان عربيان متجاوران يُعرضان من اليمين إلى اليسار، فقد يبدو المصدر والوجهة معكوسين. "
-          "هذا طبيعي غالبًا: تحقّق من الترتيب الحقيقي.",
+          "وهذا الأمر يحذف ملفات من أحدهما، فقد يؤدي الخلط بينهما إلى مسح مجلد كامل.",
           "", finder=lambda text: _swapped(text)),
 ]
 # invoice.txt, a character where some programs stop reading, .exe
 _ENDED = re.compile(rf"\w\.[a-z0-9]{{2,5}}[\x00\x0b\x0c\x85\u2028\u2029]{PROGRAM}", re.I)
-_COPY = re.compile(r"(?<!- )\b(?:robocopy|xcopy|copy|move|ren|cp|mv|rsync|scp)(?:\.exe)?(?:\\*\")?\s", re.I)
+_COPY = re.compile(r"(?<!- )\b(?:robocopy|rsync|rclone)(?:\.exe)?(?:\\*\")?\s", re.I)
+# What makes such a copy delete files. An ordinary copy, move or rename of two Arabic names is everyday work: nothing
+# in it is disguised, and mixing up the names does no harm to a folder.
+_DELETES = re.compile(r"\s(?:[/-](?:mir|purge|move?)|--(?:del|delete|remove-source-files)(?:-[a-z]{1,20})?|sync|move)"
+                      r"(?=[\s\\\"',<]|$)", re.I)
 # "in quotes" or \"in quotes\" or 'in quotes', or up to a space
 _VALUE = re.compile(r"\\*\"[^\"]*\"|'[^'\n]*'|[^\s\"<]+")
 # The end of the command inside a longer record: ", "User": in JSON, or " User=" in key="value" lines
@@ -273,15 +279,18 @@ def _direction(text):
 
 
 def _swapped(text):
-    """Two values side by side with right-to-left letters and no Latin letter between those letters."""
-    done = 0
+    """Two values side by side with right-to-left letters and no Latin letter between those letters, in a command that
+    deletes what is not in the other folder, or what it copied."""
+    done, lower = 0, text.lower()
+    if "robocopy" not in lower and "rsync" not in lower and "rclone" not in lower:      # much faster than the pattern
+        return None
     for command in _COPY.finditer(text):
         if command.start() < done:                      # already looked at, after an earlier command word
             continue
-        start, done = command.end(), command.end() + 300
+        start, done = command.end(), command.end() + 1000
         if field := _NEXT_FIELD.search(text, start, done):
             done = field.start() + 1                    # with its quote, which closes the last value
-        if not _RTL.search(text, start, done):
+        if not _RTL.search(text, start, done) or not _DELETES.search(text, start - 1, done):
             continue
         before = None
         for m in _VALUE.finditer(text, start, done):
@@ -311,8 +320,21 @@ ENGLISH = [BY_ID["padded-extension"], BY_ID["terminal-codes"], BY_ID["overwritte
            BY_ID["hidden-in-word"], BY_ID["odd-space"]]
 
 
+_groups = {}
+
+
+def for_rare(chars):
+    """The checks for a text with these characters from outside the English keyboard. Most checks need one of a few
+    special characters. Ordinary Arabic has none of them, so for such text all those checks are left out at once."""
+    if not _groups:
+        _groups["special"] = frozenset().union(*(c.only_with for c in CHECKS if c.only_with))
+        _groups["ordinary"] = [c for c in CHECKS if not c.only_with or c.also]
+    return _groups["ordinary"] if _groups["special"].isdisjoint(chars) else CHECKS
+
+
 def register(checks):
     """Adds a team's own checks (see config.py). Safe to call more than once."""
+    _groups.clear()
     for c in checks:
         if c.id not in BY_ID:
             CHECKS.append(c)

@@ -1,5 +1,22 @@
 # Changes
 
+## 1.0.0 (not released yet)
+
+**Fewer false alarms, and faster**
+
+- "Names may appear swapped" only looks at copies that delete files: `robocopy /MIR`, `/PURGE`, `/MOV` and `/MOVE`, `rsync
+  --delete` and `--remove-source-files`, `rclone sync` and `move`. The 191 false alarms on 20,000 harmless events are
+  gone. **An ordinary copy, move or rename of two Arabic names is no longer reported.**
+- Ordinary Arabic text skips every check that cannot match it. Reading text, CSV and JSON lines is about 1.4 to 1.7 times as
+  fast as 0.8.0 (0.9.0 was slower than 0.8.0).
+
+**For the analyst** ([docs/output.md](docs/output.md), schema 1.1)
+
+- Every finding has an id that is the same in every scan, and an incident id for everything found in one record.
+- Why it has its severity, what is stored next to what a person sees, how to contain and verify, all in English and Arabic.
+- Ready searches for the same text in KQL, EQL and SPL. Text from the log cannot change them.
+- CSV: text after a space or a wide sign can no longer start a spreadsheet formula.
+
 ## 0.9.0 (30 December 2026)
 
 **Know before you update**

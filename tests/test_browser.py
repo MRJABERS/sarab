@@ -56,7 +56,7 @@ class PageTests(unittest.TestCase):
         self.b.wait("document.querySelectorAll('article').length > 2")
         self.b.run("document.querySelectorAll('article details').forEach(d => { d.open = true })")
         self.b.wait("document.querySelectorAll('.body').length === document.querySelectorAll('article').length")
-        self.b.run("document.querySelectorAll('.steps').forEach(d => { d.open = true })")
+        self.b.run("document.querySelectorAll('.steps,.next').forEach(d => { d.open = true })")
         self.b.wait("document.querySelectorAll('.steps .cells').length === 2 * document.querySelectorAll('.steps').length")
 
     def quiet(self):
@@ -74,6 +74,15 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.b.run("[...document.querySelectorAll('#list a')].filter(a => !a.href.startsWith('https://') "
                                     "|| a.rel !== 'noopener noreferrer').length"), 0)
         self.quiet()
+
+    def test_next_steps_and_searches(self):
+        self.scan()
+        text = self.b.run("document.querySelector('.next').textContent")
+        self.assertRegex(text, "SF-[0-9a-f]{16}.*SI-[0-9a-f]{16}")
+        for part in ("Contain", "Verify", "matches regex", "any where", "index=*"):
+            self.assertIn(part, text)
+        self.assertEqual(self.b.run("document.querySelectorAll('.next').length"),
+                         self.b.run("document.querySelectorAll('article').length"))
 
     def test_the_policy_stops_a_script_that_gets_in_anyway(self):
         self.b.open(self.home)

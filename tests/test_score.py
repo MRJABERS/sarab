@@ -38,7 +38,7 @@ class ScoreTests(unittest.TestCase):
         rule = Rule(("arabic-port",), "", "", "", "", "checked")
         f, = finds(allow=lambda f, file: reason([rule], f, file), **pair)
         self.assertEqual(f.signals, ["program"])
-        copy = finds(Image=LOOKALIKE, CommandLine="copy ملف سجل")
+        copy = finds(Image=LOOKALIKE, CommandLine="robocopy ملف سجل /MIR")
         self.assertEqual({f.check: "another" in f.signals for f in copy}, {"lookalike-letters": False, "swapped-names": True})
         self.assertEqual([f.severity for f in copy if f.check == "swapped-names"], ["low"])
 

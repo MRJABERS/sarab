@@ -22,6 +22,7 @@ from .display import reveal
 from .hashes import shown
 from .readers import read_line
 from .scan import scan
+from .triage import ids
 
 CEF_SEVERITY = {"high": 8, "medium": 5, "low": 3}
 MAX_LINE = 1024 * 1024                  # a line longer than this is checked in pieces
@@ -43,7 +44,7 @@ def cef(name, finding):
     c, a = BY_ID[finding.check], ADVICE[finding.check]
     ext = {"msg": reveal(finding.text), "fname": reveal(name), "cs1Label": "field", "cs1": reveal(finding.field),
            "cs2Label": "where", "cs2": reveal(finding.where), "cs3Label": "technique", "cs3": a.technique,
-           "cs4Label": "todo", "cs4": a.todo, "cn1Label": "score", "cn1": finding.score}
+           "cs4Label": "todo", "cs4": a.todo, "cn1Label": "score", "cn1": finding.score, "externalId": ids(finding)[0]}
     for f in shown(finding.files):                      # only the disguised file: fileHash has no room for a name
         if f["flagged"]:
             ext["fileHash"] = f["hash"]

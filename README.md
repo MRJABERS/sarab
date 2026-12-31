@@ -178,7 +178,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0         # needed for base
-      - uses: MRJABERS/sarab@v0.9.0
+      - uses: MRJABERS/sarab@v1.0.0
         with:
           base: origin/${{ github.base_ref }}      # only what the pull request adds; leave it out to check everything
           fail-on: high                            # or medium, low, never
@@ -197,7 +197,7 @@ Or before every commit, with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/MRJABERS/sarab
-    rev: v0.9.0
+    rev: v1.0.0
     hooks:
       - id: sarab-code
 ```
@@ -456,8 +456,9 @@ Smaller checks from earlier versions:
 - The rules for SIEMs know fewer characters than the scanner, because a SIEM rule cannot work out what a word looks
   like. For full coverage, run `sarab scan` or `sarab watch` and send the findings to your SIEM.
 - The real logs above are mostly in English, so they say little about false alarms on real Arabic logs.
-- The swapped folders rule only looks at `robocopy` with an option that deletes. An ordinary copy between two
-  Arabic folders looks the same on screen but is normal, so only the scanner mentions it, as low.
+- Swapped folder names only count in a command that deletes files: `robocopy /MIR`, `rsync --delete`, `rclone sync` and
+  similar (in the rules, only `robocopy`). An ordinary copy, move or rename between two Arabic names looks the same on
+  screen but is normal, so Sarab says nothing about it.
 - It has been tested in Wazuh 5.0.0 and Elastic 9.6.0 only, with made-up events sent through Wazuh's
   rule tester and loaded straight into Elasticsearch, not through real agents. Other SIEMs may clean or
   draw text differently.
