@@ -49,9 +49,9 @@ This page lists how each part of Sarab was tested, and what has not been confirm
 
 [sinks.md](sinks.md) describes how to test your own server.
 
-## Open before 1.0.0
+## Open checks
 
-These checks need a person, an account or permission to use real data:
+These were not done for 1.0.0, because they need a person, an account or permission to use real data:
 
 - Save a report as PDF through the Windows print dialog.
 - Post test findings to a live Slack or Teams channel, as described in [sinks.md](sinks.md).

@@ -1,6 +1,6 @@
 # Changes
 
-## 1.0.0 (not released yet)
+## 1.0.0 (31 December 2026)
 
 **Detection**
 
