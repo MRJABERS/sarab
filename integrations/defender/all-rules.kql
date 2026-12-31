@@ -1,0 +1,18 @@
+// All of Sarab's rules for process events. Save it as one custom detection: see README.md
+DeviceProcessEvents
+| where Timestamp > ago(1h)
+| extend SarabRule = case(
+    ProcessCommandLine matches regex "[A-Za-z][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z0-9]|[0-9][\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]+[A-Za-z]", "arabic_digit_inside_latin_word",
+    ProcessCommandLine matches regex "(?i)\\s--?(l|r|local|remote)?-?p(ort)?[ =:]?[\"']?[\\x{0660}-\\x{0669}\\x{06F0}-\\x{06F9}]{2,5}([\"'\\s]|$)", "arabic_digits_as_port",
+    ProcessCommandLine matches regex "[A-Za-z0-9][\\x{0640}\\x{064B}-\\x{065F}\\x{0670}]+[A-Za-z0-9]", "arabic_mark_inside_latin_word",
+    FolderPath matches regex "[\\x{3164}\\x{2800}\\x{FFA0}\\x{115F}\\x{1160}]{2,}\\.[A-Za-z0-9]+$", "blank_padding_before_file_ending",
+    ProcessCommandLine matches regex "[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^/\\s]*\\.(sh|py|pl|elf|run|bin)(\\s|$)", "direction_control_in_linux_script",
+    FolderPath matches regex "[\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}][^\\\\]*$", "direction_control_in_program_name",
+    ProcessCommandLine matches regex "[A-Za-z0-9][\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9./\\\\_:@=+-]|(^|[ ./\\\\_:@=+(\"-])[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}]+[A-Za-z0-9]", "hidden_character_inside_latin_word",
+    ProcessCommandLine matches regex "(?i)(powershell|pwsh).*\\s[\\x{2013}-\\x{2015}][A-Za-z]", "long_dash_in_powershell",
+    ProcessCommandLine matches regex "[A-Za-z][\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}]|[\\x{0391}\\x{0392}\\x{0395}\\x{0396}\\x{0397}\\x{0399}\\x{039A}\\x{039C}\\x{039D}\\x{039F}\\x{03A1}\\x{03A4}\\x{03A5}\\x{03A7}\\x{03BF}\\x{0405}\\x{0406}\\x{0408}\\x{0410}\\x{0412}\\x{0415}\\x{041A}\\x{041C}\\x{041D}\\x{041E}\\x{0420}\\x{0421}\\x{0422}\\x{0425}\\x{0430}\\x{0435}\\x{043E}\\x{0440}\\x{0441}\\x{0443}\\x{0445}\\x{0455}\\x{0456}\\x{0458}\\x{04BB}\\x{04CF}\\x{0501}\\x{051B}\\x{051D}][A-Za-z]", "lookalike_letter_inside_latin_word",
+    ProcessCommandLine matches regex "[rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\"?\\s+(\"[^\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\"A-Za-z]*\"|[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}][^\\s\"A-Za-z]*)\\s+\"?[^\\s\"A-Za-z\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}]*[\\x{0590}-\\x{08FF}\\x{FB1D}-\\x{FDFF}\\x{FE70}-\\x{FEFC}].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?)(\\s|$)", "swapped_names_in_destructive_copy",
+    ProcessCommandLine matches regex "\\x{001B}\\[[0-9;]*[A-HJKSTfsu]|\\x{001B}\\[([0-9;]*;)?8m", "terminal_codes_in_command",
+    ProcessCommandLine matches regex "[hH][tT][tT][pP][sS]?://[^/\\s]*[\\x{FF01}-\\x{FF5E}]", "wide_characters_in_web_address",
+    "")
+| where SarabRule != ""

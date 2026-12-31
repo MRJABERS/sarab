@@ -7,7 +7,7 @@ Sarab gives your SIEM two things. The **rules** (`sarab rules --to splunk`) run 
 
 | Pack | Rules | Tested in | Not tested |
 |---|---|---|---|
-| `elastic-eql`, `elastic-lucene` | 14 of 14 | the real Elasticsearch 9.6.0 | inside Kibana's own pages, and as alert rules |
+| `elastic-eql`, `elastic-lucene` | 14 of 14 | the real Elasticsearch 9.6.0; the EQL rules also in Kibana, with their alerts | other log sources than the test events |
 | Wazuh (`lab/wazuh`) | 14 of 14 | the real Wazuh 5.0.0, on 29 December 2026 | other log sources than Sysmon, auditd and Apache |
 | `defender` | 12 of 14 | the patterns in RE2, Microsoft's kind of regex engine | the real product |
 | `sentinel-web` | the 2 web rules | the patterns in RE2 | the real product |
@@ -26,8 +26,8 @@ On every change GitHub:
 - runs every pack on the tricks and the harmless events, in the engine named above
 - starts the real Elasticsearch and runs both Elastic packs in it
 
-**Before you use a pack, check the field names on your own logs.** They differ between setups, and no test here can see
-that. In QRadar, add `LAST 24 HOURS` or another time: without one, a search reads only the last 5 minutes.
+**Before you use a pack, check it on your own logs**: [one paste, and each line says PASS or FAIL](siem-validation.md).
+Field names differ between setups, and no test here can see that. In QRadar, add `LAST 24 HOURS` or another time: without one, a search reads only the last 5 minutes.
 
 Two things the vendors' pages do not say, so check them first in the real product:
 

@@ -59,7 +59,8 @@ you ask for it:
 | `sarab watch --syslog` or `--webhook` | each finding, with its text from the log | the one address you named |
 
 No settings file can turn on VirusTotal. The key is read from the environment or the page, kept in memory, and never
-printed. Error messages do not show the webhook address.
+printed. Error messages do not show the webhook address. Chat messages hide what looks like a password or key, and their
+links do not work ([how](sinks.md)). Syslog gets the whole text.
 
 **Reaching the wrong machine (SSRF).** `sarab watch` looks at the address a name really leads to, each time it connects.
 Addresses inside your own network need `--allow-private`. Link-local and cloud metadata addresses are always refused.
@@ -71,6 +72,13 @@ not come from its own page.
 **Watching without gaps.** With `--state`, a restart or a rotated log loses no line. If an old log is gone, Sarab says that
 lines may be missing. The state file holds findings that still wait to be sent, so only its owner can read it (on
 Windows, it has the rights of its folder).
+
+**Silent failure.** `sarab watch` counts every line it could not check and every finding it could not send, and writes the
+numbers every hour and at the end. `--heartbeat` sends them to the SIEM too, so an alarm there can say that Sarab stopped.
+`sarab doctor` checks an installation without a network.
+
+**A search that is made of the attacker's text.** Findings come with ready searches for your SIEM. Only letters, digits and a
+few harmless signs are copied into them, and everything else becomes a code.
 
 **What Sarab is made of.** GitHub builds and tests every change with actions pinned to a commit, checks the packages for
 known weaknesses, and runs CodeQL. A release has SHA-256 sums and a list of everything in the app (SBOM). The container
@@ -85,6 +93,7 @@ runs as a normal user, and works read-only, without network and without rights.
 - **Another user on the same computer** can open the page of `sarab web` while it runs, and use a VirusTotal key you gave
   it, but not read the key. Do not run it on a shared server.
 - **The Windows app is not signed.** Compare its SHA-256 before the first start. The sum and the app come from the same
-  page, so this finds a damaged or swapped download, not a stolen GitHub account.
+  page, so this finds a damaged or swapped download, not a stolen GitHub account. You can
+  [build it yourself and compare](signing.md).
 - **A company proxy** set in the environment sees where `sarab watch --webhook` and `--virustotal` connect, and does the
   name lookup itself.

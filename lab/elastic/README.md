@@ -155,5 +155,6 @@ Elastic's EQL `regex` uses Lucene's patterns. Found in this lab:
   write. They were not collected by a real agent, which may store some fields differently.
 - Only Elastic's EQL rules were run. Its KQL, ES|QL and machine-learning rules, and the rules
   for cloud and network integrations, were not.
-- Sarab's converted rules were run as searches, not as alerting rules inside Kibana's Security app.
+- The [rules to import](../../integrations/elastic) ran as real alert rules in Kibana, but only on 20 test events
+  (`python validation.py --rules`, needs `--kibana`).
 - The Apache test used Elastic's pipeline on its own, not a full Elastic Agent.

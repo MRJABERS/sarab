@@ -11,8 +11,14 @@ There are two ways, and they work together:
 | [Microsoft Sentinel](sentinel) | one-click Azure template | CEF connector, with an alert rule |
 | [Palo Alto Cortex XSIAM and XDR](cortex) | correlation rules (JSON) | Broker VM syslog, with alert rules |
 | [Fortinet FortiSIEM](fortisiem) | its own Sigma import | syslog, with a parser and a rule |
-| [Wazuh](../lab/wazuh), [Elastic](../lab/elastic) | tested in the real products | CEF or JSON |
-| Splunk, QRadar, Defender | `sarab rules --to splunk` | CEF over syslog |
+| [Elastic Security](elastic) | detection rules to import | CEF or JSON |
+| [Splunk](splunk) | a small app | CEF over syslog |
+| [Microsoft Defender XDR](defender) | one query for a custom detection | - |
+| [IBM QRadar](qradar) | AQL searches | CEF over syslog |
+| [Wazuh](../lab/wazuh) | rules and a decoder in the lab | CEF or JSON |
+
+Each page says what you need, how to install it, and how to undo it. Then
+[check it with test events](../docs/siem-validation.md): one paste, and each line says PASS or FAIL.
 
 ```
 sarab watch /var/log/nginx/access.log --syslog YOUR-COLLECTOR:514 --allow-private
@@ -22,10 +28,12 @@ This sends CEF over UDP, which is not encrypted, so use it inside your own netwo
 
 ## What has been tested
 
-The Wazuh and Elastic labs run the real products. **The Sentinel, Cortex and FortiSIEM packages have not been
-run in those products yet**, because that needs a licence. What was checked instead:
+The Wazuh and Elastic labs run the real products. **The Sentinel, Defender, Cortex, FortiSIEM, Splunk and QRadar files
+have not been run in those products yet**, because that needs a licence or an account. What was checked instead:
 
-- Sentinel: every query with Microsoft's own Kusto parser, and every pattern in RE2, the regex engine Sentinel uses.
+- Sentinel and Defender: every query with Microsoft's own Kusto parser, and every pattern in RE2, their kind of regex
+  engine.
+- Splunk: every pattern in PCRE. QRadar: every pattern in Java's regex engine.
 - Cortex: every field against Palo Alto's API reference, and every pattern in RE2.
 - FortiSIEM: the parser's pattern against real `sarab watch` output, using Fortinet's published format.
 

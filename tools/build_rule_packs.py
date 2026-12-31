@@ -70,7 +70,7 @@ def splunk():
             """The converter starts from *, every event there is. Only events with the field can match."""
             query = super().convert(collection)[0]
             field = re.match(r"\*\n\| regex ([\w.-]+)=", query)[1]
-            return [f"{field}=*" + query[1:]]
+            return [visible(f"{field}=*" + query[1:], "\\\\")]
     return Backend(splunk_windows_pipeline() + cim), "pysigma-backend-splunk"
 
 

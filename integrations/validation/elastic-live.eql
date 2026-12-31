@@ -1,0 +1,17 @@
+// PASS: exactly 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14. FAIL: one is missing, or a 9x is there.
+any where (?process.command_line : "*SARAB-TEST*" or ?process.executable : "*SARAB-TEST*" or ?url.original : "*SARAB-TEST*" or ?user_agent.original : "*SARAB-TEST*") and (
+  ?process.command_line regex "(.*([A-Za-z][٠-٩۰-۹]+[A-Za-z0-9]).*)|(.*([0-9][٠-٩۰-۹]+[A-Za-z]).*)"
+  or ?process.command_line regex ".*(\\s--?([lL]|[rR]|[lL][oO][cC][aA][lL]|[rR][eE][mM][oO][tT][eE])?-?[pP]([oO][rR][tT])?[ =:]?[\\\"']?[٠-٩۰-۹]{2,5})(([\\\"'\\s]).*|())"
+  or ?process.command_line regex ".*([A-Za-z0-9][ـً-ٰٟ]+[A-Za-z0-9]).*"
+  or ?process.executable regex ".*([ㅤ⠀ﾠᅟᅠ]{2,}\\.[A-Za-z0-9]+)"
+  or ?url.original regex "(.*([‭‮]).*)|(.*(%[eE]2%80%[aA][dDeE]).*)|(.*(\\\\x[eE]2\\\\x80\\\\x[aA][dDeE]).*)"
+  or ?process.command_line regex ".*([؜‎‏‪-‮⁦-⁩][^/\\s]*\\.(sh|py|pl|elf|run|bin))((\\s).*|())"
+  or ?process.executable regex ".*([؜‎‏‪-‮⁦-⁩][^\\\\]*)"
+  or ?user_agent.original regex "(.*([­​-‍⁠﻿؜‎‏‪-‮⁦-⁩]).*)|(.*(\\\\x([eE]2\\\\x80\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\x81\\\\x[aA][06-9]|[cC]2\\\\x[aA][dD]|[dD]8\\\\x9[cC]|[eE][fF]\\\\x[bB][bB]\\\\x[bB][fF])).*)"
+  or ?process.command_line regex "(.*([A-Za-z0-9][­​-‍⁠﻿]+[A-Za-z0-9./\\\\_:\\@=+\\-]).*)|((()|.*([ ./\\\\_:\\@=+(\\\"\\-]))([­​-‍⁠﻿]+[A-Za-z0-9]).*)"
+  or ?process.command_line regex ".*(([pP][oO][wW][eE][rR][sS][hH][eE][lL][lL]|[pP][wW][sS][hH]).*\\s[–-―][A-Za-za-zA-Z]).*"
+  or ?process.command_line regex "(.*([A-Za-z][ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ]).*)|(.*([ΑΒΕΖΗΙΚΜΝΟΡΤΥΧοЅІЈАВЕКМНОРСТХаеорсухѕіјһӏԁԛԝ][A-Za-z]).*)"
+  or ?process.command_line regex ".*([rR][oO][bB][oO][cC][oO][pP][yY](\\.[eE][xX][eE])?\\\"?\\s+(\\\"[^\\\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\\\"A-Za-z]*\\\"|[^\\s\\\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ][^\\s\\\"A-Za-z]*)\\s+\\\"?[^\\s\\\"A-Za-z֐-ࣿיִ-﷿ﹰ-ﻼ]*[֐-ࣿיִ-﷿ﹰ-ﻼ].*\\s/([mM][iI][rR]|[pP][uU][rR][gG][eE]|[mM][oO][vV][eE]?))((\\s).*|())"
+  or ?process.command_line regex "(.*(\\[[0-9;]*[A-HJKSTfsu]).*)|(.*(\\[([0-9;]*;)?8m).*)"
+  or ?process.command_line regex ".*([hH][tT][tT][pP][sS]?://[^/\\s]*[！-～]).*"
+)

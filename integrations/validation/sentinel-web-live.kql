@@ -1,0 +1,20 @@
+// Sarab: do the test events arrive in Sentinel with web logs, and do the rules find them?
+// Every line must say PASS. NOT ARRIVED: this log source is not connected, or has other fields.
+let Wanted = datatable(Id:string, Expect:string) [
+  "05", "coded_direction_control_in_web_address",
+  "08", "hidden_character_in_user_agent",
+  "96", "none"
+];
+let Events = _Im_WebSession(starttime=ago(1d))
+| project Seen = TimeGenerated, Url, HttpUserAgent
+| extend Id = extract("SARAB-TEST-([0-9][0-9])", 1, strcat(Url, HttpUserAgent))
+| where isnotempty(Id);
+let Hits = union
+  (Events | where Url matches regex "[\\x{202D}\\x{202E}]|%[eE]2%80%[aA][dDeE]|\\\\x[eE]2\\\\x80\\\\x[aA][dDeE]" | extend Rule = "coded_direction_control_in_web_address"),
+  (Events | where HttpUserAgent matches regex "[\\x{00AD}\\x{200B}-\\x{200D}\\x{2060}\\x{FEFF}\\x{061C}\\x{200E}\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]|\\\\x([eE]2\\\\x80\\\\x(8[bcdefBCDEF]|[aA][a-eA-E])|[eE]2\\\\x81\\\\x[aA][06-9]|[cC]2\\\\x[aA][dD]|[dD]8\\\\x9[cC]|[eE][fF]\\\\x[bB][bB]\\\\x[bB][fF])" | extend Rule = "hidden_character_in_user_agent");
+Wanted
+| join kind=leftouter (Events | summarize Count = count() by Id) on Id
+| join kind=leftouter (Hits | summarize Got = strcat_array(make_set(Rule), ", ") by Id) on Id
+| extend Got = iff(isempty(Got), "none", Got)
+| project Result = case(isnull(Count), "NOT ARRIVED", Got == Expect, "PASS", "FAIL"), Id, Expect, Got
+| order by Result asc, Id asc

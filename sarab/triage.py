@@ -188,7 +188,8 @@ def hunt(finding):
     if finding.check.startswith("code-") or not finding.word:
         return {}
     web = _WEB.search(finding.field) is not None
-    sha256 = next((f["sha256"] for f in finding.files if f["flagged"] and "sha256" in f), "")
+    file = next((f for f in finding.files if f["flagged"]), {})
+    known = [(kind, file[kind]) for kind in ("sha256", "sha1", "md5") if kind in file]
     k = "(?i)" + _pattern(finding.word, lambda ch: f"\\\\x{{{ord(ch):04X}}}")
     if web:
         kql = (f'let bad = "{k}"; _Im_WebSession(starttime=ago(30d)) | where Url matches regex bad or '
@@ -200,19 +201,19 @@ def hunt(finding):
         kql = (f'let bad = "{k}"; union DeviceProcessEvents, DeviceFileEvents | where Timestamp > ago(30d) | where '
                "ProcessCommandLine matches regex bad or InitiatingProcessCommandLine matches regex bad or "
                "FolderPath matches "
-               "regex bad or FileName matches regex bad" + (f' or SHA256 == "{sha256}"' if sha256 else "")
+               "regex bad or FileName matches regex bad" + "".join(f' or {k.upper()} == "{v}"' for k, v in known)
                + " | project Timestamp, DeviceName, InitiatingProcessAccountName, FileName, FolderPath, "
                "ProcessCommandLine, "
-               "SHA256")
+               "SHA256, SHA1")
         fields = ("process.command_line", "process.executable", "process.parent.command_line", "file.path")
     # * and ? mean something in this kind of search. A ? fits any one character, so also itself.
     e = _pattern(finding.word, lambda ch: "?" if ch in "*?" else f"\\u{{{ord(ch):04x}}}")
     eql = "any where " + " or ".join(f'?{name} : "*{e}*"' for name in fields)
-    if sha256 and not web:
-        eql += f' or ?process.hash.sha256 == "{sha256}" or ?file.hash.sha256 == "{sha256}"'
+    if not web:
+        eql += "".join(f' or ?process.hash.{k} == "{v}" or ?file.hash.{k} == "{v}"' for k, v in known)
     # Splunk searches the event as it came in, and JSON writes a \ twice
     s = _pattern(finding.word, lambda ch: f"\\x{{{ord(ch):04X}}}" + ("{1,2}" if ch == "\\" else ""))
-    spl = f'index=* earliest=-30d | regex _raw="(?i){s}{"|" + sha256 if sha256 else ""}" ' \
+    spl = f'index=* earliest=-30d | regex _raw="(?i){s}{"".join("|" + v for _, v in known)}" ' \
           "| table _time, host, user, source, _raw"
     return {"kql": kql, "eql": eql, "spl": spl}
 

@@ -10,6 +10,41 @@
 - Ordinary Arabic text skips every check that cannot match it. Reading text, CSV and JSON lines is about 1.4 to 1.7 times as
   fast as 0.8.0 (0.9.0 was slower than 0.8.0).
 
+**`sarab watch` says how it is doing** ([docs/teams.md](docs/teams.md))
+
+- Every hour and at the end: lines checked and not checked, findings, bytes behind, rotations, and what each server took.
+  `--heartbeat SECONDS` changes how often, and then also sends a CEF event `heartbeat` to `--syslog`.
+- A log that cannot be opened, a line that breaks a check, half a line at the end, and chat messages over the limit are all
+  named and counted. Before, the first two were silent or ended the watching.
+- Fixed: when Sarab had read only a few bytes of a log before it was rotated, it could take an older file that starts the
+  same for that log, and report several days again.
+
+**`sarab doctor`** checks in one go that everything is ready: the packages, the rules and packs, the scanner, your settings,
+allow files that end soon, and the state file. Offline, unless you add `--online`.
+
+**Sending findings** ([docs/sinks.md](docs/sinks.md))
+
+- Microsoft Teams gets a card, the format for its workflows. Microsoft ended the older connectors in May 2026. Sarab knows
+  Microsoft's addresses; `--webhook-format teams` is for others.
+- Chat messages hide passwords and keys, and links in them do not work. They end with the finding's id.
+- A text that was cut says how much is missing, and one value in a syslog message has at most 4,000 characters.
+- `python tools/check_sinks.py` tries everything from end to end on your own computer.
+
+**For your SIEM** ([integrations](integrations))
+
+- [A check with test events](docs/siem-validation.md): 20 harmless events, and one search for each product that says PASS or
+  FAIL. Run in the real Elastic; the others still wait for someone with the product.
+- New: Elastic detection rules to import, a small Splunk app, and one query for a Defender custom detection. All start
+  switched off. Each page says what you need, how to install it and how to undo it.
+- The Splunk pack writes hidden characters as codes, so they cannot get lost when you copy a search.
+
+**The Windows app**
+
+- The same source gives the same zip, byte for byte, so anyone can [build it and compare](docs/signing.md). GitHub checks
+  that on every change. The app is still not signed; that page has the steps.
+
+[What was tested where](docs/support.md), and what still waits for a real SIEM.
+
 **For the analyst** ([docs/output.md](docs/output.md), schema 1.1)
 
 - Every finding has an id that is the same in every scan, and an incident id for everything found in one record.

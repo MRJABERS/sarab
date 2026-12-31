@@ -6,6 +6,9 @@ Builds the ready-to-import SIEM packages in integrations/ from Sarab's rule pack
   sentinel/azuredeploy.json          an Azure template: one scheduled analytics rule per Sarab rule
   cortex/correlation-rules.json      correlation rules for Cortex XSIAM and Cortex XDR
   cortex/sarab-findings-rules.json   alerts from what `sarab watch --syslog` sends
+  elastic/sarab-rules.ndjson         detection rules for Kibana, switched off until you switch them on
+  splunk/sarab_rules/default/        a Splunk app with one saved search per rule, also switched off
+  defender/all-rules.kql             all rules in one query, for one custom detection
 
 Hidden characters in the patterns are written as codes such as \\x{202E}, so people can see what they paste.
 """
@@ -26,6 +29,7 @@ LINK = "https://github.com/MRJABERS/sarab"
 TECHNIQUES = {"T1027": "Obfuscated Files or Information", "T1036": "Masquerading",
               "T1036.002": "Masquerading: Right-to-Left Override", "T1036.007": "Masquerading: Double File Extension",
               "T1059.001": "Command and Scripting Interpreter: PowerShell", "T1564": "Hide Artifacts"}
+PARENT = {"T1059": "Command and Scripting Interpreter"}                      # of a part that has no rule of its own
 SENTINEL_TACTIC = {"T1059.001": "Execution"}                                 # the others are Defense Evasion
 CORTEX_TACTIC = {"DefenseEvasion": "TA0005 - Defense Evasion", "Execution": "TA0002 - Execution"}
 
@@ -96,7 +100,7 @@ def sentinel_rule(name, kind, title, description, level, techniques, query, cond
 
 
 FINDINGS = """CommonSecurityLog
-| where DeviceVendor == "MRJABERS" and DeviceProduct == "Sarab"
+| where DeviceVendor == "MRJABERS" and DeviceProduct == "Sarab" and DeviceEventClassID != "heartbeat"
 | extend SarabSeverity = case(LogSeverity == "8", "High", LogSeverity == "5", "Medium", "Low"),
          Technique = DeviceCustomString3, WhatToDo = DeviceCustomString4, LogFile = FileName"""
 
@@ -176,18 +180,98 @@ def cortex():
     return made, found
 
 
-def write(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+# --- Elastic Security
+
+TACTIC_NAME = {"DefenseEvasion": ("TA0005", "Defense Evasion"), "Execution": ("TA0002", "Execution")}
+ELASTIC_INDEX = ["logs-*", "winlogbeat-*", "auditbeat-*", "filebeat-*"]
+
+
+def elastic_threat(techniques):
+    """ATT&CK the way Kibana stores it: tactics, their techniques, and the parts of those."""
+    tactics = {}
+    for t in techniques:
+        main = t.split(".")[0]
+        entry = tactics.setdefault(SENTINEL_TACTIC.get(t, "DefenseEvasion"), {}).setdefault(main, [])
+        if t != main:
+            entry.append({"id": t, "name": TECHNIQUES[t].split(": ")[-1],
+                          "reference": f"https://attack.mitre.org/techniques/{t.replace('.', '/')}/"})
+    return [{"framework": "MITRE ATT&CK",
+             "tactic": {"id": TACTIC_NAME[tactic][0], "name": TACTIC_NAME[tactic][1],
+                        "reference": f"https://attack.mitre.org/tactics/{TACTIC_NAME[tactic][0]}/"},
+             "technique": [{"id": main, "name": PARENT.get(main) or TECHNIQUES[main],
+                            "reference": f"https://attack.mitre.org/techniques/{main}/", "subtechnique": parts}
+                           for main, parts in found.items()]} for tactic, found in tactics.items()]
+
+
+def elastic():
+    meta, made = rules(), []
+    for rule in packs.load("elastic-eql")["rules"]:
+        title, description, level, techniques = meta[rule["file"]]
+        made.append({
+            "rule_id": stable_id("elastic", rule["file"]), "name": f"Sarab: {title}", "description": description,
+            "type": "eql", "language": "eql", "query": rule["query"], "index": ELASTIC_INDEX,
+            "severity": level, "risk_score": {"high": 73, "medium": 47, "low": 21}[level],
+            "interval": "5m", "from": "now-10m", "to": "now", "enabled": False, "max_signals": 100,
+            "tags": ["Sarab"], "references": [LINK], "author": ["MRJABERS"], "license": "AGPL-3.0-only",
+            "threat": elastic_threat(techniques)})
+    return "".join(json.dumps(r) + "\n" for r in made)
+
+
+# --- Splunk
+
+SPLUNK = "splunk/sarab_rules/default"
+
+
+def splunk():
+    """{file name: text} of a small Splunk app. Deleting its folder removes everything."""
+    from sarab import __version__
+    meta = rules()
+    searches = ["# One search per rule, every 10 minutes. All are off. Switch one on under",
+                "# Settings > Searches, reports, and alerts > Edit > Enable."]
+    for rule in packs.load("splunk")["rules"]:
+        title, description, level, techniques = meta[rule["file"]]
+        first, rest = rule["query"].split("\n", 1)
+        macro = "sarab_web_index" if first.startswith(("url", "http_user_agent")) else "sarab_process_index"
+        searches += ["", f"[Sarab: {title}]", f"description = {description} {' '.join(techniques)}",
+                     f"search = `{macro}` {first} {rest}", "disabled = 1", "enableSched = 1",
+                     "cron_schedule = */10 * * * *", "dispatch.earliest_time = -11m@m",
+                     "dispatch.latest_time = -1m@m", "counttype = number of events", "relation = greater than",
+                     "quantity = 0", "alert.track = 1",
+                     f"alert.severity = {({'high': 4, 'medium': 3, 'low': 2})[level]}"]
+    return {
+        "app.conf": f"[install]\nis_configured = 0\n\n[ui]\nis_visible = 0\nlabel = Sarab rules\n\n[launcher]\n"
+                    f"author = MRJABERS\ndescription = Finds text that does not mean what it shows. {LINK}\n"
+                    f"version = {__version__}\n",
+        "macros.conf": "# Where your logs are. Put your own index here, for example: index=sysmon\n"
+                       "[sarab_process_index]\ndefinition = index=*\n\n[sarab_web_index]\ndefinition = index=*\n",
+        "savedsearches.conf": "\n".join(searches) + "\n"}
+
+
+# --- Microsoft Defender XDR
+
+def defender():
+    """One query with every rule, because each custom detection has to be made by hand."""
+    parts = [(rule["file"].removesuffix(".yml"), rule["query"].split("| where ", 1)[1])
+             for rule in packs.load("defender")["rules"] if "query" in rule]
+    return ("// All of Sarab's rules for process events. Save it as one custom detection: see README.md\n"
+            "DeviceProcessEvents\n| where Timestamp > ago(1h)\n| extend SarabRule = case(\n"
+            + "".join(f'    {condition}, "{name}",\n' for name, condition in parts)
+            + '    "")\n| where SarabRule != ""\n')
 
 
 def files():
+    """{path: text} of everything in integrations/ that is made from the rules."""
     made, found = cortex()
-    return {OUT / "sentinel" / "azuredeploy.json": sentinel(), OUT / "cortex" / "correlation-rules.json": made,
-            OUT / "cortex" / "sarab-findings-rules.json": found}
+    as_json = {"sentinel/azuredeploy.json": sentinel(), "cortex/correlation-rules.json": made,
+               "cortex/sarab-findings-rules.json": found}
+    texts = {name: json.dumps(data, indent=2) + "\n" for name, data in as_json.items()}
+    texts |= {"elastic/sarab-rules.ndjson": elastic(), "defender/all-rules.kql": defender()}
+    texts |= {f"{SPLUNK}/{name}": text for name, text in splunk().items()}
+    return {OUT / name: text for name, text in texts.items()}
 
 
 if __name__ == "__main__":
-    for path, data in files().items():
-        write(path, data)
-        print(f"{path.relative_to(ROOT)}: {len(data['resources'] if 'resources' in data else data)} rules")
+    for path, text in files().items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        print(path.relative_to(ROOT).as_posix())

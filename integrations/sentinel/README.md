@@ -22,4 +22,9 @@ To send the scanner's findings, point Sarab at the Linux machine that forwards y
 sarab watch app.jsonl --syslog YOUR-CEF-FORWARDER:514 --allow-private
 ```
 
+**Check it** with the [test events](../../docs/siem-validation.md#microsoft-defender-and-sentinel).
+
+**Undo:** Analytics > Active rules, search for `Sarab:`, then disable or delete the rules. Deleting the deployment in
+Azure does not remove them.
+
 Not run in a real Sentinel workspace yet: see [what has been tested](../README.md#what-has-been-tested).

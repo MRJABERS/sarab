@@ -176,6 +176,36 @@ class RestartTests(Folder):
                         self.assertFalse(follower.missed)
                     self.assertEqual(read, ["two", "three", "four", "five", "six", "seven"])
 
+    def test_files_that_start_the_same(self):
+        """Every day starts with the same line. Only that line was read when the log was rotated."""
+        for live in (True, False):
+            with self.subTest(live=live):
+                for path in self.root.iterdir():
+                    path.unlink()
+                day = 1_798_000_000 * 10**9
+                for n in (3, 2, 1):
+                    old = self.root / f"app.log.{n}"
+                    old.write_bytes(b"#start\nold %d\n" % n)
+                    os.utime(old, ns=(day - n * 10**9, day - n * 10**9))
+                self.log.write_bytes(b"")
+                os.utime(self.log, ns=(day, day))
+                follower = watch.Follower(self.log)
+                self.add("#start\n")
+                self.assertEqual([line for _, line in follower.lines()], [b"#start"])
+                spot = follower.place()
+                if not live:
+                    follower.file.close()
+                self.add("last\n")
+                for n in (3, 2, 1):
+                    (self.root / f"app.log.{n}").rename(self.root / f"app.log.{n + 1}")
+                shutil.copy(self.log, self.root / "app.log.1")
+                self.log.write_bytes(b"")
+                self.add("new\n")
+                follower = follower if live else watch.Follower(self.log, place=spot)
+                self.assertEqual([line for _, line in follower.lines()], [b"last", b"new"])
+                self.assertFalse(follower.missed)
+                follower.file.close()
+
     def test_the_old_file_is_gone(self):
         self.add(trick(1))
         self.watch("--from-start")

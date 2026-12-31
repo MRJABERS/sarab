@@ -21,6 +21,7 @@ from .checks import BY_ID
 from .display import reveal
 from .hashes import shown
 from .readers import read_line
+from .redact import redact
 from .scan import scan
 from .triage import ids
 
@@ -28,19 +29,25 @@ CEF_SEVERITY = {"high": 8, "medium": 5, "low": 3}
 MAX_LINE = 1024 * 1024                  # a line longer than this is checked in pieces
 CHUNK = 4 * 1024 * 1024                 # read this much at a time, so a big file does not fill the memory
 OVERLAP = 1000                          # pieces share some bytes, so a trick at the cut is still seen
+LONGEST_VALUE = 4000                    # of one value in a syslog message: many servers cut or drop a longer message
 
 
 def _header(text):
     return str(text).replace("\\", "\\\\").replace("|", "\\|")
 
 
+def cut(text, longest):
+    """The text, with a note if something is missing. Without it, a cut text looks complete."""
+    return text if len(text) <= longest else f"{text[:longest]} [cut: {len(text) - longest} more characters]"
+
+
 def _value(text):
     return (str(text).replace("\\", "\\\\").replace("=", "\\=").replace("\r", "\\r").replace("\n", "\\n"))
 
 
-def cef(name, finding):
+def cef(name, finding, longest=None):
     """One finding as a CEF line. Everything from the log is revealed first, so no hidden or control
-    characters reach the SIEM, and CEF's special characters are escaped."""
+    characters reach the SIEM, and CEF's special characters are escaped. longest: characters of one value."""
     c, a = BY_ID[finding.check], ADVICE[finding.check]
     ext = {"msg": reveal(finding.text), "fname": reveal(name), "cs1Label": "field", "cs1": reveal(finding.field),
            "cs2Label": "where", "cs2": reveal(finding.where), "cs3Label": "technique", "cs3": a.technique,
@@ -49,7 +56,7 @@ def cef(name, finding):
         if f["flagged"]:
             ext["fileHash"] = f["hash"]
             break
-    extension = " ".join(f"{k}={_value(v)}" for k, v in ext.items())
+    extension = " ".join(f"{k}={_value(cut(str(v), longest or sys.maxsize))}" for k, v in ext.items())
     return (f"CEF:0|MRJABERS|Sarab|{_header(__version__)}|{_header(c.id)}|{_header(c.title)}|"
             f"{CEF_SEVERITY[finding.severity]}|{extension}")
 
@@ -63,6 +70,7 @@ class Sender:
 
     def __init__(self, clock=time.monotonic):
         self.clock, self.line, self.failures, self.next_try, self.lost = clock, deque(), 0, 0.0, 0
+        self.delivered = 0
 
     def deliver(self, message):
         """None if it was sent, or (the problem, seconds to wait or None, True if trying again can help)."""
@@ -81,7 +89,7 @@ class Sender:
             problem = self.deliver(self.line[0])
             if problem is None:
                 self.line.popleft()
-                self.failures = 0
+                self.failures, self.delivered = 0, self.delivered + 1
                 continue
             text, wait, again = problem
             if again:
@@ -101,6 +109,9 @@ class Sender:
 
     def waiting(self):
         return [m.decode() for m in self.line]
+
+    def health(self):
+        return f"{self.name}: {self.delivered} sent, {len(self.line)} waiting, {self.lost} lost"
 
     def close(self, kept=False):
         """One last try, then says what did not arrive. kept: what waits is in a state file."""
@@ -122,12 +133,8 @@ class Syslog(Sender):
 
     def __init__(self, address, private=False, clock=time.monotonic):
         super().__init__(clock)
-        self.encrypted, self.stream = address.startswith("tls://"), address.startswith(("tls://", "tcp://"))
-        host, _, port = address[6 if self.stream else 0:].rpartition(":")
-        if not host or not (port.isascii() and port.isdigit() and 0 < int(port) < 65536) or "/" in host:
-            raise ValueError("Write the syslog server as HOST:PORT, tcp://HOST:PORT or tls://HOST:PORT, "
-                             "for example 10.0.0.5:514")
-        self.target, self.private = (host.strip("[]"), int(port)), private
+        host, port, self.encrypted, self.stream = self.parse(address)
+        self.target, self.private = (host, port), private
         self.sock, self.to, self.found = None, None, 0.0
         self.host = re.sub(r"[^!-~]", "-", socket.gethostname())[:255] or "-"
         try:
@@ -137,8 +144,18 @@ class Syslog(Sender):
         except OSError:
             pass                                        # no network yet: it is checked again when sending
 
+    @staticmethod
+    def parse(address):
+        """(host, port, encrypted, stream), without asking the network anything."""
+        encrypted, stream = address.startswith("tls://"), address.startswith(("tls://", "tcp://"))
+        host, _, port = address[6 if stream else 0:].rpartition(":")
+        if not host or not (port.isascii() and port.isdigit() and 0 < int(port) < 65536) or "/" in host:
+            raise ValueError("Write the syslog server as HOST:PORT, tcp://HOST:PORT or tls://HOST:PORT, "
+                             "for example 10.0.0.5:514")
+        return host.strip("[]"), int(port), encrypted, stream
+
     def send(self, line, severity):
-        priority = 8 + {"high": 2, "medium": 4, "low": 5}[severity]          # facility user, critical/warning/notice
+        priority = 8 + {"high": 2, "medium": 4, "low": 5, "info": 6}[severity]          # "user" and how bad it is
         stamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         message = f"<{priority}>1 {stamp} {self.host} sarab - - - {line}".encode("utf-8", "replace")
         # UDP has no room for more. Cut between two characters, not inside one.
@@ -180,35 +197,71 @@ class Syslog(Sender):
         self._drop()
 
 
+TEAMS = (".logic.azure.com", ".powerplatform.com", ".powerautomate.com", ".webhook.office.com")
+WEBHOOK_FORMATS = ("auto", "text", "teams")
+
+
+def slack_message(text):
+    """Slack, Mattermost and most others. Slack reads <!channel> as a command and tells everyone, so text from a log
+    must not contain it. mrkdwn is off, so * and ` in a command stay what they are."""
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return {"text": text, "mrkdwn": False, "unfurl_links": False, "unfurl_media": False}
+
+
+def teams_message(text):
+    """A card for a Teams workflow. A TextRun shows its text as it is: a TextBlock would make links and bold text of
+    what an attacker wrote."""
+    return {"type": "message", "attachments": [{
+        "contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": None, "content": {
+            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.2",
+            "body": [{"type": "RichTextBlock", "inlines": [{"type": "TextRun", "text": text}]}]}}]}
+
+
 class Webhook(Sender):
-    """Posts a short message per finding as JSON {"text": ...}, which Slack and Teams accept.
+    """Posts a short message per finding: JSON {"text": ...} for Slack and most chats, a card for Teams.
     At most `per_minute` messages a minute, so a flood of findings cannot flood the chat."""
     name = "webhook"
     WAITING = 100
+    SHOWN = 300                         # characters of the text from the log
 
-    def __init__(self, url, per_minute=20, private=False, clock=time.monotonic):
+    def __init__(self, url, per_minute=20, private=False, clock=time.monotonic, kind="auto"):
         super().__init__(clock)
         self.poster = net.Poster(url, private)
-        self.per_minute, self.sent, self.held = per_minute, [], 0
+        if kind not in WEBHOOK_FORMATS:
+            raise ValueError(f"The webhook format must be one of {', '.join(WEBHOOK_FORMATS)}")
+        if kind == "auto":
+            kind = "teams" if self.poster.host.endswith(TEAMS) else "text"
+        self.make = teams_message if kind == "teams" else slack_message
+        self.per_minute, self.sent, self.held, self.skipped = per_minute, [], 0, 0
 
     def send(self, name, finding):
         now = self.clock()
         self.sent = [t for t in self.sent if now - t < 60]
         if len(self.sent) >= self.per_minute:
             self.held += 1
+            self.skipped += 1
             return
         self.sent.append(now)
         c = BY_ID[finding.check]
         more = f" ({self.held} more findings were not posted)" if self.held else ""
         self.held = 0
-        text = (f"Sarab {finding.severity.upper()}: {c.title} in {reveal(name)}, {reveal(finding.where)}, "
-                f"{reveal(finding.field)}: {reveal(finding.text)[:300]}{more}")
-        # Slack reads <!channel> as a command and tells everyone, so text from a log must not contain it.
-        text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        self.add(json.dumps({"text": text}).encode())
+        found = cut(redact(reveal(finding.text)), self.SHOWN)
+        text = (f"Sarab {finding.severity.upper()}: {c.title} in {cut(reveal(name), 200)}, {reveal(finding.where)}, "
+                f"{cut(reveal(finding.field), 100)}: {found}{more} (id {ids(finding)[0]})")
+        # A chat makes a link of an address, and some fetch it for a preview. The attacker would see that.
+        self.add(json.dumps(self.make(text.replace("://", "[:]//"))).encode())
 
     def deliver(self, message):
         return self.poster.post(message)
+
+    def health(self):
+        return super().health() + f", {self.skipped} not posted (more than {self.per_minute} a minute)"
+
+    def close(self, kept=False):
+        super().close(kept)
+        if self.held:                                   # no later message could say it
+            print(f"{self.held} more findings were not posted to the {self.name}: it takes at most {self.per_minute} "
+                  "a minute. They are in Sarab's own output.", file=sys.stderr)
 
 
 class Follower:
@@ -220,6 +273,7 @@ class Follower:
     def __init__(self, path, from_start=False, place=None):
         self.path, self.file, self.id, self.partial, self.number = path, None, None, b"", 0
         self.later, self.missed = [], False             # rotated files still to read; True if lines may be lost
+        self.away, self.replaced = "", 0                # why the log cannot be opened now; how often it was replaced
         if place is None:
             self._open(from_start)
         else:
@@ -274,7 +328,7 @@ class Follower:
         self.id = None                                  # so lines() sees that this is not the file of today
 
     def _go_to(self, spot):
-        self.pos = spot["position"]
+        self.pos, self.since = spot["position"], spot["since"]
         size = min(self.pos, self.KEEP)
         self.file.seek(0)
         self.head = self.file.read(size)
@@ -288,8 +342,10 @@ class Follower:
             return "rewritten" if self.id else "replaced"
         try:
             stat = os.stat(self.path)
-        except OSError:
-            return None                                 # gone for a moment during rotation: wait
+        except OSError as e:
+            self.away = e.strerror or str(e)            # gone for a moment during rotation: wait
+            return None
+        self.away = ""
         if (stat.st_dev, stat.st_ino) != self.id:
             return "replaced"
         if stat.st_size < self.pos or not self.pos and resume.older(self.path, self.since):
@@ -316,9 +372,18 @@ class Follower:
                 yield from self._whole(self.later.pop(0))
             try:
                 self._open(from_start=True)
-            except OSError:
-                return                                  # not there yet, or not readable: try again next time
+            except OSError as e:
+                self.away = e.strerror or str(e)        # not there yet, or not readable: try again next time
+                return
+            self.replaced += 1
         yield from self._added()
+
+    def behind(self):
+        """Bytes in the log that were not read yet, or None if that is not known."""
+        try:
+            return max(0, os.fstat(self.file.fileno()).st_size - self.pos)
+        except (OSError, ValueError, AttributeError):
+            return None
 
     def _last(self):
         """The old file will not grow, so its last line is complete."""
@@ -338,6 +403,7 @@ class Follower:
         """A file that came and went while Sarab was not running."""
         try:
             file = resume.open_old(name)
+            self.since = os.stat(name).st_mtime_ns - 1
         except OSError:
             self.missed = True
             return
@@ -380,21 +446,92 @@ class Follower:
 def check_line(name, number, line, encoding=None, known=None):
     """The findings in one line of a log (JSON or text). known: see scan()."""
     # Read as a line of JSON or text, whatever the file is called: a CSV header is not repeated per line.
-    return scan(((f"line {number}", fields) for _, fields in read_line(line, encoding)), known=known).findings
+    report = scan(((f"line {number}", fields) for _, fields in read_line(line, encoding)), known=known)
+    if report.problem:                                  # found before the problem or not, the line was not finished
+        raise ValueError(report.problem)
+    return report.findings
+
+
+class Health:
+    """What the watching did so far, in numbers. A log with no findings and a Sarab that reads nothing look the same
+    from outside, so these numbers are written every now and then, and always at the end."""
+    GONE = 60                           # seconds without the log before a message
+
+    def __init__(self, path, every=3600.0, senders=(), tell=lambda text: None, clock=time.monotonic):
+        self.path, self.every, self.senders, self.tell, self.clock = reveal(str(path)), every, senders, tell, clock
+        self.start = self.next = clock()
+        self.next += every
+        self.checked = self.failed = self.findings = self.gaps = 0
+        self.follower, self.gone, self.told, self.behind = None, None, False, None
+
+    def say(self, text):
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        print(f"{stamp} {self.path}: {text}", file=sys.stderr, flush=True)
+
+    def error(self, number, problem):
+        """A line that could not be checked. The first ones are named, and all of them are counted."""
+        self.failed += 1
+        if self.failed <= 20:
+            self.say(f"line {number} could not be checked ({type(problem).__name__}: {reveal(str(problem))[:200]}). "
+                     "Look at it by hand." + (" More of these are only counted." if self.failed == 20 else ""))
+
+    def text(self):
+        f = self.follower
+        behind = f.behind() if f and not f.file.closed else self.behind
+        return "; ".join([
+            f"running {int(self.clock() - self.start)} seconds, {self.checked} lines checked, {self.failed} lines not "
+            f"checked, {self.findings} findings, {'unknown' if behind is None else behind} bytes behind, "
+            f"log replaced {f.replaced if f else 0} times, {self.gaps} possible gaps"
+            + (f", THE LOG CANNOT BE OPENED ({f.away})" if f and f.away else ""),
+            *(s.health() for s in self.senders)])
+
+    def look(self):
+        """Called between two looks at the log."""
+        now, away = self.clock(), self.follower.away
+        if not away:
+            if self.told:
+                self.say("the log is back.")
+            self.gone, self.told = None, False
+        elif self.gone is None:
+            self.gone = now
+        elif now - self.gone >= self.GONE and not self.told:
+            self.told = True
+            self.say(f"the log cannot be opened ({away}). Nothing is checked until it is back. Still trying.")
+        if self.every and now >= self.next:
+            self.next = now + self.every
+            self.beat()
+
+    def beat(self):
+        text = self.text()
+        self.say("still watching: " + text)
+        self.tell(text)
+
+    def end(self):
+        """After the last try to send, so the numbers are the final ones."""
+        half = len(self.follower.partial) if self.follower else 0
+        self.say("stopped: " + self.text() + (f"; the last line has no end yet, so its {half} bytes were not checked"
+                                              if half else ""))
+
+
+def heartbeat(name, text):
+    """A CEF line that says Sarab still works. A SIEM can raise an alarm when it stops coming."""
+    return (f"CEF:0|MRJABERS|Sarab|{_header(__version__)}|heartbeat|Sarab is watching|0|"
+            f"msg={_value(text)} fname={_value(reveal(str(name)))} cs1Label=field cs1=none")
 
 
 def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encoding=None,
-           idle=lambda: None, place=None, save=lambda place: None, ready=lambda: None):
+           idle=lambda: None, place=None, save=lambda place: None, ready=lambda: None, health=None):
     """Calls emit(finding) for every finding in lines added to path, until stop() is true, and idle() in between.
     place: where to go on, from save(place), which is called when lines have been dealt with.
-    ready() is called once, when every line added from then on will be seen."""
+    ready() is called once, when every line added from then on will be seen. health: counts what happens."""
     with open(path, "rb") as f:
         start = f.read(2)
     wide = (encoding or "").lower()
     if start in (b"\xff\xfe", b"\xfe\xff") or wide.startswith(("utf-16", "utf16", "utf-32", "utf32")):
         raise OSError("watch cannot follow UTF-16 logs, because their lines end differently. Use sarab scan.")
     codecs.lookup(encoding or "utf-8")                  # an unknown name gives a message now, not later
-    follower, known = Follower(path, from_start, place), {}
+    follower, known, health = Follower(path, from_start, place), {}, health or Health(path, 0)
+    health.follower = follower
     try:
         ready()
         while not stop():
@@ -405,15 +542,25 @@ def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encod
                     emitted = False
                 if stop():
                     break
-                for finding in check_line(path, number, line, encoding, known):
+                try:
+                    findings = check_line(path, number, line, encoding, known)
+                except Exception as e:                  # one bad line must not end the watching, or go unnoticed
+                    health.error(number, e)
+                    continue
+                health.checked += 1
+                for finding in findings:
+                    health.findings += 1
                     emit(finding)
                     emitted = True
             if follower.missed:
+                health.gaps += 1
                 print(f"{reveal(str(path))}: the log was replaced and its old file is not here or is damaged, so some "
                       "lines may not have been checked.", file=sys.stderr)
                 follower.missed = False
             idle()
             save(follower.place())
+            health.look()
             time.sleep(interval)
     finally:
+        health.behind = follower.behind()
         follower.file.close()

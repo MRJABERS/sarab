@@ -117,19 +117,24 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 class Poster:
     """Posts to one web address. str() of every problem is safe to print: the address of a webhook is a secret."""
 
-    def __init__(self, url, private=False):
+    @staticmethod
+    def parse(url):
+        """(host, port, encrypted, stream), without asking the network anything."""
         try:
             parts = urlsplit(url)
-            self.host, port = parts.hostname, parts.port
+            host, port = parts.hostname, parts.port
         except ValueError:
-            parts = self.host = port = None
-        if not self.host or parts.scheme not in ("https", "http") or not url.isascii() or re.search(r"\s", url):
+            parts = host = port = None
+        if not host or parts.scheme not in ("https", "http") or not url.isascii() or re.search(r"\s", url):
             raise ValueError("The webhook must be an http or https address")
         if parts.username is not None or parts.password is not None:
             raise ValueError("The webhook address must not contain a user name or password")
-        self.url, self.private = url, private
-        self.encrypted = parts.scheme == "https"
-        self.port = port or (443 if self.encrypted else 80)
+        encrypted = parts.scheme == "https"
+        return host, port or (443 if encrypted else 80), encrypted, True
+
+    def __init__(self, url, private=False):
+        self.host, self.port, self.encrypted, _ = self.parse(url)
+        self.url, self.private, parts = url, private, urlsplit(url)
         self.secrets = sorted({s for s in (url, parts.path + "?" + parts.query, parts.path, parts.query)
                                if len(s) > 1}, key=len, reverse=True)
         poster = self

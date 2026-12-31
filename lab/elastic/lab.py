@@ -40,11 +40,11 @@ def compose(*args, kibana=False):
     subprocess.run([docker(), "compose", "-f", str(HERE / "compose.yml"), *profile, *args], check=True, env=env)
 
 
-def call(method, path, body=None, user="elastic", base=URL):
+def call(method, path, body=None, user="elastic", base=URL, kind=None):
     """One request to the lab's Elasticsearch (or Kibana, with base=KIBANA). Returns (status, answer)."""
     password = settings()["ELASTIC_PASSWORD"]
     data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
-    kind = "application/x-ndjson" if isinstance(body, bytes) else "application/json"
+    kind = kind or ("application/x-ndjson" if isinstance(body, bytes) else "application/json")
     request = urllib.request.Request(base + path, data, method=method, headers={
         "Content-Type": kind, "kbn-xsrf": "sarab-lab",
         "Authorization": "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()})

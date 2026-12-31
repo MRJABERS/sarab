@@ -53,7 +53,7 @@ class PackTests(unittest.TestCase):
                 self.assertEqual(rule["rule_sha256"], hashlib.sha256(text.encode()).hexdigest(), rule["file"])
 
     def test_queries_can_be_copied_without_losing_hidden_characters(self):
-        for target in ("defender", "sentinel-web", "cortex", "qradar"):
+        for target in ("defender", "sentinel-web", "cortex", "qradar", "splunk"):
             for rule in packs.load(target)["rules"]:
                 self.assertTrue(rule.get("query", "").isascii(), f"{target} {rule['file']}")
 
