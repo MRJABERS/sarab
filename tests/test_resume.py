@@ -284,11 +284,17 @@ class StateFileTests(Folder):
         self.assertEqual((code, found), (0, [1, 2]))
         self.assertIn("2 findings wait for the syslog server", said)
         self.assertIn("2 findings", self.watch(*target)[2])     # still down: they stay
-        self.watch()                                            # without the option they stay too
+        monitor = self.root / "status.json"
+        self.watch("--status-file", str(monitor))               # queued even with the destination disabled
+        report = json.loads(monitor.read_bytes())
+        self.assertEqual(report["delivery"]["syslog server"]["pending"], 2)
+        self.assertNotIn("127.0.0.1", monitor.read_text(encoding="utf-8"))
         server = Lines(port)
         self.addCleanup(server.close)
-        self.assertEqual(self.watch(*target)[1], [])            # not reported here a second time
+        self.assertEqual(self.watch(*target, "--status-file", str(monitor))[1], [])
         self.assertEqual(server.wait(2), [1, 2])
+        counts = json.loads(monitor.read_bytes())["delivery"]["syslog server"]
+        self.assertEqual(counts, {"sent": 2, "lost": 0, "pending": 0, "rate_limited": 0})
         self.watch(*target)
         time.sleep(0.1)
         self.assertEqual(server.wait(2), [1, 2])

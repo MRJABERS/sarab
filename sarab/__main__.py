@@ -233,7 +233,7 @@ def cmd_watch(a):
             return
         checkpoint = ("off" if not state else "error" if state.problem else
                       "pending" if state.saved is None else "saved")
-        monitor.write(operations.snapshot(health, phase, checkpoint))
+        monitor.write(operations.snapshot(health, phase, checkpoint, waiting=waiting))
 
     def ready():
         nonlocal deadline
@@ -242,11 +242,13 @@ def cmd_watch(a):
             deadline = time.monotonic() + a.stop_after
         print(f"Watching {a.file}{where}. Press Ctrl+C to stop.", file=sys.stderr, flush=True)
 
-    def update():
-        nonlocal next_update
+    def update(poll_finished=False):
+        nonlocal next_update, refresh_after_poll
         now = time.monotonic()
-        if now < next_update:
+        if now < next_update and not (poll_finished and refresh_after_poll):
             return
+        # Replace a mid-batch sample as soon as the checkpoint and delivery counts settle.
+        refresh_after_poll = not poll_finished
         next_update = now + (60 if a.heartbeat is None else a.heartbeat)
         try:
             publish("running")
@@ -260,6 +262,7 @@ def cmd_watch(a):
             monitor.problem = False
 
     next_update = 0.0
+    refresh_after_poll = False
     phase = "error"
     if monitor and a.heartbeat != 0:
         health.on_poll = update

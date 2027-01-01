@@ -64,6 +64,9 @@ sarab watch app.jsonl --state app.state --status-file app.status.json --heartbea
 
 A fresh watcher starts at the end of the file. Add `--from-start` to process existing records on the first run.
 The watcher replaces the snapshot at startup, after the first poll, periodically and on normal exit.
+If Sarab reports progress partway through a batch, it refreshes the counts when that poll finishes.
+Backlog includes complete lines already in memory awaiting processing. During recovery from rotated
+files the total can be unknown until Sarab returns to the active file.
 With a status file and no explicit heartbeat, the update interval is 60 seconds. A positive `--heartbeat`
 sets the interval. The value 0 disables periodic updates, which makes the snapshot unsuitable for live checks.
 Poll the snapshot from another process and retain samples if you need trends.
@@ -83,7 +86,9 @@ example because the file is missing or invalid. In JSON mode, inspect `healthy`,
 and `snapshot`. Alert separately on a missing result.
 
 The snapshot includes `updated` in UTC, `phase`, source availability, progress counters and delivery totals
-for each configured destination. If restart recovery is required, confirm that `checkpoint` reaches `saved`.
+for each configured destination. A disabled destination with messages still in the state file also
+appears as pending. Verify the intended destination before re-enabling it to drain the queue.
+If restart recovery is required, confirm that `checkpoint` reaches `saved`.
 An installation without `--state` reports `off` and can still pass the status check.
 
 | Observation | Response |

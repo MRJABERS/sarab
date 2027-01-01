@@ -79,6 +79,35 @@ class WatchStatusTests(unittest.TestCase):
         if os.name == "posix":
             self.assertEqual(self.path.stat().st_mode & 0o077, 0)
 
+    def test_rotated_batch_matches_scan_across_restart(self):
+        fixture = Path(__file__).resolve().parents[1] / "integrations/validation/events.jsonl"
+        records = fixture.read_bytes().splitlines(keepends=True)
+        code, expected, err = self.command("scan", fixture, "--format", "json")
+        self.assertEqual(code, 0, err)
+
+        def run(expected_count):
+            code, found, err = self.command("watch", self.source, "--from-start", "--state", self.state,
+                                            "--status-file", self.path, "--format", "json",
+                                            "--interval", "0.01", "--stop-after", "1")
+            self.assertEqual(code, 0, err)
+            report = self.check(1)
+            self.assertEqual(report["issues"], ["stopped"])
+            self.assertEqual(report["snapshot"]["checked"], expected_count)
+            self.assertEqual(report["snapshot"]["checkpoint"], "saved")
+            self.assertEqual(report["snapshot"]["bytes_behind"], 0)
+            return [json.loads(line)["id"] for line in found.splitlines()]
+
+        self.source.write_bytes(b"".join(records[:7]))
+        received = run(7)
+        with self.source.open("ab") as old:
+            old.write(b"".join(records[7:12]))
+        self.source.rename(self.root / (self.source.name + ".1"))
+        self.source.write_bytes(b"".join(records[12:]))
+        received.extend(run(len(records) - 7))
+        self.assertEqual(self.check(1)["snapshot"]["rotations"], 1)
+        self.assertEqual(len(received), 17)
+        self.assertCountEqual(received, [json.loads(line)["id"] for line in expected.splitlines()])
+
     def test_healthy_and_backlog_limit(self):
         self.write(bytes_behind=100)
         self.assertEqual(self.check(0, "--max-backlog", 100)["issues"], [])
@@ -174,11 +203,23 @@ class WatchStatusTests(unittest.TestCase):
             real(target, report)
 
         with mock.patch.object(operations.StatusFile, "write", observe):
-            self.assertEqual(self.follow("--status-file", self.path)[0], 0)
-        running = next(r for r in writes if r["phase"] == "running")
-        self.assertGreater(running["bytes_behind"], 0)
-        self.assertEqual(writes[-1]["checked"], 50)
-        self.assertEqual(writes[-1]["bytes_behind"], 0)
+            self.assertEqual(self.follow("--state", self.state, "--status-file", self.path)[0], 0)
+        running = [r for r in writes if r["phase"] == "running"]
+        self.assertGreater(running[0]["bytes_behind"], 0)
+        self.assertEqual(running[-1]["checked"], 50)
+        self.assertEqual(running[-1]["bytes_behind"], 0)
+        self.assertEqual(running[-1]["checkpoint"], "saved")
+        self.assertEqual(operations.assess(running[-1], 180, 0)[1], [])
+
+    def test_stop_mid_batch_counts_unprocessed_buffered_lines(self):
+        self.source.write_bytes(b"first\nsecond\nthird\nunfinished")
+        health = watch.Health(self.source)
+        watch.follow(self.source, lambda finding: None, from_start=True, interval=0,
+                     stop=lambda: health.checked == 1, health=health)
+        report = operations.snapshot(health, "stopped", "off")
+        self.assertEqual(report["checked"], 1)
+        self.assertEqual(report["partial_bytes"], len(b"unfinished"))
+        self.assertEqual(report["bytes_behind"], len(b"second\nthird\n"))
 
     def test_no_snapshot_by_default(self):
         before = set(self.root.iterdir())

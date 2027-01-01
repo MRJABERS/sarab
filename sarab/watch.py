@@ -379,9 +379,12 @@ class Follower:
         yield from self._added()
 
     def behind(self):
-        """Bytes in the log that were not read yet, or None if that is not known."""
+        """Count complete buffered lines too. A rotated file alone cannot tell us the total backlog."""
+        if self.id is None or self.later:
+            return None
         try:
-            return max(0, os.fstat(self.file.fileno()).st_size - self.pos)
+            buffered = max(0, self.pos - self.done[0] - len(self.partial))
+            return buffered + max(0, os.fstat(self.file.fileno()).st_size - self.pos)
         except (OSError, ValueError, AttributeError):
             return None
 
@@ -502,7 +505,7 @@ class Health:
             self.next = now + self.every
             self.beat()
         if self.on_poll:
-            self.on_poll()
+            self.on_poll(poll_finished=True)
 
     def beat(self):
         text = self.text()
@@ -540,12 +543,12 @@ def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encod
         while not stop():
             emitted = False
             for number, line in follower.lines():
-                # A busy source may never reach EOF. Keep local supervision live during catch-up.
-                if health.on_poll and health.checked + health.failed:
-                    health.on_poll()
                 if emitted:                             # asking for the next line means the last one is done
                     save(follower.place())
                     emitted = False
+                # A busy source may never reach EOF. Keep local supervision live during catch-up.
+                if health.on_poll and health.checked + health.failed:
+                    health.on_poll()
                 if stop():
                     break
                 try:

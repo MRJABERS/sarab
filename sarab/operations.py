@@ -11,12 +11,17 @@ KIND = "sarab.watch"
 MAX_SIZE = 65536
 
 
-def snapshot(health, phase, checkpoint, now=None):
+def snapshot(health, phase, checkpoint, now=None, *, waiting=None):
+    # A disabled destination can still have undelivered messages in the checkpoint.
+    delivery = {
+        name: {"sent": 0, "pending": len(messages), "lost": 0, "rate_limited": 0}
+        for name, messages in (waiting or {}).items() if messages and name in ("syslog server", "webhook")
+    }
+    for sender in health.senders:
+        delivery[sender.name] = {"sent": sender.delivered, "pending": len(sender.line), "lost": sender.lost,
+                                 "rate_limited": getattr(sender, "skipped", 0)}
     follower = health.follower
     behind = health.behind if follower.file.closed else follower.behind()
-    if behind is not None and not follower.file.closed and follower.done[0] <= follower.pos:
-        # The reader can be one chunk ahead of the last processed line.
-        behind += max(0, follower.pos - follower.done[0] - len(follower.partial))
     return {
         "kind": KIND, "schema_version": "1.0", "sarab_version": __version__,
         "updated": (now or datetime.now(timezone.utc)).isoformat(timespec="seconds"),
@@ -25,11 +30,7 @@ def snapshot(health, phase, checkpoint, now=None):
         "possible_gaps": health.gaps, "rotations": follower.replaced,
         "bytes_behind": behind, "partial_bytes": len(follower.partial),
         "source_available": not bool(follower.away), "checkpoint": checkpoint,
-        "delivery": {
-            s.name: {"sent": s.delivered, "pending": len(s.line), "lost": s.lost,
-                     "rate_limited": getattr(s, "skipped", 0)}
-            for s in health.senders
-        },
+        "delivery": delivery,
     }
 
 
