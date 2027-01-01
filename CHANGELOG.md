@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- Added JSON summaries for deployment checks and an optional strict mode that fails on warnings.
+- The installation check now reports missing, incomplete and unreadable rule packs and continues with the other checks.
+- Updated the team rollout guide and clarified the scope of Splunk Enterprise validation.
+
 ## 1.0.0 (31 December 2026)
 
 **Detection**

@@ -22,7 +22,7 @@ Sarab and can read its code. They cannot change Sarab, its settings or your comp
 | Logs, source code, patches, names of files | **No** | An attacker writes parts of them |
 | Answers from VirusTotal, a SIEM or a chat | **No** | Names in them come from strangers |
 | Other websites open in the same browser as `sarab web` | **No** | They can send requests to your computer |
-| The command line, settings files, allow files, state files | Yes | Whoever can change them can switch checks off. Keep them in version control, where changes are reviewed |
+| The command line, settings files, allow files, state files | Yes | Whoever can change them can switch checks off. Review settings and allow files privately. Keep secrets and runtime state out of version control |
 | Python, the packages Sarab uses, your browser | Yes | Every package has a fixed version and hash in `requirements-lock.txt` |
 | Other users and programs on the same computer | Partly | See "Left to you" |
 

@@ -6,12 +6,11 @@
 [![Tested in Wazuh 5](https://img.shields.io/badge/tested%20in-Wazuh%205.0.0-informational)](lab/wazuh)
 [![Tested in Elastic 9](https://img.shields.io/badge/tested%20in-Elastic%209.6.0-informational)](lab/elastic)
 
-Finds text in security logs that does not mean what it shows. *Sarab* is Arabic for mirage.
+Sarab (سراب, Arabic for "mirage") detects misleading Unicode in security logs and source code. It shows analysts
+how the stored text differs from what appears on screen, with guidance in English and Arabic.
 
-A file called `invoice[U+202E]fdp.exe` appears on screen as `invoiceexe.pdf`. A hidden character inside
-`mimikatz.exe` looks like nothing, but a rule that searches for the name no longer matches. Sarab finds these
-tricks in your logs and shows what is really there. It is built with Arabic in mind, so normal Arabic text
-should not set it off.
+For example, a file stored as `invoice[U+202E]fdp.exe` can appear as `invoiceexe.pdf`. Sarab identifies the
+direction override and shows the actual extension. Its checks account for ordinary right-to-left text in Arabic logs.
 
 Everything runs on your own computer. Sarab sends nothing anywhere unless you ask: it can look up a file's hash on
 VirusTotal, and `sarab watch` can send its findings to a server or chat that you name.
@@ -25,7 +24,7 @@ VirusTotal, and `sarab watch` can send its findings to a server or chat that you
   for Splunk, Elastic, Defender and QRadar.
 - **Advice in every finding**: what to do next and the MITRE ATT&CK technique, in English and Arabic.
 - **Output for pipelines and people**: SARIF, JSON, CSV, an HTML report, exit codes, and allow files.
-- **Tested in real SIEMs**: Wazuh 5 and Elastic 9 labs you can run yourself.
+- **Lab validation** covers Wazuh 5, Elastic 9 and Splunk Enterprise 10.9.0. See the [support matrix](docs/support.md).
 
 ![Sarab's web page showing two file names that look like PDF documents but are programs](docs/web-en.png)
 
@@ -80,7 +79,8 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
 | `sarab rules --to SIEM` | Sarab's rules, ready for your SIEM (see below) |
 | `sarab config FILE` | checks a settings file and its allow files, and shows where each setting comes from |
-| `sarab doctor` | checks that Sarab, its rules, your settings and your allow files are ready. Works offline |
+| `sarab doctor` | checks the installation, rules and configuration offline |
+| `sarab doctor --format json --strict` | returns a [deployment summary](docs/teams.md#automated-deployment-checks) and exits with code 1 on warnings or failures |
 
 Sarab has 19 log checks. They do not only look for tricks somebody listed. Sarab works out what each unusual
 word *looks like*, using Unicode's own list of lookalike characters and the characters Windows turns into normal
@@ -321,7 +321,8 @@ Every change runs on GitHub before it is merged:
 
 [The threat model](docs/threat-model.md) says what Sarab protects against, its limits, and what is left to you.
 
-Every action and package it uses is pinned to an exact version or commit, and Dependabot proposes updates every week.
+GitHub workflows pin actions to commit hashes. The Windows build, Docker image and GitHub Action install dependencies
+from lock files with package hashes. Dependabot checks for updates weekly.
 
 ## Use the rules in your SIEM
 
@@ -346,11 +347,14 @@ sarab rules --to defender --out rules/   one file per rule
 | `qradar` | IBM QRadar AQL | 14 of 14 |
 | `cortex` | Palo Alto Cortex XQL (process events) | 12 of 14 |
 
-Defender has no table for web server logs, so its 2 web rules are in `sentinel-web`. Both Elastic packs were run in a
-real Elasticsearch (see the [Elastic lab](lab/elastic)): 15 of 15 tricks and 4,535 of 4,535 variants. The patterns of
-the other packs are tested in the same kind of regex engine as their product (RE2, Java or PCRE), but the queries have
-not been run in those products yet: field names differ between setups, so check them on your own logs first.
-The rules find less than the scanner: 146 of the 440 exam tricks, against 437.
+The two web rules use Sentinel web logs. The [Elastic lab](lab/elastic) recorded matches for all 15 examples and
+4,535 variants. In Splunk Enterprise 10.9.0, all 20 validation events produced the expected results after mapping two
+web fields for live search. All 14 saved searches raised their expected alerts.
+
+For Defender, Sentinel, QRadar, Cortex and FortiSIEM, the [support matrix](docs/support.md#detection-rules) lists the
+parser or pattern checks completed so far. Validate field mappings in your environment before enabling alerts.
+
+On the same 440 synthetic examples, the SIEM rules detected 146 cases and the scanner detected 437.
 [How the packs are tested, and what they miss](docs/siem.md). They are built with
 [`tools/build_rule_packs.py`](tools/build_rule_packs.py).
 
@@ -471,14 +475,13 @@ See [production readiness and support](docs/support.md) for the full matrix.
   reads base64 after `powershell -enc`, `FromBase64String` and `base64 -d`, but only to look for misleading text in it.
   Your SIEM or antivirus needs its own rules for the rest.
 - The rules for SIEMs know fewer characters than the scanner, because a SIEM rule cannot work out what a word looks
-  like. For full coverage, run `sarab scan` or `sarab watch` and send the findings to your SIEM.
+  like. For broader coverage, run `sarab scan` or `sarab watch` and send the findings to your SIEM.
 - The real logs above are mostly in English, so they say little about false alarms on real Arabic logs.
 - Swapped folder names only count in a command that deletes files: `robocopy /MIR`, `rsync --delete`, `rclone sync` and
   similar (in the rules, only `robocopy`). An ordinary copy, move or rename between two Arabic names looks the same on
   screen but is normal, so Sarab says nothing about it.
-- It has been tested in Wazuh 5.0.0 and Elastic 9.6.0 only, with made-up events sent through Wazuh's
-  rule tester and loaded straight into Elasticsearch, not through real agents. Other SIEMs may clean or
-  draw text differently.
+- Wazuh, Elastic and Splunk Enterprise results come from controlled lab runs. Agents and collectors can change
+  text during ingestion. [Verify the full path](docs/siem-validation.md) for each production log source.
 - The hidden name tricks only beat checks on the name. With Mimikatz's usual commands typed after it, the
   public rule still matches.
 - The wide digits trick depends on the program and on Windows language settings.

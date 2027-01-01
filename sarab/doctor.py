@@ -64,16 +64,41 @@ def rules():
         yield FAIL, "Rules", f"{len(problems)} of {len(here)} cannot be read. Install Sarab again"
     else:
         yield OK, "Rules", f"{len(here)} Sigma rules"
-    if not packs.targets():
-        yield FAIL, "Rule packs", "none found. Install Sarab again"
-    for target in packs.targets():
-        entries = packs.load(target)["rules"]
-        old = [r["file"] for r in entries if here.get(r["file"]) != r["rule_sha256"]]
-        ready = sum("query" in r for r in entries)
-        if old:
-            yield FAIL, f"Rule pack {target}", f"not made from the rules here: {', '.join(old)}"
-        else:
-            yield OK, f"Rule pack {target}", f"{ready} queries"
+    for target in sorted(set(packs.ENDING) | set(packs.targets())):
+        try:
+            status, message = _pack_status(target, here)
+        except (OSError, KeyError, ValueError, TypeError, RecursionError):
+            status, message = FAIL, "missing or invalid. Reinstall Sarab"
+        yield status, f"Rule pack {reveal(target)}", message
+
+
+_WEB_RULES = {"coded_direction_control_in_web_address.yml", "hidden_character_in_user_agent.yml"}
+
+
+def _pack_status(target, here):
+    """Check the inventory as well as the fingerprint of each installed rule."""
+    pack = packs.load(target)
+    entries = pack["rules"]
+    if pack["target"] != target or not isinstance(entries, list) or not entries:
+        raise ValueError("invalid pack")
+    names = [r["file"] for r in entries]
+    if not all(isinstance(name, str) for name in names):
+        raise ValueError("invalid rule name")
+    expected = _WEB_RULES if target == "sentinel-web" else set(here)
+    if len(names) != len(set(names)) or (target in packs.ENDING and set(names) != expected):
+        return FAIL, "rule list differs from the installed rules. Reinstall Sarab"
+    old = [r["file"] for r in entries if r["file"] not in here or here[r["file"]] != r["rule_sha256"]]
+    if old:
+        return FAIL, f"not made from the rules here: {', '.join(old)}"
+    ready = 0
+    for entry in entries:
+        if target in ("cortex", "defender") and entry["file"] in _WEB_RULES and "query" not in entry:
+            continue
+        query = entry["query"]
+        if not isinstance(query, str) or not query.strip():
+            return FAIL, "empty query. Reinstall Sarab"
+        ready += 1
+    return OK, f"{ready} queries"
 
 
 def scanner():
@@ -186,9 +211,28 @@ def look(path=None, allow_files=(), online=False, choices=lambda s: None):
     return [line for part in parts for line in part]
 
 
-def render(lines):
-    count = {k: sum(level == k for level, _, _ in lines) for k in (OK, WARN, FAIL)}
+def counts(lines):
+    return {k: sum(level == k for level, _, _ in lines) for k in (OK, WARN, FAIL)}
+
+
+def summary(lines, *, online, strict):
+    """Keep local paths and diagnostic text out of the automation report."""
+    count = counts(lines)
+    return {
+        "schema_version": "1.0",
+        "sarab_version": __version__,
+        "online": online,
+        "strict": strict,
+        "passed": not (count[FAIL] or (strict and count[WARN])),
+        "counts": count,
+        "checks": [{"component": part, "status": level} for level, part, _ in lines],
+    }
+
+
+def render(lines, *, strict=False):
+    count = counts(lines)
     text = [f"{level:5} {part:26} {reveal(said)}" for level, part, said in lines]
     end = ("Something is broken: see FAIL above." if count[FAIL] else
+           "Strict mode: resolve warnings before deployment." if strict and count[WARN] else
            "Ready. Read the warnings above." if count[WARN] else "Ready.")
     return "\n".join([*text, "", f"{count[OK]} OK, {count[WARN]} warnings, {count[FAIL]} failed. {end}"])

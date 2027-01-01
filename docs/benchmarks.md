@@ -65,7 +65,6 @@ name them, installers, dates, web and mail logs, copy commands, and messages of 
 | 0.9.0, **first score** | **697**, all from the check "Names may appear swapped" (low) |
 | 0.9.0 after the fixes | 191, the same check |
 | 0.9.0, three other seeds with 25,000 events each | 264, 272 and 267, the same check |
-
 | 1.0.0 | **0** |
 | 1.0.0, five other seeds with 25,000 events each, two of them never used before | 0 |
 

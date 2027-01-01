@@ -1,28 +1,30 @@
-# Rolling out Sarab in a team
+# Deploying Sarab in a security operations team
 
-A plan for a SOC or a security team, in four steps. Each step is useful on its own.
+Start with a limited pilot. Choose one log source, a named analyst and a reviewer for any changes to the allow file.
+Record the Sarab version, source format, expected event volume and rollback procedure before enabling alerts.
 
-## 1. Look at what you already have
+## 1. Establish a baseline
 
-Export a week of logs from the SIEM (JSON lines or CSV are easiest) and scan them:
+Use an approved sample of representative logs. Keep source data, reports and draft exceptions in a restricted
+directory outside the project repository. Generate a report before applying any exceptions.
 
 ```
 sarab scan exports/ --format html --out first-scan.html
 ```
 
-Open the report and go through the findings with the advice in each one. Most teams find a few honest
-cases, for example an Arabic program name with a number and a right-to-left mark before its ending. Write those in an
-allow file, each with the reason:
+Review the stored and displayed text for each finding. Record how many events were checked, how many were
+skipped and which findings analysts confirmed or dismissed. Include ordinary Arabic names and mixed-language
+paths in the review. Record unresolved cases separately.
 
 ```
-sarab scan exports/ --baseline sarab-allow.toml
+sarab scan exports/ --baseline draft-allow.toml
 ```
 
-Then check every entry in `sarab-allow.toml` and replace the placeholder reason with the real one. Add an `owner`, and
-an `expires` date if the reason will not last. Until the placeholder is replaced, SARIF shows the finding as "under
-review", not as accepted. Keep the file in version control, so every change to it is reviewed.
+The draft can contain sensitive log values. Review every entry before copying approved exceptions to
+`sarab-allow.toml`. Replace the placeholder reason and set `owner` and `expires` for each exception. Store approved rules in a private,
+access-controlled repository. Keep credentials, reports and runtime state outside version control.
 
-## 2. Put the settings in one file
+## 2. Configure the service
 
 ```toml
 # sarab.toml
@@ -31,13 +33,16 @@ allow = "sarab-allow.toml"
 fail-on = "high"
 
 [watch]
-syslog = "10.0.0.5:514"
-allow-private = true          # the SIEM is inside our own network
+syslog = "tls://siem.example.com:6514"
+allow-private = true          # enable only for an internal collector
+heartbeat = 300               # report service health every five minutes
 state = "/var/lib/sarab/app.state"      # goes on from its place after a restart; one file for each log
 ```
 
-Add your own checks for things only your team knows, such as internal host names that should never appear
-in web traffic. See [the README](../README.md#team-settings-and-your-own-checks).
+The allow file under `[scan]` applies to batch scans only. Live monitoring reports findings independently.
+Replace the collector hostname and state path with local values. Use one state file per log.
+
+Add checks for local policies, such as internal host names that should never appear in web traffic. See [the README](../README.md#team-settings-and-your-own-checks).
 
 ### One file for the company, one for each team
 
@@ -76,17 +81,18 @@ sarab rules --to splunk --out rules/
 
 The packs exist for Splunk, Elastic, Microsoft Defender and Sentinel, IBM QRadar and Palo Alto Cortex. For Sentinel,
 Cortex and Fortinet FortiSIEM there are also [packages to import](../integrations). Test each rule on your own data
-before you turn it on: field names differ between companies. Elastic and Wazuh were tested in labs (see `lab/`). The
-others were checked against Sarab's own events in the same kind of regex engine, not run in the product.
-[Check them with test events](siem-validation.md): one paste, and each line says PASS or FAIL.
-[What each SIEM loses before its rules run](siem.md).
+before enabling alerts. Field names and encodings vary by collector.
+
+The [support matrix](support.md#detection-rules) covers lab results for Elastic, Wazuh and Splunk Enterprise,
+and the validation status of the other integrations. Run the [sample events](siem-validation.md) through the
+intended ingestion path. Compare the results with the [known limits of the rules](siem.md).
 
 ## 4. Watch live logs and check code
 
 - On log servers: `sarab watch /var/log/app.jsonl --config sarab.toml` sends each finding to the SIEM as
   CEF over syslog.
   [Chats, encryption, and how to test your server](sinks.md).
-- In repositories: the GitHub Action or the pre-commit hook stops Trojan Source before it is merged.
+- In repositories, use the GitHub Action or pre-commit hook to flag misleading source text during review.
 
 To keep watching after a restart, run it as a service. An example for Linux with systemd, one service for each log:
 
@@ -127,11 +133,42 @@ sarab doctor --config sarab.toml             works offline and sends nothing
 sarab doctor --config sarab.toml --online    also connects to the syslog server and the webhook, without sending
 ```
 
-Each line says OK, WARN or FAIL: the installed packages, the rules and packs, a test of the scanner, the settings, the allow
-files with their end dates, and the state file. It stops with code 1 if something failed. It shows no key and no webhook
-address, but it does show file names. Run it as the user that runs Sarab, so it sees the same rights.
+Run the check under the service account so it sees the same files and permissions as the service. Text output
+includes paths and diagnostic messages. The online check tests connectivity. Confirm delivery at the destination
+separately using [synthetic events](sinks.md#test-your-own-server).
 
-Messages to monitor:
+### Automated deployment checks
+
+```
+sarab doctor --config sarab.toml --format json --strict
+```
+
+The command writes one JSON object. The report omits diagnostic messages, configuration values and local paths.
+Use the text format on the affected host to investigate a warning or failure.
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | Diagnostic report version, initially `1.0`. Independent of the finding schema. |
+| `sarab_version` | Installed Sarab version |
+| `online`, `strict` | Whether the corresponding options were requested |
+| `passed` | Whether the checks meet the selected exit policy |
+| `counts` | Totals for `OK`, `WARN` and `FAIL` |
+| `checks` | Each result has a `component` and a `status`. Components can repeat. |
+
+By default, warnings allow exit code 0. Any failure returns 1. With `--strict`, a warning also returns 1.
+Treat a missing report or an unexpected exit code as an incomplete check. A passing offline check gives no
+evidence of connectivity or delivery.
+
+### Pilot and rollback
+
+1. Keep the previous installation, configuration and rule pack available. Record the last processed event.
+2. Enable one log source. Compare findings with analyst decisions and measure delay during peak traffic.
+3. Check the heartbeat, pending deliveries, losses and skipped lines after a restart and a log rotation.
+4. If events are missing or the backlog keeps growing, pause rollout. Stop the new service, preserve its state
+   privately and restore the previous version and configuration. Confirm state compatibility before resuming.
+   Reconcile any gap against retained logs and use finding IDs to identify duplicate deliveries.
+
+### Monitoring
 
 | Message | Meaning |
 |---|---|
@@ -173,7 +210,7 @@ Every finding has the same parts, in every format:
 | what to do | the next step for the analyst |
 | technique | the MITRE ATT&CK technique, for your reports |
 
-## Exit codes, for scripts
+## Scan and code exit codes
 
 | Code | Meaning |
 |---|---|

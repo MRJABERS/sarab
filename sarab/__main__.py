@@ -323,8 +323,9 @@ def cmd_doctor(a):
         for command in config.OPTIONS:
             check_choices(a.subs[command], settings, command)
     lines = doctor.look(a.settings_file, a.allow or [], a.online, choices)
-    print(doctor.render(lines))
-    return 1 if any(level == doctor.FAIL for level, _, _ in lines) else 0
+    report = doctor.summary(lines, online=a.online, strict=a.strict)
+    print(json.dumps(report) if a.format == "json" else doctor.render(lines, strict=a.strict))
+    return 0 if report["passed"] else 1
 
 
 def check_choices(parser, settings, command):
@@ -516,6 +517,9 @@ def _main(argv):
     s.add_argument("--allow", action="append", metavar="FILE", help="also check this allow file")
     s.add_argument("--online", action="store_true",
                    help="also connect to the syslog server and webhook of the settings. Sends no data")
+    s.add_argument("--format", choices=["text", "json"], default="text",
+                   help="use json for a summary without local paths or diagnostic messages")
+    s.add_argument("--strict", action="store_true", help="exit with code 1 on warnings as well as failures")
     s.set_defaults(run=cmd_doctor, subs=subs)
     a = ap.parse_args(argv)
     a.settings = None

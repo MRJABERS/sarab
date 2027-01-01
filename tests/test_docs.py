@@ -4,6 +4,7 @@ import importlib.util
 import io
 import re
 import shlex
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -76,6 +77,20 @@ class DocsTests(unittest.TestCase):
                     self.fail(f"{e.code}: {said.getvalue()}")
                 self.assertEqual((code, sum(m.call_count for m in called.values())), (0, 1))
         self.assertGreater(len(found), 25)
+
+    def test_team_configuration_examples(self):
+        page = (ROOT / "docs" / "teams.md").read_text(encoding="utf-8")
+        company, team = re.findall(r"^```toml\n(.*?)^```", page, re.M | re.S)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, text in (("company", company), ("team", team)):
+                path = root / name / "sarab.toml"
+                path.parent.mkdir()
+                path.write_text(text, encoding="utf-8")
+            settings = program.config.load(root / "team" / "sarab.toml")
+            self.assertEqual(settings.options["scan"]["fail_on"], "medium")
+            self.assertEqual(len(settings.options["scan"]["allow"]), 2)
+            self.assertEqual(settings.options["watch"]["heartbeat"], 300)
 
     def test_the_example_version_is_this_one(self):
         text = (ROOT / "README.md").read_text(encoding="utf-8")

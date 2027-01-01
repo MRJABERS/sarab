@@ -52,6 +52,48 @@ class DoctorTests(unittest.TestCase):
         for part in ("Scanner", "Rule pack splunk", "Rules", "evtx"):
             self.assertIn(part, out)
 
+    def test_automation_summary_is_offline_and_omits_diagnostics(self):
+        settings = self.file("private-settings.toml", '[watch]\nwebhook = "https://hooks.example.org/private-token"\n')
+        with mock.patch("socket.getaddrinfo", no_network), mock.patch("socket.socket", no_network):
+            for strict in (False, True):
+                args = ["--strict"] if strict else []
+                code, out = self.run_it("--config", settings, "--format", "json", *args)
+                self.assertEqual(code, int(strict))
+                self.assertNotIn("private-token", out)
+                self.assertNotIn("private-settings", out)
+                data = json.loads(out)
+                self.assertEqual(data["schema_version"], "1.0")
+                self.assertEqual(data["sarab_version"], doctor.__version__)
+                self.assertFalse(data["online"])
+                self.assertEqual(data["strict"], strict)
+                self.assertEqual(data["passed"], not strict)
+                self.assertIn({"component": "State file", "status": "WARN"}, data["checks"])
+                for status in ("OK", "WARN", "FAIL"):
+                    self.assertEqual(data["counts"][status], sum(c["status"] == status for c in data["checks"]))
+        code, out = self.run_it("--config", settings, "--strict")
+        self.assertEqual(code, 1)
+        self.assertNotIn("Ready.", out)
+
+    def test_damaged_packs_do_not_stop_other_checks(self):
+        folder = self.root / "packs"
+        shutil.copytree(doctor.packs.FOLDER, folder)
+        damaged = folder / "defender.json"
+        pack = json.loads(damaged.read_text(encoding="utf-8"))
+        (folder / "cortex.json").unlink()
+        entries = pack["rules"]
+        with mock.patch.object(doctor.packs, "FOLDER", folder):
+            for contents in ("{", "null", json.dumps(dict(pack, rules=entries[:-1])),
+                             json.dumps(dict(pack, rules=[entries[0]] + entries[:-1])),
+                             json.dumps(dict(pack, rules=[dict(entries[0], query=" ")] + entries[1:]))):
+                damaged.write_text(contents, encoding="utf-8")
+                code, out = self.run_it("--format", "json")
+                self.assertEqual(code, 1)
+                data = json.loads(out)
+                self.assertFalse(data["passed"])
+                failed = [c["component"] for c in data["checks"] if c["status"] == "FAIL"]
+                self.assertEqual(failed, ["Rule pack cortex", "Rule pack defender"])
+                self.assertIn({"component": "Scanner", "status": "OK"}, data["checks"])
+
     def test_settings_and_allow_files(self):
         soon, gone = date.today() + timedelta(days=3), date.today() - timedelta(days=1)
         entry = '[[allow]]\ncheck = "override"\ntext = "abcdef"\nreason = "ok"\nexpires = {}\n'
