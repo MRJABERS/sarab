@@ -46,7 +46,7 @@ class WindowTests(unittest.TestCase):
 
     def test_only_full_paths_are_started(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(app.sys, "platform", "win32"), \
-                mock.patch.dict(app.os.environ, {"ProgramFiles": folder, "ProgramFiles(x86)": "", "LocalAppData": ""}):
+                mock.patch.object(app, "os", environ={"ProgramFiles": folder}):
             self.assertIsNone(app.find_browser())
             edge = Path(folder, app.WINDOWS[0])
             edge.parent.mkdir(parents=True)

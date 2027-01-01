@@ -30,7 +30,7 @@ VirusTotal, and `sarab watch` can send its findings to a server or chat that you
 
 The page also works in Arabic: [screenshot](docs/web-ar.png).
 
-**Guides:** [rolling out Sarab in a team](docs/teams.md) · [every check, with advice](docs/checks.md) ·
+**Guides:** [deployment](docs/teams.md) · [monitoring and recovery](docs/operations.md) · [every check, with advice](docs/checks.md) ·
 [rules in your SIEM](docs/siem.md) · [test results](docs/benchmarks.md)
 
 ## Start
@@ -69,11 +69,14 @@ docker run --rm -v "$PWD:/data" sarab scan logs.jsonl --format html --out report
 | `sarab scan FILE` | checks log files: Windows `.evtx`, JSON, CSV or plain text |
 | `sarab scan /var/log/app` | checks a whole folder, `.gz` and rotated logs too, several files at once |
 | `sarab scan FILE --format html --out report.html` | a report page to share: no scripts, works offline |
+| `sarab scan FILE --format summary --min-records 1000` | compares the batch with an expected minimum and reports counts without log text |
 | `sarab scan FILE --format json` | the same for other tools: `json`, `csv` or `sarif` |
 | `sarab scan - --fail-on high` | reads standard input; exit code 1 if anything high is found |
 | `sarab scan FILE --allow sarab-allow.toml` | leaves out findings you checked and allowed |
 | `sarab scan FILE --virustotal` | also asks VirusTotal about the disguised files, by hash |
 | `sarab watch FILE` | follows a growing log and reports findings as they happen |
+| `sarab watch FILE --status-file watcher.json` | writes a local health snapshot for a monitoring service |
+| `sarab status watcher.json --max-age 180` | detects stale snapshots, gaps and delivery problems |
 | `sarab code FOLDER` | checks source code for Trojan Source, hidden messages and fake names |
 | `sarab test --sigma FOLDER` | tests the tricks against public Sigma rules and writes a report |
 | `sarab export FILE` | writes the made-up events, to load into your own SIEM lab |
@@ -265,6 +268,26 @@ ArcSight, QRadar and most SIEMs); `--webhook` posts a short message to Slack, Te
   `app.log.2.gz`, `app.log-20261230`), as long as the old file is still in the same folder. If it is gone, Sarab says so.
   Give each log its own state file. It holds a place and two fingerprints, and the findings that wait for your SIEM. If
   Sarab is killed in the moment between sending and saving, that one finding can be sent twice.
+
+### Monitor delivery and scan coverage
+
+A quiet log and an interrupted scan can both produce an empty findings file. For scheduled batches,
+`--format summary` reports how many inputs completed, how many records were checked and how many were flagged.
+Use `--min-records` when the source provides an expected volume. For live sources, the watcher can publish
+local status without sending data to a collector.
+
+```
+sarab watch app.jsonl --state app.state --status-file app.status.json
+```
+
+From a second terminal, check for an interruption or a backlog over 1 MiB.
+
+```
+sarab status app.status.json --max-age 180 --max-backlog 1048576 --format json
+```
+
+Keep the status file separate from the restart state. The [operations guide](docs/operations.md) covers
+alert thresholds, pilot criteria and recovery.
 
 ## Team settings and your own checks
 

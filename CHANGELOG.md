@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added aggregate scan reports and a minimum record count for scheduled batches. Reports distinguish partial reads,
+  unreadable inputs and records with multiple findings.
+- Added local health snapshots for continuous monitoring. The new status command checks freshness, backlog,
+  checkpoint errors and delivery counters without accessing the source log.
 - Added JSON summaries for deployment checks and an optional strict mode that fails on warnings.
 - The installation check now reports missing, incomplete and unreadable rule packs and continues with the other checks.
 - Updated the team rollout guide and clarified the scope of Splunk Enterprise validation.

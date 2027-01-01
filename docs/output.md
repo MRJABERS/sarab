@@ -12,6 +12,13 @@ Your program should skip fields it does not know, read CSV by the names in its f
 of the version is new. Tests hold these rules: `tests/contracts` has every name and type that 0.8.0 and versions 1.0 and
 1.1 write, and `tests/test_contract.py` compares them on every change.
 
+## Operational reports
+
+The [operations guide](operations.md) describes `sarab scan --format summary`, `sarab watch --status-file` and
+`sarab status`. Each operational report has its own schema version. The finding schema remains at 1.1.
+An incomplete input or a scan below `--min-records` returns exit code 2, including when findings also meet
+the severity threshold.
+
 ## For the analyst
 
 Every finding in JSON, CSV, SARIF and the HTML report has these since schema 1.1. `sarab scan` in the terminal shows the

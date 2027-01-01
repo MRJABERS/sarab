@@ -40,6 +40,24 @@ def at_least(severity, threshold):
     return SEVERITIES.index(severity) <= SEVERITIES.index(threshold)
 
 
+def scan_summary(results, unreadable, partial_files, minimum, threshold, hit, status):
+    """One batch report for operators. Identify input errors by ordinal only."""
+    reports = [r for _, r in results]
+    records = sum(r.records for r in reports)
+    files = len(reports) + len(unreadable)
+    counts = {s: sum(r.counts[s] for r in reports) for s in SEVERITIES}
+    return json.dumps({
+        "schema_version": "1.0", "sarab_version": __version__, "exit_code": status,
+        "inputs": files, "complete_inputs": len(reports) - len(partial_files),
+        "partial_inputs": partial_files, "unreadable_inputs": unreadable,
+        "records_checked": records, "min_records": minimum, "minimum_met": records >= minimum,
+        "flagged_records": sum(r.flagged_records for r in reports),
+        "findings": sum(counts.values()), "by_severity": counts,
+        "allowed_findings": sum(r.allowed_count for r in reports),
+        "fail_on": threshold, "threshold_hit": hit,
+    }) + "\n"
+
+
 def json_lines(results):
     out = []
     for name, report in results:

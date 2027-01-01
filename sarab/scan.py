@@ -52,6 +52,7 @@ class Report:
     allowed: list = field(default_factory=list)          # (finding, reason), up to the limit
     allowed_count: int = 0
     problem: str = ""        # why the file was not read to the end, if it was not
+    flagged_records: int = 0  # one per record, even when several fields match
 
     @property
     def total(self):
@@ -161,6 +162,8 @@ def scan(records, limit=2000, allow=None, file="", known=None):
             report.allowed_count += 1
             if len(report.allowed) < limit:
                 report.allowed.append((finding, why))
+        if kept:
+            report.flagged_records += 1
         rate([f for f, _ in kept], fields)              # what a team allowed is not a sign of anything
         for finding, value in kept:
             report.counts[finding.severity] += 1

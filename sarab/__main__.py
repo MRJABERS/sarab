@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import __version__, allow, batch, changes, code, config, output, packs, resume, virustotal
+from . import __version__, allow, batch, changes, code, config, operations, output, packs, resume, virustotal
 from .checks import SEVERITIES
 from .display import reveal
 from .engine_check import check
@@ -63,6 +63,12 @@ def warn_about(rules):
 
 def cmd_scan(a):
     status, results, text = 0, [], []
+    if a.format == "summary" and (a.json or a.baseline or a.virustotal):
+        print("Summary mode cannot be combined with --json, --baseline or --virustotal.", file=sys.stderr)
+        return 2
+    if a.min_records < 0:
+        print("--min-records must be zero or greater.", file=sys.stderr)
+        return 2
     key = virustotal.key_from_environment()
     if a.virustotal and not key:
         print(NO_KEY, file=sys.stderr)
@@ -79,17 +85,29 @@ def cmd_scan(a):
     names = batch.expand(a.files)
     if not names:
         print("No log files found there.", file=sys.stderr)
-        return 2
+        if form != "summary":
+            return 2
+        status = 2
     jobs = a.jobs if a.jobs else batch.default_jobs()
     custom = (a.settings.checks, a.settings.advice) if a.settings and a.settings.checks else None
-    for name, report, error in batch.scan_files(names, a.encoding, a.limit, rules, jobs, custom):
+    limit = 0 if form == "summary" else a.limit
+    unreadable, partial_files = [], []
+    scans = batch.scan_files(names, a.encoding, limit, rules, jobs, custom)
+    for number, (name, report, error) in enumerate(scans, 1):
         shown = reveal(name)                            # a file name can hold tricks too
         if error:
-            print(f"{shown}: {error}", file=sys.stderr)
+            prefix = f"Input {number} ({shown})" if form == "summary" else shown
+            print(f"{prefix}: {error}", file=sys.stderr)
             status = 2
             if report is None:
+                unreadable.append(number)
                 continue
+            partial_files.append(number)
         results.append((name, report))
+    checked = sum(r.records for _, r in results)
+    if checked < a.min_records:
+        print(f"Only {checked} records checked. Expected at least {a.min_records}.", file=sys.stderr)
+        status = 2
     if a.virustotal and not ask_virustotal(results, key):
         status = 2
     for name, report in results:
@@ -107,7 +125,13 @@ def cmd_scan(a):
         total = ", ".join(f"{sum(r.counts[s] for _, r in results)} {s}" for s in SEVERITIES
                           if any(r.counts[s] for _, r in results)) or "nothing suspicious"
         text.append(f"In all: {len(results)} files, {sum(r.records for _, r in results)} records, {total}")
-    if form == "text":
+    threshold_hit = any(output.at_least(s, a.fail_on) for _, r in results for s in SEVERITIES if r.counts[s])
+    if status == 0 and threshold_hit:
+        status = 1
+    if form == "summary":
+        result = output.scan_summary(results, unreadable, partial_files, a.min_records,
+                                     a.fail_on, threshold_hit, status)
+    elif form == "text":
         result = "\n".join(text) + "\n" if text else ""
     else:
         result = {"json": output.json_lines, "csv": output.csv_text,
@@ -122,14 +146,38 @@ def cmd_scan(a):
         print(f"Saved to {Path(a.out).resolve()}", file=sys.stderr)
     else:
         sys.stdout.write(result)
-    if status == 0 and any(output.at_least(s, a.fail_on) for _, r in results for s in SEVERITIES if r.counts[s]):
-        status = 1
     return status
+
+
+def cmd_status(a):
+    """Evaluate a local watcher snapshot without connecting to the watcher or opening its log."""
+    if a.max_age <= 0 or (a.max_backlog is not None and a.max_backlog < 0):
+        print("--max-age must be positive and --max-backlog must be nonnegative.", file=sys.stderr)
+        return 2
+    try:
+        report = operations.read(a.file)
+        age, issues = operations.assess(report, a.max_age, a.max_backlog)
+    except (OSError, ValueError) as error:
+        print(f"Cannot read watch status: {reveal(str(error))}", file=sys.stderr)
+        return 2
+    if a.format == "json":
+        print(json.dumps({"schema_version": "1.0", "healthy": not issues, "age_seconds": age,
+                          "issues": issues, "snapshot": report}))
+    else:
+        label = "Attention: " + ", ".join(issues) if issues else "OK"
+        behind = report["bytes_behind"] if report["bytes_behind"] is not None else "unknown"
+        print(f"{label} ({age}s old). {report['checked']} lines checked, {report['failed']} unchecked, "
+              f"{report['findings']} findings, {behind} bytes behind.")
+    return int(bool(issues))
 
 
 def cmd_watch(a):
     from . import watch
     try:
+        protected = [a.file, a.state, a.config, a.state + ".new" if a.state else None]
+        if a.status_file is not None and not a.status_file.strip():
+            raise ValueError("--status-file must name a file")
+        monitor = operations.StatusFile(a.status_file, protected) if a.status_file else None
         syslog = watch.Syslog(a.syslog, a.allow_private) if a.syslog else None
         hook = watch.Webhook(a.webhook, private=a.allow_private, kind=a.webhook_format) if a.webhook else None
     except (ValueError, OSError) as e:
@@ -171,7 +219,7 @@ def cmd_watch(a):
     if a.heartbeat is not None and not (a.heartbeat == 0 or 1 <= a.heartbeat <= 7 * 86400):
         print("--heartbeat takes 0, or 1 to 604800 seconds.", file=sys.stderr)
         return 2
-    deadline = time.monotonic() + a.stop_after if a.stop_after else None
+    deadline = None
     where = f" from line {spot['line'] + 1}" if spot else ""
 
     def tell(text):
@@ -180,16 +228,50 @@ def cmd_watch(a):
 
     health = watch.Health(a.file, 3600 if a.heartbeat is None else a.heartbeat, senders, tell)
 
+    def publish(phase):
+        if monitor is None:
+            return
+        checkpoint = ("off" if not state else "error" if state.problem else
+                      "pending" if state.saved is None else "saved")
+        monitor.write(operations.snapshot(health, phase, checkpoint))
+
     def ready():
+        nonlocal deadline
+        publish("starting")
+        if a.stop_after:
+            deadline = time.monotonic() + a.stop_after
         print(f"Watching {a.file}{where}. Press Ctrl+C to stop.", file=sys.stderr, flush=True)
+
+    def update():
+        nonlocal next_update
+        now = time.monotonic()
+        if now < next_update:
+            return
+        next_update = now + (60 if a.heartbeat is None else a.heartbeat)
+        try:
+            publish("running")
+        except OSError as e:
+            if not monitor.problem:
+                print(f"Cannot update watch status: {reveal(str(e))}", file=sys.stderr)
+            monitor.problem = True
+        else:
+            if monitor.problem:
+                print("Watch status updates resumed.", file=sys.stderr)
+            monitor.problem = False
+
+    next_update = 0.0
+    phase = "error"
+    if monitor and a.heartbeat != 0:
+        health.on_poll = update
     try:
         with stop_signals() as asked:
             watch.follow(a.file, emit, a.from_start, a.interval, encoding=a.encoding,
                          stop=lambda: bool(asked) or deadline is not None and time.monotonic() > deadline,
                          idle=lambda: [s.flush() for s in senders], place=spot, save=save, ready=ready,
                          health=health)
+        phase = "stopped"
     except KeyboardInterrupt:
-        pass
+        phase = "stopped"
     except (OSError, LookupError) as e:
         print(f"{a.file}: {e}", file=sys.stderr)
         return 2
@@ -200,6 +282,8 @@ def cmd_watch(a):
             health.end()
         if spot:
             save(spot)                                  # what was sent just now does not wait any more
+        if monitor and monitor.started:
+            publish(phase)
     return 0
 
 
@@ -451,13 +535,15 @@ def _main(argv):
     s.add_argument("--config", help="a settings file with your own checks")
     s.add_argument("--interval", type=float, default=1.0, help=argparse.SUPPRESS)
     s.add_argument("--stop-after", type=float, default=0, help=argparse.SUPPRESS)
+    s.add_argument("--status-file", help="write a local JSON health snapshot at startup, periodically and on exit")
     s.set_defaults(run=cmd_watch)
     subs = {"watch": s}
     s = sub.add_parser("scan", help="check log files (.evtx, JSON, CSV or text)")
     s.add_argument("files", nargs="+", help="log files or folders (.gz too), wildcards, or - for standard input")
     s.add_argument("--jobs", type=int, default=0, help="files to scan at the same time (default: one per CPU core)")
-    s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html", "cef"], default="text",
-                   help="json: one object per finding; sarif: for GitHub and security dashboards")
+    s.add_argument("--format", choices=["text", "json", "csv", "sarif", "html", "cef", "summary"], default="text",
+                   help="json: one object per finding; summary: counts and completion status without log text")
+    s.add_argument("--min-records", type=int, default=0, help="exit with code 2 if fewer records were checked")
     s.add_argument("--json", action="store_true", help="the same as --format json")
     s.add_argument("--out", help="save the results to this file")
     s.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
@@ -474,6 +560,12 @@ def _main(argv):
     s.add_argument("--config", help="a settings file with default options and your own checks")
     s.set_defaults(run=cmd_scan)
     subs["scan"] = s
+    s = sub.add_parser("status", help="check the age, backlog and delivery status of a running watcher")
+    s.add_argument("file", help="the JSON file written by watch --status-file")
+    s.add_argument("--max-age", type=int, default=180, help="maximum snapshot age in seconds (default 180)")
+    s.add_argument("--max-backlog", type=int, help="maximum unread bytes")
+    s.add_argument("--format", choices=["text", "json"], default="text")
+    s.set_defaults(run=cmd_status)
     s = sub.add_parser("web", help="open the web page on this computer")
     s.add_argument("--port", type=int, default=8642)
     s.add_argument("--no-browser", action="store_true")

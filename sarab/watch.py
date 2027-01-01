@@ -461,6 +461,7 @@ class Health:
         self.path, self.every, self.senders, self.tell, self.clock = reveal(str(path)), every, senders, tell, clock
         self.start = self.next = clock()
         self.next += every
+        self.on_poll = None
         self.checked = self.failed = self.findings = self.gaps = 0
         self.follower, self.gone, self.told, self.behind = None, None, False, None
 
@@ -500,6 +501,8 @@ class Health:
         if self.every and now >= self.next:
             self.next = now + self.every
             self.beat()
+        if self.on_poll:
+            self.on_poll()
 
     def beat(self):
         text = self.text()
@@ -537,6 +540,9 @@ def follow(path, emit, from_start=False, interval=1.0, stop=lambda: False, encod
         while not stop():
             emitted = False
             for number, line in follower.lines():
+                # A busy source may never reach EOF. Keep local supervision live during catch-up.
+                if health.on_poll and health.checked + health.failed:
+                    health.on_poll()
                 if emitted:                             # asking for the next line means the last one is done
                     save(follower.place())
                     emitted = False

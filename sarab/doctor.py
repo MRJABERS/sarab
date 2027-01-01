@@ -156,6 +156,25 @@ def place(options):
         yield FAIL, "State file", f"{path}: {e}"
 
 
+def monitoring(options):
+    path = options.get("status_file")
+    if not path:
+        return
+    from .operations import StatusFile
+    state = options.get("state")
+    try:
+        target = StatusFile(path, [state, state + ".new" if state else None])
+        with tempfile.TemporaryFile(dir=target.path.parent):
+            pass
+    except (ValueError, OSError) as e:
+        yield FAIL, "Watch status", str(e)
+        return
+    if options.get("heartbeat") == 0:
+        yield WARN, "Watch status", "periodic updates disabled. Only startup and shutdown snapshots are written"
+    else:
+        yield OK, "Watch status", "status directory is writable"
+
+
 def _target(kind, parse, address, private, online):
     try:
         host, port, encrypted, stream = parse(address)
@@ -207,7 +226,7 @@ def look(path=None, allow_files=(), online=False, choices=lambda s: None):
     options = found.options if found else {}
     names = [*(n for s in options.values() for n in s.get("allow", [])), *allow_files]
     parts = [system(), rules(), scanner(), lines, allowed(dict.fromkeys(names)), place(options.get("watch", {})),
-             network(options.get("watch", {}), online)]
+             monitoring(options.get("watch", {})), network(options.get("watch", {}), online)]
     return [line for part in parts for line in part]
 
 

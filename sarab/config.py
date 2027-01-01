@@ -42,17 +42,17 @@ from .checks import BY_ID, SEVERITIES, Check, register
 
 OPTIONS = {
     "scan": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "limit": int, "encoding": str,
-             "jobs": int, "hide-allowed": bool},
+             "jobs": int, "hide-allowed": bool, "min-records": int},
     "code": {"format": str, "out": str, "fail-on": str, "allow": (str, list), "exclude": list, "since": str,
              "hide-allowed": bool},
     "watch": {"format": str, "syslog": str, "webhook": str, "webhook-format": str, "encoding": str, "state": str,
-              "allow-private": bool, "heartbeat": int},
+              "allow-private": bool, "heartbeat": int, "status-file": str},
 }
 ADDED = ("allow", "exclude")                    # a team's values are added to the company's, not put in their place
 KINDS = {str: "text in quotes", int: "a whole number", bool: "true or false", list: "a list of texts",
          (str, list): "text in quotes, or a list of texts"}
 DEEPEST = 10                                    # files that extend each other
-LEAST = {"limit": 1, "jobs": 0, "heartbeat": 0}
+LEAST = {"min-records": 0, "limit": 1, "jobs": 0, "heartbeat": 0}
 CHECK_KEYS = {"id", "severity", "title", "why", "title-ar", "why-ar", "pattern", "unless", "needs",
               "ignore-case", "todo", "todo-ar", "technique", "technique-name", "url"}
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
@@ -205,6 +205,10 @@ def _one(data, path):
                 raise ConfigError(f"{path}, [{command}]: {key} must be {KINDS[allowed[key]]}")
             if key in LEAST and value < LEAST[key]:
                 raise ConfigError(f"{path}, [{command}]: {key} must be at least {LEAST[key]}")
+            if key == "heartbeat" and value > 604800:
+                raise ConfigError(f"{path}, [{command}]: heartbeat cannot exceed 604800 seconds")
+            if key == "status-file" and not value.strip():
+                raise ConfigError(f"{path}, [{command}]: status-file must name a file")
             if key == "encoding":
                 try:
                     codecs.lookup(value)

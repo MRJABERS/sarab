@@ -170,6 +170,9 @@ evidence of connectivity or delivery.
 
 ### Monitoring
 
+For local supervision, see [monitoring and recovery](operations.md). The status file holds aggregate counters.
+Use a separate, protected state file for restart recovery and queued messages.
+
 | Message | Meaning |
 |---|---|
 | `still watching`, `stopped` | The numbers so far. `lines not checked` and `possible gaps` should be 0, and `bytes behind` small |
